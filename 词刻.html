@@ -478,6 +478,27 @@ svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width:
 .word-form input:focus, .word-form select:focus, .word-form textarea:focus { border-color: hsl(var(--teal-600)); box-shadow: 0 0 0 3px hsl(var(--teal-100)); }
 .form-row { display: grid; grid-template-columns: 1.4fr 1fr; gap: 10px; }
 .modal-delete { width: 100%; margin-top: 10px; }
+.word-detail-card { overflow: hidden; border: 1px solid hsl(var(--paper-200)); border-radius: 22px; background: hsl(var(--white)); box-shadow: var(--shadow-sm); }
+.word-detail-hero { position: relative; padding: 20px; overflow: hidden; color: hsl(var(--white)); background: linear-gradient(145deg, hsl(var(--ink-900)), hsl(var(--teal-700))); }
+.word-detail-hero::after { content: ""; position: absolute; right: -48px; bottom: -70px; width: 180px; height: 180px; border: 1px solid hsl(var(--white) / .12); border-radius: 50%; box-shadow: 0 0 0 24px hsl(var(--white) / .035), 0 0 0 48px hsl(var(--white) / .02); pointer-events: none; }
+.word-detail-top { position: relative; z-index: 1; display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.word-detail-top .word-pos { color: hsl(var(--teal-100)); }
+.word-detail-top .status-pill { box-shadow: 0 4px 14px hsl(var(--ink-900) / .12); }
+.word-detail-hero h3 { position: relative; z-index: 1; margin: 16px 0 0; overflow-wrap: anywhere; font-family: var(--font-serif); font-size: clamp(30px, 8vw, 40px); line-height: 1.08; letter-spacing: -.04em; }
+.word-detail-hero .syllable-line { position: relative; z-index: 1; color: hsl(var(--teal-100)); }
+.word-detail-pronunciation { position: relative; z-index: 1; display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 12px; color: hsl(var(--white) / .78); font-size: 13px; }
+.detail-speak { flex: 0 0 auto; color: hsl(var(--white)); border-color: hsl(var(--white) / .18); background: hsl(var(--white) / .1); }
+.word-detail-section { padding: 17px 19px; border-bottom: 1px solid hsl(var(--paper-100)); }
+.word-detail-label { margin: 0 0 8px; color: hsl(var(--teal-700)); font-size: 10px; font-weight: 800; letter-spacing: .08em; }
+.word-detail-meaning { margin: 0; color: hsl(var(--ink-900)); font-size: 17px; font-weight: 650; line-height: 1.55; white-space: pre-wrap; }
+.word-detail-definition, .word-detail-notes { margin: 0; color: hsl(var(--ink-700)); font-size: 13px; line-height: 1.75; white-space: pre-wrap; overflow-wrap: anywhere; }
+.word-detail-example { padding: 13px 14px; border-left: 3px solid hsl(var(--gold-500)); border-radius: 0 12px 12px 0; background: hsl(var(--paper-50)); }
+.word-detail-example-en { margin: 0; color: hsl(var(--ink-800)); font-family: var(--font-serif); font-size: 15px; line-height: 1.65; white-space: pre-wrap; overflow-wrap: anywhere; }
+.word-detail-example-zh { margin: 7px 0 0; color: hsl(var(--ink-500)); font-size: 12px; line-height: 1.6; white-space: pre-wrap; }
+.word-detail-empty { color: hsl(var(--ink-400)); font-size: 12px; font-weight: 450; line-height: 1.6; }
+.word-detail-meta { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px 16px; padding: 13px 19px; color: hsl(var(--ink-400)); background: hsl(var(--paper-50)); font-size: 10px; }
+.word-detail-loading { display: flex; align-items: center; gap: 9px; margin: 0; padding: 12px 19px; color: hsl(var(--ink-500)); font-size: 11px; }
+.word-detail-actions { margin-top: 14px; }
 #netlify-badge, .netlify-badge, netlify-badge, [data-netlify-badge], [id*="netlify" i], [class*="netlify" i], iframe[src*="netlify" i], iframe[title*="netlify" i], iframe[srcdoc*="nl-narrow" i], iframe[srcdoc*="nl-badge" i] { display: none !important; }
 .export-intro { margin: 0 0 16px; color: hsl(var(--ink-500)); font-size: 12px; line-height: 1.7; }
 .pdf-ready-actions { display: grid; gap: 10px; }
@@ -541,15 +562,16 @@ svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width:
 .print-sheet.pdf-rendering { position: relative; z-index: 999; width: 794px; display: block; color: hsl(var(--ink-800)); background: hsl(var(--white)); font-family: var(--font-sans); -webkit-print-color-adjust: exact; print-color-adjust: exact; }
 .print-page { break-after: page; page-break-after: always; }
 .print-page:last-child { break-after: auto; page-break-after: auto; }
-.print-header { display: flex; align-items: flex-end; justify-content: space-between; gap: 8mm; padding-bottom: 3mm; margin-bottom: 3mm; border-bottom: 1.5px solid hsl(var(--teal-700)); }
-.print-brand { margin: 0 0 1.5mm; color: hsl(var(--teal-700)); font-size: 9pt; font-weight: 800; letter-spacing: .04em; }
-.print-brand span { margin-left: 2mm; color: hsl(var(--gold-500)); font-family: var(--font-serif); font-style: italic; font-weight: 400; }
-.print-header h1 { margin: 0; color: hsl(var(--ink-900)); font-size: 18pt; line-height: 1.1; letter-spacing: -.035em; }
-.print-date { margin: 1.2mm 0 0; color: hsl(var(--ink-500)); font-size: 8pt; }
-.print-summary { display: grid; min-width: 34mm; padding: 2mm 4mm; place-items: center; border: 1px solid hsl(var(--teal-100)); border-radius: 2.5mm; color: hsl(var(--teal-700)); background: hsl(var(--teal-50)); }
-.print-summary strong { font-family: var(--font-serif); font-size: 20pt; line-height: 1; }
-.print-summary span { margin-top: .8mm; font-size: 7.5pt; font-weight: 700; }
-.print-summary small { margin-top: 1mm; color: hsl(var(--ink-500)); font-size: 6.8pt; white-space: nowrap; }
+.print-header { display: flex; align-items: center; justify-content: space-between; gap: 6mm; padding-bottom: 1.5mm; margin-bottom: 1.5mm; border-bottom: 1.5px solid hsl(var(--teal-700)); }
+.print-header > div:first-child { display: grid; grid-template-columns: auto 1fr; align-items: baseline; column-gap: 2mm; }
+.print-brand { display: inline; margin: 0; color: hsl(var(--teal-700)); font-size: 8pt; font-weight: 800; letter-spacing: .04em; }
+.print-brand span { margin-left: 1mm; color: hsl(var(--gold-500)); font-family: var(--font-serif); font-style: italic; font-weight: 400; }
+.print-header h1 { display: inline; margin: 0; color: hsl(var(--ink-900)); font-size: 16pt; line-height: 1.05; letter-spacing: -.035em; }
+.print-date { grid-column: 1 / -1; margin: 1mm 0 0; color: hsl(var(--ink-500)); font-size: 7pt; }
+.print-summary { display: grid; min-width: 31mm; padding: 1mm 3mm; place-items: center; border: 1px solid hsl(var(--teal-100)); border-radius: 2mm; color: hsl(var(--teal-700)); background: hsl(var(--teal-50)); }
+.print-summary strong { font-family: var(--font-serif); font-size: 16pt; line-height: 1; }
+.print-summary span { margin-top: .3mm; font-size: 6.5pt; font-weight: 700; }
+.print-summary small { margin-top: .3mm; color: hsl(var(--ink-500)); font-size: 6pt; white-space: nowrap; }
 .print-word-table { width: 100%; border-collapse: collapse; table-layout: fixed; border: 1px solid hsl(var(--paper-200)); font-size: 8pt; }
 .print-word-table .print-col-index { width: 7mm; }
 .print-word-table .print-col-word { width: 38mm; }
@@ -557,19 +579,19 @@ svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width:
 .print-word-table .print-col-schedule { width: 48mm; }
 .print-word-table .print-col-status { width: 32mm; }
 .print-word-table thead { display: table-header-group; }
-.print-word-table th { height: 5mm; padding: .8mm 1.2mm; border-bottom: 1px solid hsl(var(--teal-700)); color: hsl(var(--white)); background: hsl(var(--teal-700)); font-size: 7pt; font-weight: 700; text-align: left; }
-.print-word-row { height: 5.2mm; break-inside: avoid; page-break-inside: avoid; }
+.print-word-table th { height: 4mm; padding: .6mm 1.2mm; border-bottom: 1px solid hsl(var(--teal-700)); color: hsl(var(--white)); background: hsl(var(--teal-700)); font-size: 7pt; font-weight: 700; text-align: left; }
+.print-word-row { height: 5.4mm; break-inside: avoid; page-break-inside: avoid; }
 .print-word-row:nth-child(even) { background: hsl(var(--paper-50)); }
-.print-word-row td { height: 5.2mm; padding: .2mm 1.2mm; overflow: hidden; border-bottom: .25mm solid hsl(var(--paper-200)); vertical-align: middle; line-height: 1; }
-.print-word-row td > * { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.print-word-row td strong { color: hsl(var(--ink-900)); font-size: 7.2pt; font-weight: 700; }
-.print-word-row td span { margin-top: .05mm; color: hsl(var(--ink-500)); font-size: 6pt; }
+.print-word-row td { height: 5.4mm; padding: .3mm 1.2mm; overflow: hidden; border-bottom: .25mm solid hsl(var(--paper-200)); vertical-align: middle; line-height: 1.09; }
+.print-word-row td > * { display: block; max-width: 100%; white-space: nowrap; line-height: 1.09; }
+.print-word-row td strong { color: hsl(var(--ink-900)); font-size: 7.2pt; font-weight: 700; line-height: 1.09; }
+.print-word-row td span { margin-top: .1mm; color: hsl(var(--ink-500)); font-size: 6pt; line-height: 1.09; }
 .print-col-index { color: hsl(var(--ink-400)); font-family: var(--font-serif); font-size: 6.5pt; text-align: center; }
 .print-col-word strong { font-family: var(--font-serif); font-size: 8pt !important; letter-spacing: -.02em; }
 .print-col-meaning span { margin-top: 0; color: hsl(var(--ink-800)); font-size: 7pt !important; }
 .print-col-schedule strong { color: hsl(var(--teal-700)); }
 .print-col-status strong { color: hsl(var(--teal-700)); }
-.print-footer { margin-top: 3mm; color: hsl(var(--ink-400)); font-size: 7pt; text-align: center; letter-spacing: .04em; }
+.print-footer { margin-top: 1mm; color: hsl(var(--ink-400)); font-size: 6pt; text-align: center; letter-spacing: .04em; }
 }
 
 @media (min-width: 700px) {
@@ -690,6 +712,17 @@ svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width:
         <button class="ghost-button full-width" type="button" id="fetchMeaningButton" hidden>重试获取中文释义</button>
         <button class="danger-button full-width modal-delete" type="button" id="deleteWordButton" hidden>删除单词</button>
       </form>
+    </section>
+  </div>
+
+  <div class="modal-backdrop" id="wordDetailModal" hidden>
+    <section class="sheet-modal word-detail-modal" role="dialog" aria-modal="true" aria-labelledby="wordDetailTitle">
+      <div class="modal-handle"></div>
+      <div class="modal-head">
+        <div><p class="eyebrow">WORD DETAIL</p><h2 id="wordDetailTitle">单词详情</h2></div>
+        <button class="icon-button" type="button" data-close-word-detail aria-label="关闭"><svg><use href="#i-close"/></svg></button>
+      </div>
+      <div id="wordDetailBody"></div>
     </section>
   </div>
 
@@ -5360,6 +5393,8 @@ const state = {
   deferredInstall: null,
   meaningPending: new Set(),
   meaningErrors: new Map(),
+  activeDetailId: null,
+  detailPending: new Set(),
 };
 const enrichmentQueue = [];
 let enrichmentRunning = false;
@@ -5556,7 +5591,7 @@ function syllableParts(word) {
 function wordCard(word) {
   const parts = syllableParts(word);
   const syllables = parts.map(escapeHtml).join('<span class="syllable-separator">·</span>');
-  return `<button class="word-card" type="button" data-action="edit" data-id="${escapeHtml(word.id)}" aria-label="编辑单词 ${escapeHtml(word.word)}">
+  return `<button class="word-card" type="button" data-action="detail" data-id="${escapeHtml(word.id)}" aria-label="查看单词 ${escapeHtml(word.word)} 的详情">
     <span class="word-card-top"><span class="word-pos">${escapeHtml(word.pos || 'WORD')}</span>${statusPill(word)}</span>
     <span class="word-card-word">${escapeHtml(word.word)}</span>
     <span class="syllable-line" title="音节划分仅供参考">${syllables}</span>
@@ -5566,7 +5601,7 @@ function wordCard(word) {
 }
 
 function wordRow(word) {
-  return `<button class="word-row" data-action="edit" data-id="${escapeHtml(word.id)}">
+  return `<button class="word-row" type="button" data-action="detail" data-id="${escapeHtml(word.id)}" aria-label="查看单词 ${escapeHtml(word.word)} 的详情">
     <span class="word-main">
       <span class="word-line"><span class="word-en">${escapeHtml(word.word)}</span><span class="word-phonetic">${escapeHtml(word.phonetic || '')}</span></span>
       <span class="word-meaning">${escapeHtml(meaningStatus(word))}</span>
@@ -5704,7 +5739,7 @@ async function exportTodayPdf() {
     await new Promise(resolve => setTimeout(resolve, 100));
     const filename = `词刻-今日复习计划-${modeInfo.title}-${dayKey(now)}.pdf`;
     const blob = await window.html2pdf().set({
-      margin: [10, 10, 10, 10],
+      margin: [8, 8, 8, 8],
       image: { type: 'jpeg', quality: 0.98 },
       html2canvas: { scale: 2, useCORS: true, backgroundColor: '#ffffff', windowWidth: 794, scrollX: 0, scrollY: 0 },
       jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' },
@@ -5866,7 +5901,7 @@ function todayView(due) {
       </div>
     </section>
     <section>
-      <div class="section-heading"><div><h2>${learnedToday ? '今日新词' : due.length ? '即将复习' : '最近学习'}</h2><p>${learnedToday ? `今天已经记录 ${learnedToday} 个单词` : '点击单词可查看与编辑'}</p></div><div class="section-actions"><button class="text-button print-button" type="button" data-action="export-pdf" aria-label="导出今日需要复习单词的 PDF 复习计划"><svg><use href="#i-download"/></svg>导出PDF</button><button class="text-button" data-action="route" data-route="library">全部</button></div></div>
+      <div class="section-heading"><div><h2>${learnedToday ? '今日新词' : due.length ? '即将复习' : '最近学习'}</h2><p>${learnedToday ? `今天已经记录 ${learnedToday} 个单词` : '点击单词查看详细释义与例句'}</p></div><div class="section-actions"><button class="text-button print-button" type="button" data-action="export-pdf" aria-label="导出今日需要复习单词的 PDF 复习计划"><svg><use href="#i-download"/></svg>导出PDF</button><button class="text-button" data-action="route" data-route="library">全部</button></div></div>
       <div class="word-card-grid">${list.length ? list.map(wordCard).join('') : '<div class="card empty-state" style="grid-column:1/-1"><div class="empty-icon"><svg><use href="#i-book"/></svg></div><h3>词库还是空的</h3><p>扫描一页英文，或手动添加第一个单词。</p><button class="primary-button" data-action="add">添加单词</button></div>'}</div>
     </section>
     <button class="fab" data-action="add" aria-label="添加单词"><svg><use href="#i-plus"/></svg></button>
@@ -6065,6 +6100,123 @@ function openWordModal(id = null) {
 function closeWordModal() {
   document.getElementById('wordModal').hidden = true;
   document.body.style.overflow = '';
+}
+
+function normalizePartOfSpeech(value) {
+  const text = String(value || '').trim().toLowerCase();
+  const labels = {
+    noun: 'n.', verb: 'v.', adjective: 'adj.', adverb: 'adv.', pronoun: 'pron.',
+    preposition: 'prep.', conjunction: 'conj.', interjection: 'int.', phrase: 'phrase',
+  };
+  return labels[text] || text;
+}
+
+function detailSourceLabel(source) {
+  if (source === 'textbook') return '人教版教材';
+  if (source === 'scan') return '拍照识别';
+  if (source === 'manual') return '手动添加';
+  return '导入词库';
+}
+
+function wordDetailContent(word) {
+  const parts = syllableParts(word);
+  const syllables = parts.map(escapeHtml).join('<span class="syllable-separator">·</span>');
+  const pending = state.detailPending.has(word.id);
+  const meaning = word.meaning ? escapeHtml(word.meaning) : '<span class="word-detail-empty">暂未记录中文释义，可点击下方“编辑单词”补充。</span>';
+  const definition = word.definitionEn ? escapeHtml(word.definitionEn) : '<span class="word-detail-empty">暂无英文详细释义。</span>';
+  const example = word.exampleEn ? `<p class="word-detail-example-en">${escapeHtml(word.exampleEn)}</p>${word.exampleZh ? `<p class="word-detail-example-zh">${escapeHtml(word.exampleZh)}</p>` : ''}` : '<span class="word-detail-empty">暂无例句。</span>';
+  const nextReview = new Intl.DateTimeFormat('zh-CN', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false }).format(new Date(word.nextReview || word.learnedAt || Date.now()));
+  return `<article class="word-detail-card">
+    <div class="word-detail-hero">
+      <div class="word-detail-top"><span class="word-pos">${escapeHtml(word.pos || 'WORD')}</span>${statusPill(word)}</div>
+      <h3>${escapeHtml(word.word)}</h3>
+      <div class="syllable-line" title="音节划分仅供参考">${syllables}</div>
+      <div class="word-detail-pronunciation"><span>${escapeHtml(word.phonetic || '暂无音标')}</span><button class="icon-button detail-speak" type="button" data-action="speak" data-word="${escapeHtml(word.word)}" aria-label="朗读单词"><svg><use href="#i-volume"/></svg></button></div>
+    </div>
+    <section class="word-detail-section">
+      <p class="word-detail-label">中文释义</p>
+      <p class="word-detail-meaning">${meaning}</p>
+    </section>
+    <section class="word-detail-section">
+      <p class="word-detail-label">英文详细释义</p>
+      <p class="word-detail-definition">${definition}</p>
+    </section>
+    <section class="word-detail-section">
+      <p class="word-detail-label">例句</p>
+      <div class="word-detail-example">${example}</div>
+    </section>
+    ${word.notes ? `<section class="word-detail-section"><p class="word-detail-label">笔记</p><p class="word-detail-notes">${escapeHtml(word.notes)}</p></section>` : ''}
+    <div class="word-detail-meta"><span>${escapeHtml(detailSourceLabel(word.source))}</span><span>下次复习 ${escapeHtml(nextReview)}</span></div>
+    ${pending ? '<p class="word-detail-loading"><span class="spinner"></span>正在补充英文释义与例句…</p>' : ''}
+  </article>
+  <div class="word-detail-actions"><button class="primary-button full-width" type="button" data-action="edit-detail" data-id="${escapeHtml(word.id)}">编辑单词</button></div>`;
+}
+
+function renderWordDetail() {
+  const body = document.getElementById('wordDetailBody');
+  const word = state.words.find(item => item.id === state.activeDetailId);
+  if (!body || !word) return;
+  body.innerHTML = wordDetailContent(word);
+}
+
+function openWordDetail(id) {
+  const word = state.words.find(item => item.id === id);
+  if (!word) return;
+  state.activeDetailId = id;
+  renderWordDetail();
+  document.getElementById('wordDetailModal').hidden = false;
+  document.body.style.overflow = 'hidden';
+  setTimeout(() => document.querySelector('[data-close-word-detail]')?.focus(), 80);
+  if (navigator.onLine && (!word.definitionEn || !word.exampleEn || !word.phonetic || !word.pos) && (!word.detailCheckedAt || Date.now() - Number(word.detailCheckedAt) > 30 * DAY)) {
+    enrichWordDetails(id);
+  }
+}
+
+function closeWordDetail() {
+  document.getElementById('wordDetailModal').hidden = true;
+  state.activeDetailId = null;
+  document.body.style.overflow = '';
+}
+
+function editWordDetail(id) {
+  closeWordDetail();
+  openWordModal(id);
+}
+
+async function enrichWordDetails(id) {
+  const word = state.words.find(item => item.id === id);
+  if (!word || state.detailPending.has(id) || !navigator.onLine) return;
+  state.detailPending.add(id);
+  if (state.activeDetailId === id) renderWordDetail();
+  try {
+    const response = await fetch(`https://api.dictionaryapi.dev/api/v2/entries/en/${encodeURIComponent(word.word)}`, { signal: AbortSignal.timeout(7000) });
+    if (response.status === 404) {
+      word.detailCheckedAt = Date.now();
+      saveWords();
+      return;
+    }
+    if (!response.ok) return;
+    const data = await response.json();
+    const entry = Array.isArray(data) ? data[0] : null;
+    const meanings = Array.isArray(entry?.meanings) ? entry.meanings : [];
+    const definitions = meanings.flatMap(meaning => Array.isArray(meaning.definitions) ? meaning.definitions : []);
+    const definition = definitions.find(item => item.definition)?.definition || '';
+    const example = definitions.find(item => item.example)?.example || '';
+    const phonetic = entry?.phonetic || entry?.phonetics?.find(item => item.text)?.text || '';
+    const pos = normalizePartOfSpeech(meanings.find(item => item.partOfSpeech)?.partOfSpeech);
+    if (!word.phonetic && phonetic) { word.phonetic = phonetic; }
+    if (!word.pos && pos) { word.pos = pos; }
+    if (!word.definitionEn && definition) { word.definitionEn = definition; }
+    if (!word.exampleEn && example) { word.exampleEn = example; }
+    word.detailCheckedAt = Date.now();
+    saveWords();
+  } catch (error) {
+    console.warn('补充单词详情失败', error.code || 'unavailable');
+  } finally {
+    state.detailPending.delete(id);
+    if (state.activeDetailId === id) renderWordDetail();
+    else render();
+  }
 }
 
 function openDayDetails(dateKey) {
@@ -6632,6 +6784,8 @@ main.addEventListener('click', event => {
   const action = button.dataset.action;
   if (action === 'route') navigate(button.dataset.route);
   else if (action === 'add') openWordModal();
+  else if (action === 'detail') openWordDetail(button.dataset.id);
+  else if (action === 'edit-detail') editWordDetail(button.dataset.id);
   else if (action === 'edit') openWordModal(button.dataset.id);
   else if (action === 'retry-meaning') retryWordMeaning(button.dataset.id);
   else if (action === 'review-prev') {
@@ -6711,6 +6865,17 @@ document.getElementById('fetchMeaningButton').addEventListener('click', () => re
 document.getElementById('deleteWordButton').addEventListener('click', deleteWord);
 document.querySelector('[data-close-modal]').addEventListener('click', closeWordModal);
 document.getElementById('wordModal').addEventListener('click', event => { if (event.target.id === 'wordModal') closeWordModal(); });
+document.querySelector('[data-close-word-detail]').addEventListener('click', closeWordDetail);
+document.getElementById('wordDetailModal').addEventListener('click', event => { if (event.target.id === 'wordDetailModal') closeWordDetail(); });
+document.getElementById('wordDetailBody').addEventListener('click', event => {
+  const button = event.target.closest('[data-action]');
+  if (!button) return;
+  if (button.dataset.action === 'edit-detail') editWordDetail(button.dataset.id);
+  else if (button.dataset.action === 'speak') speak(button.dataset.word);
+});
+document.addEventListener('keydown', event => {
+  if (event.key === 'Escape' && !document.getElementById('wordDetailModal').hidden) closeWordDetail();
+});
 document.querySelector('[data-close-day]').addEventListener('click', closeDayDetails);
 document.getElementById('dayDetailModal').addEventListener('click', event => { if (event.target.id === 'dayDetailModal') closeDayDetails(); });
 document.getElementById('dayDetailList').addEventListener('click', event => {
@@ -6781,7 +6946,7 @@ window.addEventListener('online', () => {
   render();
 });
 if ('serviceWorker' in navigator && location.protocol !== 'file:') {
-  window.addEventListener('load', () => navigator.serviceWorker.register('./sw.js?v=27').catch(error => console.warn('Service Worker 注册失败', error)));
+  window.addEventListener('load', () => navigator.serviceWorker.register('./sw.js?v=28').catch(error => console.warn('Service Worker 注册失败', error)));
 }
 
 </script>

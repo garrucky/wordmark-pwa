@@ -46,6 +46,8 @@ const state = {
   deferredInstall: null,
   meaningPending: new Set(),
   meaningErrors: new Map(),
+  activeDetailId: null,
+  detailPending: new Set(),
 };
 const enrichmentQueue = [];
 let enrichmentRunning = false;
@@ -242,7 +244,7 @@ function syllableParts(word) {
 function wordCard(word) {
   const parts = syllableParts(word);
   const syllables = parts.map(escapeHtml).join('<span class="syllable-separator">·</span>');
-  return `<button class="word-card" type="button" data-action="edit" data-id="${escapeHtml(word.id)}" aria-label="编辑单词 ${escapeHtml(word.word)}">
+  return `<button class="word-card" type="button" data-action="detail" data-id="${escapeHtml(word.id)}" aria-label="查看单词 ${escapeHtml(word.word)} 的详情">
     <span class="word-card-top"><span class="word-pos">${escapeHtml(word.pos || 'WORD')}</span>${statusPill(word)}</span>
     <span class="word-card-word">${escapeHtml(word.word)}</span>
     <span class="syllable-line" title="音节划分仅供参考">${syllables}</span>
@@ -252,7 +254,7 @@ function wordCard(word) {
 }
 
 function wordRow(word) {
-  return `<button class="word-row" data-action="edit" data-id="${escapeHtml(word.id)}">
+  return `<button class="word-row" type="button" data-action="detail" data-id="${escapeHtml(word.id)}" aria-label="查看单词 ${escapeHtml(word.word)} 的详情">
     <span class="word-main">
       <span class="word-line"><span class="word-en">${escapeHtml(word.word)}</span><span class="word-phonetic">${escapeHtml(word.phonetic || '')}</span></span>
       <span class="word-meaning">${escapeHtml(meaningStatus(word))}</span>
@@ -390,7 +392,7 @@ async function exportTodayPdf() {
     await new Promise(resolve => setTimeout(resolve, 100));
     const filename = `词刻-今日复习计划-${modeInfo.title}-${dayKey(now)}.pdf`;
     const blob = await window.html2pdf().set({
-      margin: [10, 10, 10, 10],
+      margin: [8, 8, 8, 8],
       image: { type: 'jpeg', quality: 0.98 },
       html2canvas: { scale: 2, useCORS: true, backgroundColor: '#ffffff', windowWidth: 794, scrollX: 0, scrollY: 0 },
       jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' },
@@ -552,7 +554,7 @@ function todayView(due) {
       </div>
     </section>
     <section>
-      <div class="section-heading"><div><h2>${learnedToday ? '今日新词' : due.length ? '即将复习' : '最近学习'}</h2><p>${learnedToday ? `今天已经记录 ${learnedToday} 个单词` : '点击单词可查看与编辑'}</p></div><div class="section-actions"><button class="text-button print-button" type="button" data-action="export-pdf" aria-label="导出今日需要复习单词的 PDF 复习计划"><svg><use href="#i-download"/></svg>导出PDF</button><button class="text-button" data-action="route" data-route="library">全部</button></div></div>
+      <div class="section-heading"><div><h2>${learnedToday ? '今日新词' : due.length ? '即将复习' : '最近学习'}</h2><p>${learnedToday ? `今天已经记录 ${learnedToday} 个单词` : '点击单词查看详细释义与例句'}</p></div><div class="section-actions"><button class="text-button print-button" type="button" data-action="export-pdf" aria-label="导出今日需要复习单词的 PDF 复习计划"><svg><use href="#i-download"/></svg>导出PDF</button><button class="text-button" data-action="route" data-route="library">全部</button></div></div>
       <div class="word-card-grid">${list.length ? list.map(wordCard).join('') : '<div class="card empty-state" style="grid-column:1/-1"><div class="empty-icon"><svg><use href="#i-book"/></svg></div><h3>词库还是空的</h3><p>扫描一页英文，或手动添加第一个单词。</p><button class="primary-button" data-action="add">添加单词</button></div>'}</div>
     </section>
     <button class="fab" data-action="add" aria-label="添加单词"><svg><use href="#i-plus"/></svg></button>
@@ -751,6 +753,123 @@ function openWordModal(id = null) {
 function closeWordModal() {
   document.getElementById('wordModal').hidden = true;
   document.body.style.overflow = '';
+}
+
+function normalizePartOfSpeech(value) {
+  const text = String(value || '').trim().toLowerCase();
+  const labels = {
+    noun: 'n.', verb: 'v.', adjective: 'adj.', adverb: 'adv.', pronoun: 'pron.',
+    preposition: 'prep.', conjunction: 'conj.', interjection: 'int.', phrase: 'phrase',
+  };
+  return labels[text] || text;
+}
+
+function detailSourceLabel(source) {
+  if (source === 'textbook') return '人教版教材';
+  if (source === 'scan') return '拍照识别';
+  if (source === 'manual') return '手动添加';
+  return '导入词库';
+}
+
+function wordDetailContent(word) {
+  const parts = syllableParts(word);
+  const syllables = parts.map(escapeHtml).join('<span class="syllable-separator">·</span>');
+  const pending = state.detailPending.has(word.id);
+  const meaning = word.meaning ? escapeHtml(word.meaning) : '<span class="word-detail-empty">暂未记录中文释义，可点击下方“编辑单词”补充。</span>';
+  const definition = word.definitionEn ? escapeHtml(word.definitionEn) : '<span class="word-detail-empty">暂无英文详细释义。</span>';
+  const example = word.exampleEn ? `<p class="word-detail-example-en">${escapeHtml(word.exampleEn)}</p>${word.exampleZh ? `<p class="word-detail-example-zh">${escapeHtml(word.exampleZh)}</p>` : ''}` : '<span class="word-detail-empty">暂无例句。</span>';
+  const nextReview = new Intl.DateTimeFormat('zh-CN', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false }).format(new Date(word.nextReview || word.learnedAt || Date.now()));
+  return `<article class="word-detail-card">
+    <div class="word-detail-hero">
+      <div class="word-detail-top"><span class="word-pos">${escapeHtml(word.pos || 'WORD')}</span>${statusPill(word)}</div>
+      <h3>${escapeHtml(word.word)}</h3>
+      <div class="syllable-line" title="音节划分仅供参考">${syllables}</div>
+      <div class="word-detail-pronunciation"><span>${escapeHtml(word.phonetic || '暂无音标')}</span><button class="icon-button detail-speak" type="button" data-action="speak" data-word="${escapeHtml(word.word)}" aria-label="朗读单词"><svg><use href="#i-volume"/></svg></button></div>
+    </div>
+    <section class="word-detail-section">
+      <p class="word-detail-label">中文释义</p>
+      <p class="word-detail-meaning">${meaning}</p>
+    </section>
+    <section class="word-detail-section">
+      <p class="word-detail-label">英文详细释义</p>
+      <p class="word-detail-definition">${definition}</p>
+    </section>
+    <section class="word-detail-section">
+      <p class="word-detail-label">例句</p>
+      <div class="word-detail-example">${example}</div>
+    </section>
+    ${word.notes ? `<section class="word-detail-section"><p class="word-detail-label">笔记</p><p class="word-detail-notes">${escapeHtml(word.notes)}</p></section>` : ''}
+    <div class="word-detail-meta"><span>${escapeHtml(detailSourceLabel(word.source))}</span><span>下次复习 ${escapeHtml(nextReview)}</span></div>
+    ${pending ? '<p class="word-detail-loading"><span class="spinner"></span>正在补充英文释义与例句…</p>' : ''}
+  </article>
+  <div class="word-detail-actions"><button class="primary-button full-width" type="button" data-action="edit-detail" data-id="${escapeHtml(word.id)}">编辑单词</button></div>`;
+}
+
+function renderWordDetail() {
+  const body = document.getElementById('wordDetailBody');
+  const word = state.words.find(item => item.id === state.activeDetailId);
+  if (!body || !word) return;
+  body.innerHTML = wordDetailContent(word);
+}
+
+function openWordDetail(id) {
+  const word = state.words.find(item => item.id === id);
+  if (!word) return;
+  state.activeDetailId = id;
+  renderWordDetail();
+  document.getElementById('wordDetailModal').hidden = false;
+  document.body.style.overflow = 'hidden';
+  setTimeout(() => document.querySelector('[data-close-word-detail]')?.focus(), 80);
+  if (navigator.onLine && (!word.definitionEn || !word.exampleEn || !word.phonetic || !word.pos) && (!word.detailCheckedAt || Date.now() - Number(word.detailCheckedAt) > 30 * DAY)) {
+    enrichWordDetails(id);
+  }
+}
+
+function closeWordDetail() {
+  document.getElementById('wordDetailModal').hidden = true;
+  state.activeDetailId = null;
+  document.body.style.overflow = '';
+}
+
+function editWordDetail(id) {
+  closeWordDetail();
+  openWordModal(id);
+}
+
+async function enrichWordDetails(id) {
+  const word = state.words.find(item => item.id === id);
+  if (!word || state.detailPending.has(id) || !navigator.onLine) return;
+  state.detailPending.add(id);
+  if (state.activeDetailId === id) renderWordDetail();
+  try {
+    const response = await fetch(`https://api.dictionaryapi.dev/api/v2/entries/en/${encodeURIComponent(word.word)}`, { signal: AbortSignal.timeout(7000) });
+    if (response.status === 404) {
+      word.detailCheckedAt = Date.now();
+      saveWords();
+      return;
+    }
+    if (!response.ok) return;
+    const data = await response.json();
+    const entry = Array.isArray(data) ? data[0] : null;
+    const meanings = Array.isArray(entry?.meanings) ? entry.meanings : [];
+    const definitions = meanings.flatMap(meaning => Array.isArray(meaning.definitions) ? meaning.definitions : []);
+    const definition = definitions.find(item => item.definition)?.definition || '';
+    const example = definitions.find(item => item.example)?.example || '';
+    const phonetic = entry?.phonetic || entry?.phonetics?.find(item => item.text)?.text || '';
+    const pos = normalizePartOfSpeech(meanings.find(item => item.partOfSpeech)?.partOfSpeech);
+    if (!word.phonetic && phonetic) { word.phonetic = phonetic; }
+    if (!word.pos && pos) { word.pos = pos; }
+    if (!word.definitionEn && definition) { word.definitionEn = definition; }
+    if (!word.exampleEn && example) { word.exampleEn = example; }
+    word.detailCheckedAt = Date.now();
+    saveWords();
+  } catch (error) {
+    console.warn('补充单词详情失败', error.code || 'unavailable');
+  } finally {
+    state.detailPending.delete(id);
+    if (state.activeDetailId === id) renderWordDetail();
+    else render();
+  }
 }
 
 function openDayDetails(dateKey) {
@@ -1318,6 +1437,8 @@ main.addEventListener('click', event => {
   const action = button.dataset.action;
   if (action === 'route') navigate(button.dataset.route);
   else if (action === 'add') openWordModal();
+  else if (action === 'detail') openWordDetail(button.dataset.id);
+  else if (action === 'edit-detail') editWordDetail(button.dataset.id);
   else if (action === 'edit') openWordModal(button.dataset.id);
   else if (action === 'retry-meaning') retryWordMeaning(button.dataset.id);
   else if (action === 'review-prev') {
@@ -1397,6 +1518,17 @@ document.getElementById('fetchMeaningButton').addEventListener('click', () => re
 document.getElementById('deleteWordButton').addEventListener('click', deleteWord);
 document.querySelector('[data-close-modal]').addEventListener('click', closeWordModal);
 document.getElementById('wordModal').addEventListener('click', event => { if (event.target.id === 'wordModal') closeWordModal(); });
+document.querySelector('[data-close-word-detail]').addEventListener('click', closeWordDetail);
+document.getElementById('wordDetailModal').addEventListener('click', event => { if (event.target.id === 'wordDetailModal') closeWordDetail(); });
+document.getElementById('wordDetailBody').addEventListener('click', event => {
+  const button = event.target.closest('[data-action]');
+  if (!button) return;
+  if (button.dataset.action === 'edit-detail') editWordDetail(button.dataset.id);
+  else if (button.dataset.action === 'speak') speak(button.dataset.word);
+});
+document.addEventListener('keydown', event => {
+  if (event.key === 'Escape' && !document.getElementById('wordDetailModal').hidden) closeWordDetail();
+});
 document.querySelector('[data-close-day]').addEventListener('click', closeDayDetails);
 document.getElementById('dayDetailModal').addEventListener('click', event => { if (event.target.id === 'dayDetailModal') closeDayDetails(); });
 document.getElementById('dayDetailList').addEventListener('click', event => {
@@ -1467,5 +1599,5 @@ window.addEventListener('online', () => {
   render();
 });
 if ('serviceWorker' in navigator && location.protocol !== 'file:') {
-  window.addEventListener('load', () => navigator.serviceWorker.register('./sw.js?v=27').catch(error => console.warn('Service Worker 注册失败', error)));
+  window.addEventListener('load', () => navigator.serviceWorker.register('./sw.js?v=28').catch(error => console.warn('Service Worker 注册失败', error)));
 }

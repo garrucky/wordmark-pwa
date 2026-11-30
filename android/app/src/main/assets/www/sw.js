@@ -1,9 +1,9 @@
-const CACHE_NAME = 'wordmark-shell-v27';
+const CACHE_NAME = 'wordmark-shell-v28';
 const APP_SHELL = [
   './',
   './index.html',
-  './styles.css?v=19',
-  './app.js?v=25',
+  './styles.css?v=20',
+  './app.js?v=26',
   './vendor/html2pdf.bundle.min.js?v=1',
   './vendor/dictionary-zh.js?v=4',
   './vendor/syllables.js',
