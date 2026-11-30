@@ -533,38 +533,35 @@ svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width:
 .print-sheet.pdf-rendering { position: relative; z-index: 999; width: 794px; display: block; color: hsl(var(--ink-800)); background: hsl(var(--white)); font-family: var(--font-sans); -webkit-print-color-adjust: exact; print-color-adjust: exact; }
 .print-page { break-after: page; page-break-after: always; }
 .print-page:last-child { break-after: auto; page-break-after: auto; }
-.print-header { display: flex; align-items: flex-end; justify-content: space-between; gap: 8mm; padding-bottom: 5mm; margin-bottom: 5mm; border-bottom: 2px solid hsl(var(--teal-700)); }
-  .print-brand { margin: 0 0 3mm; color: hsl(var(--teal-700)); font-size: 11pt; font-weight: 800; letter-spacing: .04em; }
-  .print-brand span { margin-left: 2mm; color: hsl(var(--gold-500)); font-family: var(--font-serif); font-style: italic; font-weight: 400; }
-  .print-header h1 { margin: 0; color: hsl(var(--ink-900)); font-size: 23pt; line-height: 1.15; letter-spacing: -.04em; }
-  .print-date { margin: 2mm 0 0; color: hsl(var(--ink-500)); font-size: 9pt; }
-  .print-summary { display: grid; min-width: 27mm; padding: 3mm 5mm; place-items: center; border: 1px solid hsl(var(--teal-100)); border-radius: 3mm; color: hsl(var(--teal-700)); background: hsl(var(--teal-50)); }
-  .print-summary strong { font-family: var(--font-serif); font-size: 25pt; line-height: 1; }
-  .print-summary span { margin-top: 1mm; font-size: 8pt; font-weight: 700; }
-  .print-day-group { margin-bottom: 6mm; }
-  .print-day-heading { display: flex; align-items: baseline; justify-content: space-between; margin: 0 0 3mm; padding-bottom: 2mm; border-bottom: 1px solid hsl(var(--teal-100)); }
-  .print-day-heading h2 { margin: 0; color: hsl(var(--teal-700)); font-family: var(--font-serif); font-size: 15pt; }
-  .print-day-heading span { color: hsl(var(--ink-400)); font-size: 8pt; }
-  .print-word-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 3mm; }
-  .print-word-card { min-width: 0; padding: 3.5mm; break-inside: avoid; page-break-inside: avoid; border: 1px solid hsl(var(--paper-200)); border-radius: 3mm; background: hsl(var(--white)); }
-  .print-word-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 3mm; }
-  .print-word-title { display: flex; align-items: baseline; min-width: 0; gap: 2mm; }
-  .print-index { flex: 0 0 auto; color: hsl(var(--ink-400)); font-family: var(--font-serif); font-size: 8pt; }
-  .print-word-title h3 { margin: 0; overflow-wrap: anywhere; color: hsl(var(--ink-900)); font-family: var(--font-serif); font-size: 16pt; line-height: 1.05; letter-spacing: -.035em; }
-  .print-status { flex: 0 0 auto; padding: 1mm 2.2mm; border-radius: 999px; color: hsl(var(--teal-700)); background: hsl(var(--teal-50)); font-size: 7.5pt; font-weight: 700; }
-  .print-syllables { margin: 1.5mm 0 0; color: hsl(var(--teal-700)); font-size: 10pt; font-weight: 700; letter-spacing: .02em; }
-  .print-syllables span { padding: 0 .6mm; color: hsl(var(--gold-500)); }
-  .print-meta { display: flex; flex-wrap: wrap; gap: 1mm 4mm; margin: 2mm 0 0; color: hsl(var(--ink-400)); font-size: 8.5pt; }
-  .print-meaning, .print-notes { margin: 3mm 0 0; font-size: 9pt; line-height: 1.55; }
-  .print-meaning b, .print-notes b, .print-example > b { margin-right: 2mm; color: hsl(var(--ink-400)); font-size: 7.5pt; letter-spacing: .08em; }
-  .print-example { margin-top: 3mm; padding-top: 2.5mm; border-top: 1px dashed hsl(var(--paper-200)); font-size: 8.5pt; line-height: 1.5; }
-  .print-example p { margin: 1.5mm 0 0; color: hsl(var(--ink-700)); font-family: var(--font-serif); font-size: 9.5pt; line-height: 1.45; }
-  .print-example small { display: block; margin-top: 1mm; color: hsl(var(--ink-500)); font-size: 8pt; }
-  .print-notes { white-space: pre-line; }
-  .print-review { display: flex; align-items: center; justify-content: space-between; gap: 3mm; margin-top: 3.5mm; padding-top: 2.5mm; border-top: 1px solid hsl(var(--paper-200)); color: hsl(var(--ink-500)); font-size: 7.5pt; }
-  .print-review > span:first-child { display: inline-flex; align-items: center; gap: 1.5mm; }
-  .print-checkbox { display: inline-block; width: 3mm; height: 3mm; border: 1px solid hsl(var(--ink-400)); border-radius: .5mm; }
-.print-footer { margin-top: 6mm; color: hsl(var(--ink-400)); font-size: 7.5pt; text-align: center; letter-spacing: .04em; }
+.print-header { display: flex; align-items: flex-end; justify-content: space-between; gap: 8mm; padding-bottom: 3mm; margin-bottom: 3mm; border-bottom: 1.5px solid hsl(var(--teal-700)); }
+.print-brand { margin: 0 0 1.5mm; color: hsl(var(--teal-700)); font-size: 9pt; font-weight: 800; letter-spacing: .04em; }
+.print-brand span { margin-left: 2mm; color: hsl(var(--gold-500)); font-family: var(--font-serif); font-style: italic; font-weight: 400; }
+.print-header h1 { margin: 0; color: hsl(var(--ink-900)); font-size: 18pt; line-height: 1.1; letter-spacing: -.035em; }
+.print-date { margin: 1.2mm 0 0; color: hsl(var(--ink-500)); font-size: 8pt; }
+.print-summary { display: grid; min-width: 34mm; padding: 2mm 4mm; place-items: center; border: 1px solid hsl(var(--teal-100)); border-radius: 2.5mm; color: hsl(var(--teal-700)); background: hsl(var(--teal-50)); }
+.print-summary strong { font-family: var(--font-serif); font-size: 20pt; line-height: 1; }
+.print-summary span { margin-top: .8mm; font-size: 7.5pt; font-weight: 700; }
+.print-summary small { margin-top: 1mm; color: hsl(var(--ink-500)); font-size: 6.8pt; white-space: nowrap; }
+.print-word-table { width: 100%; border-collapse: collapse; table-layout: fixed; border: 1px solid hsl(var(--paper-200)); font-size: 8pt; }
+.print-word-table .print-col-index { width: 7mm; }
+.print-word-table .print-col-word { width: 38mm; }
+.print-word-table .print-col-meaning { width: 65mm; }
+.print-word-table .print-col-schedule { width: 48mm; }
+.print-word-table .print-col-status { width: 32mm; }
+.print-word-table thead { display: table-header-group; }
+.print-word-table th { height: 5mm; padding: .8mm 1.2mm; border-bottom: 1px solid hsl(var(--teal-700)); color: hsl(var(--white)); background: hsl(var(--teal-700)); font-size: 7pt; font-weight: 700; text-align: left; }
+.print-word-row { height: 5.2mm; break-inside: avoid; page-break-inside: avoid; }
+.print-word-row:nth-child(even) { background: hsl(var(--paper-50)); }
+.print-word-row td { height: 5.2mm; padding: .2mm 1.2mm; overflow: hidden; border-bottom: .25mm solid hsl(var(--paper-200)); vertical-align: middle; line-height: 1; }
+.print-word-row td > * { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.print-word-row td strong { color: hsl(var(--ink-900)); font-size: 7.2pt; font-weight: 700; }
+.print-word-row td span { margin-top: .05mm; color: hsl(var(--ink-500)); font-size: 6pt; }
+.print-col-index { color: hsl(var(--ink-400)); font-family: var(--font-serif); font-size: 6.5pt; text-align: center; }
+.print-col-word strong { font-family: var(--font-serif); font-size: 8pt !important; letter-spacing: -.02em; }
+.print-col-meaning span { margin-top: 0; color: hsl(var(--ink-800)); font-size: 7pt !important; }
+.print-col-schedule strong { color: hsl(var(--teal-700)); }
+.print-col-status strong { color: hsl(var(--teal-700)); }
+.print-footer { margin-top: 3mm; color: hsl(var(--ink-400)); font-size: 7pt; text-align: center; letter-spacing: .04em; }
 }
 
 @media (min-width: 700px) {

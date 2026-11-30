@@ -318,45 +318,27 @@ function exportReviewSchedule(word, mode, now = new Date()) {
   return [{ at: Math.max(now.getTime(), todayStart), label: `今日补复习 · ${due.label}`, step: due.step }];
 }
 
-function paginatePrintGroups(groups) {
+const PRINT_ROWS_PER_PAGE = 40;
+
+function paginatePrintEntries(groupEntries) {
+  const entries = groupEntries.flatMap(([, items]) => items);
   const pages = [];
-  let page = { groups: [], used: 0 };
-  for (const [date, entries] of groups) {
-    let offset = 0;
-    while (offset < entries.length) {
-      const available = 850 - page.used - 65;
-      if (available < 142) {
-        pages.push(page);
-        page = { groups: [], used: 0 };
-        continue;
-      }
-      const maxCards = Math.min(10, Math.floor(available / 142) * 2);
-      const take = Math.min(entries.length - offset, maxCards);
-      page.groups.push({ date, entries: entries.slice(offset, offset + take), continued: offset > 0 });
-      page.used += 65 + Math.ceil(take / 2) * 142;
-      offset += take;
-      if (offset < entries.length) {
-        pages.push(page);
-        page = { groups: [], used: 0 };
-      }
-    }
+  for (let offset = 0; offset < entries.length; offset += PRINT_ROWS_PER_PAGE) {
+    pages.push(entries.slice(offset, offset + PRINT_ROWS_PER_PAGE));
   }
-  if (page.groups.length) pages.push(page);
   return pages;
 }
 
-function printWordCard(word, index, schedule) {
+function printWordRow({ word, schedule }, index) {
   const status = STATUS_LABELS[word.status] || '学习中';
   const reviewDate = new Intl.DateTimeFormat('zh-CN', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false }).format(new Date(schedule.at));
-  return `<article class="print-word-card">
-    <div class="print-word-head">
-      <div class="print-word-title"><span class="print-index">${String(index + 1).padStart(2, '0')}</span><h3>${escapeHtml(word.word)}</h3></div>
-      <span class="print-status">${escapeHtml(status)}</span>
-    </div>
-    <p class="print-meta"><span>${escapeHtml(word.phonetic || '暂无音标')}</span><span>${escapeHtml(word.pos || 'WORD')}</span><span>${reviewDate}</span></p>
-    <p class="print-meaning">${escapeHtml(word.meaning || '待补充中文释义')}</p>
-    <div class="print-review"><span><i class="print-checkbox" aria-hidden="true"></i>${escapeHtml(schedule.label)}</span><span>导入：${escapeHtml(dayKey(word.learnedAt))}</span></div>
-  </article>`;
+  return `<tr class="print-word-row">
+    <td class="print-col-index">${String(index + 1).padStart(2, '0')}</td>
+    <td class="print-col-word"><strong>${escapeHtml(word.word)}</strong><span>${escapeHtml(word.phonetic || '暂无音标')}${word.pos ? ` · ${escapeHtml(word.pos)}` : ''}</span></td>
+    <td class="print-col-meaning"><span>${escapeHtml(word.meaning || '待补充中文释义')}</span></td>
+    <td class="print-col-schedule"><strong>${reviewDate}</strong><span>${escapeHtml(schedule.label)}</span></td>
+    <td class="print-col-status"><strong>${escapeHtml(status)}</strong><span>导入 ${escapeHtml(dayKey(word.learnedAt))}</span></td>
+  </tr>`;
 }
 
 async function exportTodayPdf() {
@@ -378,17 +360,18 @@ async function exportTodayPdf() {
   });
   const dateText = new Intl.DateTimeFormat('zh-CN', { year: 'numeric', month: 'long', day: 'numeric', weekday: 'long' }).format(now);
   const sheet = document.getElementById('printSheet');
-  const pages = paginatePrintGroups([...groups.entries()].sort(([a], [b]) => a.localeCompare(b)));
-  sheet.innerHTML = pages.map(page => `<article class="print-page">
+  const pages = paginatePrintEntries([...groups.entries()].sort(([a], [b]) => a.localeCompare(b)));
+  sheet.innerHTML = pages.map((entries, pageIndex) => `<article class="print-page">
     <header class="print-header">
       <div><p class="print-brand">词刻 <span>WordMark</span></p><h1>今日复习清单</h1><p class="print-date">${escapeHtml(dateText)} · ${escapeHtml(modeInfo.title)}</p></div>
-      <div class="print-summary"><strong>${words.length}</strong><span>今日待复习</span></div>
+      <div class="print-summary"><strong>${words.length}</strong><span>今日待复习</span><small>第 ${pageIndex + 1} / ${pages.length} 页 · 本页 ${entries.length} 词</small></div>
     </header>
-    ${page.groups.map(group => `<section class="print-day-group">
-      <div class="print-day-heading"><h2>${group.date === dayKey(now) ? `今天 · ${escapeHtml(group.date)}` : escapeHtml(group.date)}</h2><span>${group.entries.length} 个复习项${group.continued ? ' · 续' : ''}</span></div>
-      <div class="print-word-grid">${group.entries.map(({ word, schedule }, index) => printWordCard(word, index, schedule)).join('')}</div>
-    </section>`).join('')}
-    <footer class="print-footer">词刻 WordMark · 每天一点，记住更多</footer>
+    <table class="print-word-table">
+      <colgroup><col class="print-col-index"><col class="print-col-word"><col class="print-col-meaning"><col class="print-col-schedule"><col class="print-col-status"></colgroup>
+      <thead><tr><th>#</th><th>单词 / 音标</th><th>中文释义</th><th>复习时间 / 阶段</th><th>状态 / 导入日期</th></tr></thead>
+      <tbody>${entries.map(printWordRow).join('')}</tbody>
+    </table>
+    <footer class="print-footer">词刻 WordMark · 每天一点，记住更多 · 每页最多 ${PRINT_ROWS_PER_PAGE} 词</footer>
   </article>`).join('');
   sheet.setAttribute('aria-hidden', 'false');
   closeExportModal();
@@ -1484,5 +1467,5 @@ window.addEventListener('online', () => {
   render();
 });
 if ('serviceWorker' in navigator && location.protocol !== 'file:') {
-  window.addEventListener('load', () => navigator.serviceWorker.register('./sw.js?v=26').catch(error => console.warn('Service Worker 注册失败', error)));
+  window.addEventListener('load', () => navigator.serviceWorker.register('./sw.js?v=27').catch(error => console.warn('Service Worker 注册失败', error)));
 }
