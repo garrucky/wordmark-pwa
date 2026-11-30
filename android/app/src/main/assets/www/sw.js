@@ -1,9 +1,10 @@
-const CACHE_NAME = 'wordmark-shell-v28';
+const CACHE_NAME = 'wordmark-shell-v29';
+const AUDIO_CACHE_NAME = 'wordmark-pronunciation-v1';
 const APP_SHELL = [
   './',
   './index.html',
   './styles.css?v=20',
-  './app.js?v=26',
+  './app.js?v=27',
   './vendor/html2pdf.bundle.min.js?v=1',
   './vendor/dictionary-zh.js?v=4',
   './vendor/syllables.js',
@@ -20,7 +21,9 @@ self.addEventListener('install', event => {
 self.addEventListener('activate', event => {
   event.waitUntil(
     caches.keys()
-      .then(keys => Promise.all(keys.filter(key => key !== CACHE_NAME).map(key => caches.delete(key))))
+      .then(keys => Promise.all(keys
+        .filter(key => key.startsWith('wordmark-shell-') && key !== CACHE_NAME)
+        .map(key => caches.delete(key))))
       .then(() => self.clients.claim())
   );
 });
@@ -52,6 +55,26 @@ self.addEventListener('fetch', event => {
         }
         return response;
       }))
+    );
+    return;
+  }
+
+  if (url.hostname === 'dict.youdao.com' && url.pathname === '/dictvoice') {
+    const cacheKey = new Request(url.href, { method: 'GET', mode: 'no-cors', credentials: 'omit' });
+    event.respondWith(
+      caches.open(AUDIO_CACHE_NAME).then(async cache => {
+        const cached = await cache.match(url.href);
+        if (cached) return cached;
+        try {
+          const response = await fetch(cacheKey);
+          if (response.ok || response.type === 'opaque') {
+            await cache.put(cacheKey, response.clone());
+          }
+          return response;
+        } catch (error) {
+          return Response.error();
+        }
+      })
     );
     return;
   }

@@ -6413,7 +6413,26 @@ function removeNetlifyBranding() {
   });
 }
 
-function speak(word) {
+let pronunciationAudio = null;
+let pronunciationFallbackTimer = null;
+let pronunciationSequence = 0;
+
+function stopPronunciation() {
+  pronunciationSequence += 1;
+  if (pronunciationFallbackTimer) {
+    clearTimeout(pronunciationFallbackTimer);
+    pronunciationFallbackTimer = null;
+  }
+  if (pronunciationAudio) {
+    pronunciationAudio.onplaying = null;
+    pronunciationAudio.onended = null;
+    pronunciationAudio.onerror = null;
+    pronunciationAudio.pause();
+  }
+  if ('speechSynthesis' in window) speechSynthesis.cancel();
+}
+
+function speakWithBrowser(word) {
   if (!('speechSynthesis' in window)) {
     showToast('当前浏览器不支持语音朗读');
     return;
@@ -6422,7 +6441,59 @@ function speak(word) {
   const utterance = new SpeechSynthesisUtterance(word);
   utterance.lang = 'en-US';
   utterance.rate = 0.85;
+  const voices = speechSynthesis.getVoices();
+  const voice = voices.find(item => /^en-US$/i.test(item.lang) && /Google|Microsoft|Samantha|Aria|Jenny/i.test(item.name))
+    || voices.find(item => /^en-US$/i.test(item.lang));
+  if (voice) utterance.voice = voice;
   speechSynthesis.speak(utterance);
+}
+
+function speak(word) {
+  const text = String(word || '').trim();
+  if (!text) return;
+
+  stopPronunciation();
+  const sequence = pronunciationSequence;
+  let fellBack = false;
+  const fallback = () => {
+    if (sequence !== pronunciationSequence || fellBack) return;
+    fellBack = true;
+    if (pronunciationFallbackTimer) {
+      clearTimeout(pronunciationFallbackTimer);
+      pronunciationFallbackTimer = null;
+    }
+    if (pronunciationAudio) {
+      pronunciationAudio.onplaying = null;
+      pronunciationAudio.onended = null;
+      pronunciationAudio.onerror = null;
+      pronunciationAudio.pause();
+    }
+    speakWithBrowser(text);
+  };
+
+  if (!('Audio' in window)) {
+    fallback();
+    return;
+  }
+
+  if (!pronunciationAudio) pronunciationAudio = new Audio();
+  pronunciationAudio.preload = 'auto';
+  pronunciationAudio.src = `https://dict.youdao.com/dictvoice?audio=${encodeURIComponent(text)}&type=2`;
+  pronunciationAudio.onplaying = () => {
+    if (sequence !== pronunciationSequence) return;
+    if (pronunciationFallbackTimer) {
+      clearTimeout(pronunciationFallbackTimer);
+      pronunciationFallbackTimer = null;
+    }
+  };
+  pronunciationAudio.onended = () => {
+    if (sequence === pronunciationSequence) pronunciationFallbackTimer = null;
+  };
+  pronunciationAudio.onerror = fallback;
+  pronunciationFallbackTimer = setTimeout(fallback, 4000);
+
+  const playPromise = pronunciationAudio.play();
+  if (playPromise && typeof playPromise.catch === 'function') playPromise.catch(fallback);
 }
 
 async function startCamera() {
@@ -6946,7 +7017,7 @@ window.addEventListener('online', () => {
   render();
 });
 if ('serviceWorker' in navigator && location.protocol !== 'file:') {
-  window.addEventListener('load', () => navigator.serviceWorker.register('./sw.js?v=28').catch(error => console.warn('Service Worker 注册失败', error)));
+  window.addEventListener('load', () => navigator.serviceWorker.register('./sw.js?v=29').catch(error => console.warn('Service Worker 注册失败', error)));
 }
 
 </script>
