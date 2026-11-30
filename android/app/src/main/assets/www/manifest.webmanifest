@@ -1,0 +1,42 @@
+{
+  "id": "./",
+  "name": "词刻 WordMark - 扫描记单词",
+  "short_name": "词刻",
+  "description": "拍照扫描添加单词，按艾宾浩斯曲线复习，本地离线保存。",
+  "lang": "zh-CN",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#f8f6f1",
+  "theme_color": "#102a43",
+  "categories": ["education", "productivity"],
+  "icons": [
+    {
+      "src": "icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "扫描添加单词",
+      "short_name": "扫描",
+      "url": "./?route=scan",
+      "icons": [{ "src": "icons/icon-192.png", "sizes": "192x192" }]
+    },
+    {
+      "name": "开始复习",
+      "short_name": "复习",
+      "url": "./?route=review",
+      "icons": [{ "src": "icons/icon-192.png", "sizes": "192x192" }]
+    }
+  ]
+}

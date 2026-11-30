@@ -1,0 +1,141 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#102a43">
+  <meta name="description" content="拍照扫描添加单词、艾宾浩斯复习、本地离线保存的手机单词记忆应用。">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icons/icon-192.png">
+  <link rel="apple-touch-icon" href="icons/icon-192.png">
+  <link rel="stylesheet" href="styles.css?v=18">
+  <title>词刻 WordMark</title>
+</head>
+<body>
+  <svg class="svg-sprite" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
+    <symbol id="i-home" viewBox="0 0 24 24"><path d="M3 10.5 12 3l9 7.5V21h-6v-6H9v6H3z"/></symbol>
+    <symbol id="i-review" viewBox="0 0 24 24"><path d="M4 4h16v16H4z"/><path d="M8 8h8M8 12h8M8 16h5"/></symbol>
+    <symbol id="i-book" viewBox="0 0 24 24"><path d="M4 4h7a3 3 0 0 1 3 3v14a4 4 0 0 0-4-3H4z"/><path d="M20 4h-3a3 3 0 0 0-3 3v14a4 4 0 0 1 4-3h2z"/></symbol>
+    <symbol id="i-chart" viewBox="0 0 24 24"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></symbol>
+    <symbol id="i-scan" viewBox="0 0 24 24"><path d="M4 8V4h4M16 4h4v4M20 16v4h-4M8 20H4v-4"/><path d="M8 12h8"/></symbol>
+    <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+    <symbol id="i-camera" viewBox="0 0 24 24"><path d="M4 7h4l2-3h4l2 3h4v13H4z"/><circle cx="12" cy="13" r="4"/></symbol>
+    <symbol id="i-upload" viewBox="0 0 24 24"><path d="M12 16V3M7 8l5-5 5 5M4 16v5h16v-5"/></symbol>
+    <symbol id="i-volume" viewBox="0 0 24 24"><path d="M4 9h4l5-4v14l-5-4H4z"/><path d="M16 8a6 6 0 0 1 0 8M19 5a10 10 0 0 1 0 14"/></symbol>
+    <symbol id="i-close" viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></symbol>
+    <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m16 16 5 5"/></symbol>
+    <symbol id="i-check" viewBox="0 0 24 24"><path d="m5 12 4 4L19 6"/></symbol>
+    <symbol id="i-arrow" viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></symbol>
+    <symbol id="i-chevron-left" viewBox="0 0 24 24"><path d="m15 18-6-6 6-6"/></symbol>
+    <symbol id="i-chevron-right" viewBox="0 0 24 24"><path d="m9 18 6-6-6-6"/></symbol>
+    <symbol id="i-download" viewBox="0 0 24 24"><path d="M12 3v12M7 10l5 5 5-5M4 20h16"/></symbol>
+    <symbol id="i-print" viewBox="0 0 24 24"><path d="M7 8V3h10v5M7 17H4V9h16v8h-3M7 14h10v7H7z"/><path d="M17 11h.01"/></symbol>
+    <symbol id="i-trash" viewBox="0 0 24 24"><path d="M4 7h16M9 7V4h6v3M6 7l1 14h10l1-14"/></symbol>
+  </svg>
+
+  <div class="phone-shell">
+    <main id="appMain" class="app-main"></main>
+
+    <nav class="bottom-nav" aria-label="主导航">
+      <button class="nav-item active" data-route="today"><svg><use href="#i-home"/></svg><span>今日</span></button>
+      <button class="nav-item" data-route="review"><svg><use href="#i-review"/></svg><span>复习</span><b id="navDueBadge" class="due-badge" hidden>0</b></button>
+      <button class="nav-item scan-nav" data-route="scan"><span class="scan-nav-icon"><svg><use href="#i-scan"/></svg></span><span>扫描</span></button>
+      <button class="nav-item" data-route="library"><svg><use href="#i-book"/></svg><span>词库</span></button>
+      <button class="nav-item" data-route="stats"><svg><use href="#i-chart"/></svg><span>统计</span></button>
+    </nav>
+  </div>
+
+  <section id="printSheet" class="print-sheet" aria-hidden="true"></section>
+
+  <div class="modal-backdrop" id="wordModal" hidden>
+    <section class="sheet-modal" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+      <div class="modal-handle"></div>
+      <div class="modal-head">
+        <div><p class="eyebrow">WORD ENTRY</p><h2 id="modalTitle">添加单词</h2></div>
+        <button class="icon-button" data-close-modal aria-label="关闭"><svg><use href="#i-close"/></svg></button>
+      </div>
+      <form id="wordForm" class="word-form">
+        <input type="hidden" id="wordId">
+        <label>单词<input id="inputWord" required autocomplete="off" placeholder="例如：resilient"></label>
+        <div class="form-row">
+          <label>音标<input id="inputPhonetic" placeholder="/rɪˈzɪliənt/"></label>
+          <label>词性<select id="inputPos"><option value="">选择</option><option>n.</option><option>v.</option><option>adj.</option><option>adv.</option><option>prep.</option><option>conj.</option><option>pron.</option><option>phrase</option><option>n./v.</option><option>其他</option></select></label>
+        </div>
+        <label>音节划分（可选）<input id="inputSyllables" autocomplete="off" placeholder="例如：re·sil·ient"><small class="field-hint">留空时自动划分，仅供参考；也可手动修正。</small></label>
+        <label>中文释义<textarea id="inputMeaning" rows="2" placeholder="有韧性的；能复原的"></textarea></label>
+        <label>英文释义（可选）<textarea id="inputDefinitionEn" rows="2" placeholder="Covered with clouds; overcast."></textarea></label>
+        <label>英文例句<input id="inputExampleEn" placeholder="She remained resilient through difficulty."></label>
+        <label>中文例句<input id="inputExampleZh" placeholder="她在困境中依然坚韧。"></label>
+        <label>备注<textarea id="inputNotes" rows="2" placeholder="来源、联想记忆、易错点……"></textarea></label>
+        <button class="primary-button full-width" type="submit">保存单词</button>
+        <button class="ghost-button full-width" type="button" id="fetchMeaningButton" hidden>重试获取中文释义</button>
+        <button class="danger-button full-width modal-delete" type="button" id="deleteWordButton" hidden>删除单词</button>
+      </form>
+    </section>
+  </div>
+
+  <div class="modal-backdrop" id="dayDetailModal" hidden>
+    <section class="sheet-modal day-detail-modal" role="dialog" aria-modal="true" aria-labelledby="dayDetailTitle">
+      <div class="modal-handle"></div>
+      <div class="modal-head">
+        <div><p class="eyebrow">DAILY WORDS</p><h2 id="dayDetailTitle">学习记录</h2></div>
+        <button class="icon-button" data-close-day aria-label="关闭"><svg><use href="#i-close"/></svg></button>
+      </div>
+      <p class="day-detail-summary" id="dayDetailSummary"></p>
+      <div id="dayDetailList"></div>
+    </section>
+  </div>
+
+  <div class="modal-backdrop" id="textbookModal" hidden>
+    <section class="sheet-modal textbook-modal" role="dialog" aria-modal="true" aria-labelledby="textbookTitle">
+      <div class="modal-handle"></div>
+      <div class="modal-head">
+        <div><p class="eyebrow">PEP TEXTBOOK · 一年级起点</p><h2 id="textbookTitle">人教版英语词库</h2></div>
+        <button class="icon-button" data-close-textbook aria-label="关闭"><svg><use href="#i-close"/></svg></button>
+      </div>
+      <p class="textbook-intro">人教版英语（一年级起点），一至六年级上下册。按年级、册次和单元浏览，选择需要的单词导入。</p>
+      <div id="textbookBody"></div>
+    </section>
+  </div>
+
+  <div class="modal-backdrop" id="exportModal" hidden>
+    <section class="sheet-modal export-modal" role="dialog" aria-modal="true" aria-labelledby="exportTitle">
+      <div class="modal-handle"></div>
+      <div class="modal-head">
+        <div><p class="eyebrow">STUDY PLAN PDF</p><h2 id="exportTitle">导出复习计划</h2></div>
+        <button class="icon-button" data-close-export aria-label="关闭"><svg><use href="#i-close"/></svg></button>
+      </div>
+      <p class="export-intro">只导出今天到期（含逾期）的单词；两种模式仅用于计算今天的复习节点。</p>
+      <div class="export-options">
+        <label class="export-option"><input type="radio" name="exportMode" value="mastery" checked><span><b>按掌握程度</b><small>按实际复习进度判断今天是否到期，已熟练单词不导出。</small></span></label>
+        <label class="export-option"><input type="radio" name="exportMode" value="imported"><span><b>只按导入日期</b><small>忽略掌握程度，按导入时间计算固定复习节点。</small></span></label>
+      </div>
+      <button class="primary-button full-width" type="button" data-action="export-pdf-confirm">导出 PDF</button>
+    </section>
+  </div>
+
+  <div class="modal-backdrop" id="pdfReadyModal" hidden>
+    <section class="sheet-modal export-modal" role="dialog" aria-modal="true" aria-labelledby="pdfReadyTitle">
+      <div class="modal-handle"></div>
+      <div class="modal-head">
+        <div><p class="eyebrow">PDF READY</p><h2 id="pdfReadyTitle">复习计划已生成</h2></div>
+        <button class="icon-button" data-close-pdf-ready aria-label="关闭"><svg><use href="#i-close"/></svg></button>
+      </div>
+      <p class="export-intro">如果没有自动下载，请点击下方按钮；手机也可以分享到“文件”保存。</p>
+      <div class="pdf-ready-actions">
+        <a class="primary-button full-width" id="pdfDownloadLink" download>下载 PDF</a>
+        <button class="ghost-button full-width" type="button" id="pdfShareButton" hidden>分享并保存 PDF</button>
+      </div>
+    </section>
+  </div>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+  <input type="file" id="imageInput" accept="image/*" hidden>
+  <input type="file" id="importInput" accept="application/json,.json" hidden>
+  <script src="vendor/html2pdf.bundle.min.js?v=1"></script>
+  <script src="vendor/dictionary-zh.js?v=4"></script>
+  <script src="vendor/syllables.js"></script>
+  <script src="vendor/textbooks.js?v=1"></script>
+  <script src="app.js?v=24"></script>
+</body>
+</html>

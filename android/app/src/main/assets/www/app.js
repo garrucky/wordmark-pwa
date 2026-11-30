@@ -1,0 +1,1488 @@
+const STORAGE_KEY = 'wordmark.words.v1';
+const TRANSLATION_CACHE_KEY = 'wordmark.translations.v1';
+const DAY = 24 * 60 * 60 * 1000;
+const INTERVALS = [20 * 60 * 1000, 60 * 60 * 1000, 0, 2 * DAY, 4 * DAY, 7 * DAY, 15 * DAY, 30 * DAY];
+const STATUS_LABELS = { learning: '学习中', familiar: '熟悉', mastered: '熟练' };
+const MEANING_ERROR_LABELS = {
+  offline: '当前离线，恢复网络后可重试',
+  limited: '在线释义请求过于频繁，请稍后重试',
+  unavailable: '在线释义暂时不可用，请稍后重试',
+  notfound: '未找到中文释义，可以手动补充',
+};
+const SYLLABLE_OVERRIDES = {
+  resilient: 're·sil·ient',
+  deliberate: 'de·lib·er·ate',
+  ambiguous: 'am·big·u·ous',
+  thrive: 'thrive',
+  subtle: 'sub·tle',
+  curiosity: 'cu·ri·os·i·ty',
+  venture: 'ven·ture',
+  vivid: 'viv·id',
+  nurture: 'nur·ture',
+  obstacle: 'ob·sta·cle',
+};
+const syllableHyphenator = window.Hypher && window.EN_US_HYPHENATION
+  ? new window.Hypher(window.EN_US_HYPHENATION)
+  : null;
+const STOP_WORDS = new Set(('a an and are as at be been but by can could did do does for from had has have he her hers him his how i if in into is it its may me might more most my no not of on or our ours she should so some such than that the their theirs them then there these they this those to too us was we were what when where which while who will with would you your yours about after again against all am any because before below between both down during each few further here how just once only other same through under until up very also across along among around away back become became become behind beside besides beyond beyond every itself many much neither often over own perhaps rather since still together toward towards upon within without').split(' '));
+
+const state = {
+  words: [],
+  route: 'today',
+  search: '',
+  libraryFilter: 'all',
+  reviewSession: null,
+  reviewMode: 'en',
+  calendarMonth: new Date(new Date().getFullYear(), new Date().getMonth(), 1),
+  textbookGrade: 'g1',
+  textbookVolume: 'g1u',
+  textbookUnit: 1,
+  selectedWords: new Set(),
+  ocrWords: [],
+  ocrStatus: '',
+  ocrBusy: false,
+  imageData: null,
+  cameraStream: null,
+  deferredInstall: null,
+  meaningPending: new Set(),
+  meaningErrors: new Map(),
+};
+const enrichmentQueue = [];
+let enrichmentRunning = false;
+let translationCache = {};
+
+const main = document.getElementById('appMain');
+const toastElement = document.getElementById('toast');
+let toastTimer;
+let pdfDownloadUrl = '';
+let pdfFile = null;
+
+function uid() {
+  return `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 9)}`;
+}
+
+function escapeHtml(value = '') {
+  return String(value).replace(/[&<>'"]/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', "'": '&#39;', '"': '&quot;' }[char]));
+}
+
+function hasChineseText(value = '') {
+  return /[\u3400-\u9fff]/.test(String(value));
+}
+
+function normalizeWord(word) {
+  const meaning = String(word.meaning || '').trim();
+  const meaningZh = String(word.meaningZh || '').trim();
+  const definitionEn = String(word.definitionEn || word.meaningEn || '').trim();
+  return {
+    ...word,
+    meaning: hasChineseText(meaning) ? meaning : hasChineseText(meaningZh) ? meaningZh : '',
+    definitionEn: definitionEn || (meaning && !hasChineseText(meaning) ? meaning : ''),
+  };
+}
+
+function loadTranslationCache() {
+  try {
+    const cached = JSON.parse(localStorage.getItem(TRANSLATION_CACHE_KEY) || '{}');
+    return cached && typeof cached === 'object' && !Array.isArray(cached) ? cached : {};
+  } catch (error) {
+    return {};
+  }
+}
+
+function cacheTranslation(source, translation) {
+  translationCache[source] = translation;
+  try {
+    localStorage.setItem(TRANSLATION_CACHE_KEY, JSON.stringify(translationCache));
+  } catch (error) {
+    console.warn('保存中文释义缓存失败', error);
+  }
+}
+
+function applyLocalDictionary(target) {
+  const dictionary = window.WORDMARK_ZH_DICT;
+  const key = String(target.word || '').trim().toLowerCase();
+  if (!dictionary || !key || !Object.prototype.hasOwnProperty.call(dictionary, key)) return false;
+  const entry = dictionary[key];
+  const translation = Array.isArray(entry) ? entry[0] : entry;
+  if (!hasChineseText(translation)) return false;
+  let changed = false;
+  if (!target.meaning) {
+    target.meaning = String(translation).trim();
+    changed = true;
+  }
+  if (Array.isArray(entry)) {
+    if (!target.phonetic && entry[1]) { target.phonetic = entry[1]; changed = true; }
+    if (!target.pos && entry[2]) { target.pos = entry[2]; changed = true; }
+  }
+  return changed;
+}
+
+function meaningStatus(word) {
+  if (word.meaning) return word.meaning;
+  if (state.meaningPending.has(word.id)) return '正在补充中文释义…';
+  const code = state.meaningErrors.get(word.id);
+  return code ? MEANING_ERROR_LABELS[code] || MEANING_ERROR_LABELS.unavailable : '暂未记录中文释义';
+}
+
+function meaningFailure(code) {
+  const error = new Error(code);
+  error.code = code;
+  return error;
+}
+
+function startOfDay(date = new Date()) {
+  const result = new Date(date);
+  result.setHours(0, 0, 0, 0);
+  return result;
+}
+
+function dayKey(value) {
+  const date = new Date(value);
+  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
+}
+
+function isToday(value) {
+  return dayKey(value) === dayKey(new Date());
+}
+
+function dueWords() {
+  const now = Date.now();
+  return state.words
+    .filter(word => word.status !== 'mastered' && Number(word.nextReview) <= now)
+    .sort((a, b) => Number(a.nextReview) - Number(b.nextReview));
+}
+
+function nextReviewLabel(value) {
+  const diff = Number(value) - Date.now();
+  if (diff <= 0) return '待复习';
+  if (diff < 60 * 60 * 1000) return `${Math.max(1, Math.ceil(diff / 60000))} 分钟后`;
+  if (diff < DAY) return `${Math.ceil(diff / 3600000)} 小时后`;
+  if (diff < 2 * DAY) return '明天';
+  return `${Math.ceil(diff / DAY)} 天后`;
+}
+
+function loadWords() {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      if (Array.isArray(parsed)) {
+        const words = parsed.filter(word => word && word.id && word.word).map(normalizeWord);
+        if (JSON.stringify(words) !== JSON.stringify(parsed)) localStorage.setItem(STORAGE_KEY, JSON.stringify(words));
+        return words;
+      }
+    }
+  } catch (error) {
+    console.warn('读取本地词库失败', error);
+  }
+  const seeded = seedWords();
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(seeded));
+  return seeded;
+}
+
+function saveWords() {
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(state.words));
+  } catch (error) {
+    showToast('本地保存失败，可能是存储空间不足');
+  }
+}
+
+function seedWords() {
+  const now = Date.now();
+  const samples = [
+    ['resilient', '/rɪˈzɪliənt/', 'adj.', '有韧性的；能复原的', 'She remained resilient through difficulty.', '她在困境中依然坚韧。', 'familiar', 2, now - 3 * DAY],
+    ['deliberate', '/dɪˈlɪbərət/', 'adj.', '故意的；深思熟虑的', 'Every deliberate choice shapes your future.', '每一个深思熟虑的选择都在塑造你的未来。', 'learning', 0, now - 2 * DAY],
+    ['ambiguous', '/æmˈbɪɡjuəs/', 'adj.', '模棱两可的；含糊的', 'The instructions were ambiguous and confusing.', '这些说明含糊不清，让人困惑。', 'learning', 0, now - DAY],
+    ['thrive', '/θraɪv/', 'v.', '茁壮成长；兴旺', 'Plants thrive with enough light and care.', '植物有足够的光照和照料就会茁壮成长。', 'familiar', 3, now - 5 * DAY],
+    ['subtle', '/ˈsʌtl/', 'adj.', '微妙的；不易察觉的', 'There was a subtle change in her tone.', '她的语气发生了微妙的变化。', 'learning', 1, now - 4 * DAY],
+    ['curiosity', '/ˌkjʊriˈɑːsəti/', 'n.', '好奇心；求知欲', 'Curiosity is the beginning of discovery.', '好奇心是发现的起点。', 'mastered', 7, now - 12 * DAY],
+    ['venture', '/ˈventʃər/', 'n./v.', '冒险；企业', 'They decided to venture into unknown territory.', '他们决定踏入未知领域。', 'familiar', 4, now - 8 * DAY],
+    ['vivid', '/ˈvɪvɪd/', 'adj.', '生动的；鲜明的', 'The book gives a vivid picture of the city.', '这本书生动地描绘了这座城市。', 'learning', 0, now - 6 * 3600000],
+    ['nurture', '/ˈnɜːrtʃər/', 'v.', '养育；培养', 'Good habits are nurtured over time.', '好习惯是长期培养出来的。', 'learning', 0, now - 3 * 3600000],
+    ['obstacle', '/ˈɑːbstəkl/', 'n.', '障碍；阻碍', 'Every obstacle is a chance to learn.', '每一个障碍都是学习的机会。', 'learning', 0, now - 3600000],
+  ];
+  return samples.map((item, index) => ({
+    id: `demo-${index + 1}`,
+    word: item[0], phonetic: item[1], pos: item[2], meaning: item[3],
+    exampleEn: item[4], exampleZh: item[5], status: item[6], reviewStep: item[7],
+    learnedAt: item[8], nextReview: item[6] === 'mastered' ? now + 60 * DAY : (index > 2 && index < 7 ? now + (index - 4) * DAY : now - (10 - index) * 60000),
+    source: 'demo', notes: '', syllables: SYLLABLE_OVERRIDES[item[0]] || '', history: [],
+  }));
+}
+
+function showToast(message) {
+  clearTimeout(toastTimer);
+  toastElement.textContent = message;
+  toastElement.classList.add('show');
+  toastTimer = setTimeout(() => toastElement.classList.remove('show'), 2600);
+}
+
+function statusPill(word) {
+  if (word.status === 'mastered') return '<span class="status-pill status-mastered">熟练</span>';
+  if (Number(word.nextReview) <= Date.now()) return '<span class="status-pill status-due">待复习</span>';
+  return `<span class="status-pill status-${word.status}">${STATUS_LABELS[word.status] || '学习中'}</span>`;
+}
+
+function syllableParts(word) {
+  const custom = String(word.syllables || '').trim();
+  if (custom) {
+    const parts = custom.split(/\s*[·|/]\s*|\s+-\s+/).map(part => part.trim()).filter(Boolean);
+    if (parts.length) return parts;
+  }
+
+  const value = String(word.word || '').trim();
+  const override = SYLLABLE_OVERRIDES[value.toLowerCase()];
+  if (override) return override.split('·');
+  if (!syllableHyphenator || !/^[A-Za-z]+$/.test(value)) return [value];
+  const parts = syllableHyphenator.hyphenate(value);
+  return parts.length ? parts : [value];
+}
+
+function wordCard(word) {
+  const parts = syllableParts(word);
+  const syllables = parts.map(escapeHtml).join('<span class="syllable-separator">·</span>');
+  return `<button class="word-card" type="button" data-action="edit" data-id="${escapeHtml(word.id)}" aria-label="编辑单词 ${escapeHtml(word.word)}">
+    <span class="word-card-top"><span class="word-pos">${escapeHtml(word.pos || 'WORD')}</span>${statusPill(word)}</span>
+    <span class="word-card-word">${escapeHtml(word.word)}</span>
+    <span class="syllable-line" title="音节划分仅供参考">${syllables}</span>
+    <span class="word-card-phonetic">${escapeHtml(word.phonetic || '点击查看详情')}</span>
+    <span class="word-card-meaning">${escapeHtml(meaningStatus(word))}</span>
+  </button>`;
+}
+
+function wordRow(word) {
+  return `<button class="word-row" data-action="edit" data-id="${escapeHtml(word.id)}">
+    <span class="word-main">
+      <span class="word-line"><span class="word-en">${escapeHtml(word.word)}</span><span class="word-phonetic">${escapeHtml(word.phonetic || '')}</span></span>
+      <span class="word-meaning">${escapeHtml(meaningStatus(word))}</span>
+    </span>
+    ${statusPill(word)}
+    <svg class="row-arrow"><use href="#i-arrow"/></svg>
+  </button>`;
+}
+
+const EXPORT_MODES = {
+  mastery: {
+    title: '掌握程度计划',
+    description: '按实际复习进度判断今天是否到期，已熟练单词不导出。',
+  },
+  imported: {
+    title: '导入日期计划',
+    description: '忽略掌握程度，按导入时间计算固定复习节点。',
+  },
+};
+
+function reviewSchedule(word, mode) {
+  const learnedAt = Number(word.learnedAt) || Date.now();
+  if (mode === 'imported') {
+    return INTERVALS.filter(offset => offset > 0).map((offset, index) => ({
+      at: learnedAt + offset,
+      label: offset < DAY ? `导入后${offset < 3600000 ? `${offset / 60000} 分钟` : `${offset / 3600000} 小时`}` : `导入后${offset / DAY} 天`,
+      step: index,
+    }));
+  }
+  const step = Math.max(0, Number(word.reviewStep || 0));
+  const current = { at: Number(word.nextReview) || learnedAt + INTERVALS[step], label: `当前第 ${step + 1} 阶段`, step };
+  const remaining = INTERVALS.slice(step + 1).filter(offset => offset > 0).map((offset, index) => ({
+    at: (Number(word.nextReview) || learnedAt) + offset,
+    label: `第 ${step + index + 2} 阶段`,
+    step: step + index + 1,
+  }));
+  return [current, ...remaining];
+}
+
+function wordsForTodayReview(mode, now = new Date()) {
+  const todayEnd = startOfDay(now).getTime() + DAY;
+  return state.words
+    .filter(word => {
+      if (mode === 'mastery' && word.status === 'mastered') return false;
+      return reviewSchedule(word, mode).some(schedule => schedule.at < todayEnd);
+    })
+    .map(word => ({
+      word,
+      dueAt: Math.min(...reviewSchedule(word, mode).filter(schedule => schedule.at < todayEnd).map(schedule => schedule.at)),
+    }))
+    .sort((a, b) => a.dueAt - b.dueAt)
+    .map(item => item.word);
+}
+
+function exportReviewSchedule(word, mode, now = new Date()) {
+  const schedules = reviewSchedule(word, mode);
+  const todayStart = startOfDay(now).getTime();
+  const todayEnd = todayStart + DAY;
+  const overdue = schedules.filter(schedule => schedule.at < todayStart);
+  const today = schedules.filter(schedule => schedule.at >= todayStart && schedule.at < todayEnd);
+  if (!overdue.length) return today;
+  const due = today[0] || overdue[overdue.length - 1];
+  return [{ at: Math.max(now.getTime(), todayStart), label: `今日补复习 · ${due.label}`, step: due.step }];
+}
+
+function paginatePrintGroups(groups) {
+  const pages = [];
+  let page = { groups: [], used: 0 };
+  for (const [date, entries] of groups) {
+    let offset = 0;
+    while (offset < entries.length) {
+      const available = 850 - page.used - 65;
+      if (available < 142) {
+        pages.push(page);
+        page = { groups: [], used: 0 };
+        continue;
+      }
+      const maxCards = Math.min(10, Math.floor(available / 142) * 2);
+      const take = Math.min(entries.length - offset, maxCards);
+      page.groups.push({ date, entries: entries.slice(offset, offset + take), continued: offset > 0 });
+      page.used += 65 + Math.ceil(take / 2) * 142;
+      offset += take;
+      if (offset < entries.length) {
+        pages.push(page);
+        page = { groups: [], used: 0 };
+      }
+    }
+  }
+  if (page.groups.length) pages.push(page);
+  return pages;
+}
+
+function printWordCard(word, index, schedule) {
+  const status = STATUS_LABELS[word.status] || '学习中';
+  const reviewDate = new Intl.DateTimeFormat('zh-CN', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false }).format(new Date(schedule.at));
+  return `<article class="print-word-card">
+    <div class="print-word-head">
+      <div class="print-word-title"><span class="print-index">${String(index + 1).padStart(2, '0')}</span><h3>${escapeHtml(word.word)}</h3></div>
+      <span class="print-status">${escapeHtml(status)}</span>
+    </div>
+    <p class="print-meta"><span>${escapeHtml(word.phonetic || '暂无音标')}</span><span>${escapeHtml(word.pos || 'WORD')}</span><span>${reviewDate}</span></p>
+    <p class="print-meaning">${escapeHtml(word.meaning || '待补充中文释义')}</p>
+    <div class="print-review"><span><i class="print-checkbox" aria-hidden="true"></i>${escapeHtml(schedule.label)}</span><span>导入：${escapeHtml(dayKey(word.learnedAt))}</span></div>
+  </article>`;
+}
+
+async function exportTodayPdf() {
+  const now = new Date();
+  const mode = document.querySelector('input[name="exportMode"]:checked')?.value || 'mastery';
+  const modeInfo = EXPORT_MODES[mode];
+  const words = wordsForTodayReview(mode, now);
+  if (!words.length) {
+    showToast('今天没有需要复习的单词');
+    return;
+  }
+  const groups = new Map();
+  words.forEach(word => {
+    exportReviewSchedule(word, mode, now).forEach(schedule => {
+      const key = dayKey(schedule.at);
+      if (!groups.has(key)) groups.set(key, []);
+      groups.get(key).push({ word, schedule });
+    });
+  });
+  const dateText = new Intl.DateTimeFormat('zh-CN', { year: 'numeric', month: 'long', day: 'numeric', weekday: 'long' }).format(now);
+  const sheet = document.getElementById('printSheet');
+  const pages = paginatePrintGroups([...groups.entries()].sort(([a], [b]) => a.localeCompare(b)));
+  sheet.innerHTML = pages.map(page => `<article class="print-page">
+    <header class="print-header">
+      <div><p class="print-brand">词刻 <span>WordMark</span></p><h1>今日复习清单</h1><p class="print-date">${escapeHtml(dateText)} · ${escapeHtml(modeInfo.title)}</p></div>
+      <div class="print-summary"><strong>${words.length}</strong><span>今日待复习</span></div>
+    </header>
+    ${page.groups.map(group => `<section class="print-day-group">
+      <div class="print-day-heading"><h2>${group.date === dayKey(now) ? `今天 · ${escapeHtml(group.date)}` : escapeHtml(group.date)}</h2><span>${group.entries.length} 个复习项${group.continued ? ' · 续' : ''}</span></div>
+      <div class="print-word-grid">${group.entries.map(({ word, schedule }, index) => printWordCard(word, index, schedule)).join('')}</div>
+    </section>`).join('')}
+    <footer class="print-footer">词刻 WordMark · 每天一点，记住更多</footer>
+  </article>`).join('');
+  sheet.setAttribute('aria-hidden', 'false');
+  closeExportModal();
+  if (typeof window.html2pdf !== 'function') {
+    showToast('PDF 组件未加载，请刷新页面后重试');
+    return;
+  }
+  const button = document.querySelector('[data-action="export-pdf-confirm"]');
+  const originalLabel = button.textContent;
+  button.disabled = true;
+  button.textContent = '正在生成 PDF…';
+  sheet.classList.add('pdf-rendering');
+  document.body.style.overflow = 'hidden';
+  showToast('正在生成 PDF，请稍候…');
+  try {
+    await new Promise(resolve => setTimeout(resolve, 100));
+    const filename = `词刻-今日复习计划-${modeInfo.title}-${dayKey(now)}.pdf`;
+    const blob = await window.html2pdf().set({
+      margin: [10, 10, 10, 10],
+      image: { type: 'jpeg', quality: 0.98 },
+      html2canvas: { scale: 2, useCORS: true, backgroundColor: '#ffffff', windowWidth: 794, scrollX: 0, scrollY: 0 },
+      jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' },
+      pagebreak: { mode: ['css', 'legacy'] },
+    }).from(sheet).outputPdf('blob');
+    if (pdfDownloadUrl) URL.revokeObjectURL(pdfDownloadUrl);
+    pdfDownloadUrl = URL.createObjectURL(blob);
+    try {
+      pdfFile = new File([blob], filename, { type: 'application/pdf' });
+    } catch {
+      pdfFile = null;
+    }
+    const downloadLink = document.getElementById('pdfDownloadLink');
+    downloadLink.href = pdfDownloadUrl;
+    downloadLink.download = filename;
+    document.getElementById('pdfShareButton').hidden = !pdfFile || !navigator.canShare?.({ files: [pdfFile] });
+    openPdfReadyModal();
+    const link = document.createElement('a');
+    link.href = pdfDownloadUrl;
+    link.download = filename;
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    showToast('PDF 已生成；若未自动下载，请点击“下载 PDF”');
+  } catch (error) {
+    console.warn('PDF 生成失败', error);
+    showToast('PDF 生成失败，请重试');
+  } finally {
+    sheet.classList.remove('pdf-rendering');
+    sheet.setAttribute('aria-hidden', 'true');
+    if (document.getElementById('pdfReadyModal').hidden) document.body.style.overflow = '';
+    button.disabled = false;
+    button.textContent = originalLabel;
+  }
+}
+
+function openExportModal() {
+  if (!state.words.length) {
+    showToast('词库还是空的，先添加单词吧');
+    return;
+  }
+  document.getElementById('exportModal').hidden = false;
+  document.body.style.overflow = 'hidden';
+}
+
+function closeExportModal() {
+  document.getElementById('exportModal').hidden = true;
+  document.body.style.overflow = '';
+}
+
+function openPdfReadyModal() {
+  document.getElementById('pdfReadyModal').hidden = false;
+  document.body.style.overflow = 'hidden';
+}
+
+function closePdfReadyModal() {
+  document.getElementById('pdfReadyModal').hidden = true;
+  document.body.style.overflow = '';
+  if (pdfDownloadUrl) URL.revokeObjectURL(pdfDownloadUrl);
+  pdfDownloadUrl = '';
+  pdfFile = null;
+}
+
+async function sharePdf() {
+  if (!pdfFile) return;
+  try {
+    await navigator.share({ files: [pdfFile], title: '词刻今日复习计划' });
+  } catch (error) {
+    if (error.name !== 'AbortError') showToast('分享失败，请使用“下载 PDF”');
+  }
+}
+
+function render() {
+  const due = dueWords();
+  document.body.classList.toggle('review-active', state.route === 'review');
+  const badge = document.getElementById('navDueBadge');
+  badge.textContent = due.length;
+  badge.hidden = due.length === 0;
+  document.querySelectorAll('.nav-item').forEach(button => button.classList.toggle('active', button.dataset.route === state.route));
+
+  if (state.route === 'today') main.innerHTML = todayView(due);
+  else if (state.route === 'review') main.innerHTML = reviewView();
+  else if (state.route === 'library') main.innerHTML = libraryView();
+  else if (state.route === 'stats') main.innerHTML = statsView();
+  else if (state.route === 'scan') main.innerHTML = scanView();
+
+  if (state.cameraStream && state.route === 'scan') {
+    const video = document.getElementById('cameraVideo');
+    if (video) {
+      video.srcObject = state.cameraStream;
+      video.play().catch(() => {});
+    }
+  }
+}
+
+function todayView(due) {
+  const todayWords = state.words.filter(word => isToday(word.learnedAt));
+  const learnedToday = todayWords.length;
+  const goal = 10;
+  const progress = Math.min(100, Math.round(learnedToday / goal * 100));
+  const mastered = state.words.filter(word => word.status === 'mastered').length;
+  const list = learnedToday ? todayWords.slice(-4).reverse() : due.slice(0, 4);
+  const now = new Date();
+  const learnedByDay = new Map();
+  state.words.forEach(word => {
+    const key = dayKey(word.learnedAt);
+    learnedByDay.set(key, (learnedByDay.get(key) || 0) + 1);
+  });
+  const calendarDate = state.calendarMonth;
+  const monthStart = new Date(calendarDate.getFullYear(), calendarDate.getMonth(), 1);
+  const gridStart = new Date(monthStart);
+  gridStart.setDate(gridStart.getDate() - ((gridStart.getDay() + 6) % 7));
+  const monthDays = new Date(calendarDate.getFullYear(), calendarDate.getMonth() + 1, 0).getDate();
+  const cellCount = Math.ceil((((monthStart.getDay() + 6) % 7) + monthDays) / 7) * 7;
+  const weekLabels = ['一', '二', '三', '四', '五', '六', '日'];
+  const calendar = Array.from({ length: cellCount }, (_, index) => {
+    const date = new Date(gridStart.getFullYear(), gridStart.getMonth(), gridStart.getDate() + index);
+    const key = dayKey(date);
+    const count = learnedByDay.get(key) || 0;
+    const classes = [
+      'calendar-day',
+      date.getMonth() === calendarDate.getMonth() ? '' : 'outside',
+      key === dayKey(now) ? 'today' : '',
+      count ? 'has-words' : '',
+    ].filter(Boolean).join(' ');
+    const label = `${date.getMonth() + 1}月${date.getDate()}日，学习${count}个单词`;
+    return `<button type="button" class="${classes}" data-action="day" data-date="${key}" data-count="${count}" aria-label="${label}"><span>${date.getDate()}</span><small>${count} 词</small></button>`;
+  }).join('');
+  const currentMonth = calendarDate.getFullYear() === now.getFullYear() && calendarDate.getMonth() === now.getMonth();
+
+  return `<section class="view">
+    <div class="section-heading"><div><p class="eyebrow">TODAY'S PRACTICE</p><h2>今天，也向前一步</h2></div><button class="text-button" data-action="route" data-route="stats">学习报告</button></div>
+    <article class="hero-card">
+      <div class="hero-top">
+        <div><p class="hero-label">${due.length ? '今日待复习' : '今日复习已完成'}</p><p class="hero-number">${due.length}<small>个单词</small></p></div>
+        <div class="ring-progress" style="--progress:${progress}"><span>${learnedToday}<small> / ${goal}</small></span></div>
+      </div>
+      <p class="hero-copy">${due.length ? '趁记忆还新鲜，用几分钟完成今天的复习。' : '做得很好。可以扫描新内容，继续扩充你的词库。'}</p>
+      <div class="hero-actions">
+        <button class="primary-button" data-action="route" data-route="review">${due.length ? '开始复习' : '查看复习'}<svg><use href="#i-arrow"/></svg></button>
+        <button class="secondary-button" data-action="add">手动添加</button>
+      </div>
+    </article>
+    <div class="quick-grid">
+      <button class="quick-card" data-action="route" data-route="scan"><span class="quick-icon"><svg><use href="#i-scan"/></svg></span><strong>扫描添加</strong><small>拍照识别英文单词</small></button>
+      <button class="quick-card" data-action="route" data-route="library"><span class="quick-icon"><svg><use href="#i-book"/></svg></span><strong>我的词库</strong><small>${state.words.length} 个词 · ${mastered} 个熟练</small></button>
+    </div>
+    <section>
+      <div class="section-heading"><div><h2>学习日历</h2><p>每天学过的词，都算数</p></div></div>
+      <div class="calendar-card">
+        <div class="calendar-toolbar">
+          <button type="button" class="calendar-nav" data-action="calendar-month" data-offset="-1" aria-label="上个月"><svg><use href="#i-chevron-left"/></svg></button>
+          <div class="calendar-title"><strong>${calendarDate.getFullYear()} 年 ${calendarDate.getMonth() + 1} 月</strong>${currentMonth ? '<span>本月</span>' : '<button type="button" class="text-button" data-action="calendar-today">回到本月</button>'}</div>
+          <button type="button" class="calendar-nav" data-action="calendar-month" data-offset="1" aria-label="下个月"><svg><use href="#i-chevron-right"/></svg></button>
+        </div>
+        <div class="calendar-weekdays">${weekLabels.map(label => `<span>周${label}</span>`).join('')}</div>
+        <div class="calendar-grid">${calendar}</div>
+        <div class="calendar-legend"><span><i></i>有学习记录</span><small>点击日期查看当天单词</small></div>
+      </div>
+    </section>
+    <section>
+      <div class="section-heading"><div><h2>${learnedToday ? '今日新词' : due.length ? '即将复习' : '最近学习'}</h2><p>${learnedToday ? `今天已经记录 ${learnedToday} 个单词` : '点击单词可查看与编辑'}</p></div><div class="section-actions"><button class="text-button print-button" type="button" data-action="export-pdf" aria-label="导出今日需要复习单词的 PDF 复习计划"><svg><use href="#i-download"/></svg>导出PDF</button><button class="text-button" data-action="route" data-route="library">全部</button></div></div>
+      <div class="word-card-grid">${list.length ? list.map(wordCard).join('') : '<div class="card empty-state" style="grid-column:1/-1"><div class="empty-icon"><svg><use href="#i-book"/></svg></div><h3>词库还是空的</h3><p>扫描一页英文，或手动添加第一个单词。</p><button class="primary-button" data-action="add">添加单词</button></div>'}</div>
+    </section>
+    <button class="fab" data-action="add" aria-label="添加单词"><svg><use href="#i-plus"/></svg></button>
+  </section>`;
+}
+
+function startReviewSession() {
+  state.reviewSession = { ids: dueWords().map(word => word.id), index: 0, rated: new Set() };
+}
+
+function reviewCard(word) {
+  const englishMode = state.reviewMode === 'en';
+  return `<article class="flashcard ${englishMode ? 'english-mode' : 'chinese-mode'} ${word.definitionEn ? 'has-definition' : ''}" data-action="toggle-review-mode" role="button" tabindex="0" aria-label="点击卡片切换中英文">
+    <div class="flashcard-top"><span>${englishMode ? `ENGLISH · ${escapeHtml(word.pos || 'WORD')}` : '中文释义'}</span>${englishMode ? `<button class="icon-button" data-action="speak" data-word="${escapeHtml(word.word)}" aria-label="朗读单词"><svg><use href="#i-volume"/></svg></button>` : ''}</div>
+    <div class="flashcard-body">
+      ${englishMode ? `<h3 class="flashcard-word">${escapeHtml(word.word)}</h3><p class="flashcard-phonetic">${escapeHtml(word.phonetic || '')}</p>${word.definitionEn || word.exampleEn ? `<div class="answer-panel english-answer">${word.definitionEn ? `<p class="answer-definition">${escapeHtml(word.definitionEn)}</p>` : ''}${word.exampleEn ? `<p class="answer-example">${escapeHtml(word.exampleEn)}</p>` : ''}</div>` : ''}` : `<div class="answer-panel chinese-answer"><p class="answer-meaning">${escapeHtml(word.meaning || (state.meaningPending.has(word.id) ? '正在补充中文释义…' : '暂未记录中文释义'))}</p>${!word.meaning && state.meaningErrors.has(word.id) && !state.meaningPending.has(word.id) ? `<p class="meaning-error" role="status">${escapeHtml(MEANING_ERROR_LABELS[state.meaningErrors.get(word.id)] || MEANING_ERROR_LABELS.unavailable)}</p>` : ''}${word.exampleZh ? `<p class="answer-example-zh">${escapeHtml(word.exampleZh)}</p>` : ''}${!word.meaning ? `<div class="meaning-actions"><button class="meaning-retry" type="button" data-action="retry-meaning" data-id="${escapeHtml(word.id)}" ${state.meaningPending.has(word.id) ? 'disabled' : ''}>${state.meaningPending.has(word.id) ? '正在获取…' : state.meaningErrors.has(word.id) ? '重试获取' : '获取中文释义'}</button><button class="meaning-edit" type="button" data-action="edit" data-id="${escapeHtml(word.id)}">手动补充</button></div>` : ''}</div>`}
+    </div>
+  </article>`;
+}
+
+function updateReviewModeDisplay() {
+  if (state.route !== 'review' || !state.reviewSession) return;
+  const word = state.words.find(item => item.id === state.reviewSession.ids[state.reviewSession.index]);
+  const card = document.querySelector('.flashcard');
+  if (!word || !card) return;
+  card.className = `flashcard ${state.reviewMode === 'en' ? 'english-mode' : 'chinese-mode'} ${word.definitionEn ? 'has-definition' : ''}`;
+  card.innerHTML = reviewCard(word).match(/<article[^>]*>([\s\S]*)<\/article>/)[1];
+  document.querySelectorAll('[data-action="review-mode"]').forEach(button => {
+    const active = button.dataset.mode === state.reviewMode;
+    button.classList.toggle('active', active);
+    button.setAttribute('aria-pressed', String(active));
+  });
+}
+
+function reviewView() {
+  if (!state.reviewSession) startReviewSession();
+  const session = state.reviewSession;
+  const total = session.ids.length;
+  const completed = session.rated.size;
+  if (!total || completed >= total) {
+    return `<section class="view review-view review-empty">
+      <div class="section-heading"><div><p class="eyebrow">REVIEW QUEUE</p><h2>到期复习</h2></div></div>
+      <div class="empty-state"><div class="empty-icon"><svg><use href="#i-check"/></svg></div><h3>${total ? '本轮复习完成' : '现在没有到期单词'}</h3><p>${total ? `完成了 ${total} 个单词。稍后再见，记忆会变得更牢。` : '新词会在合适的时间出现，你也可以提前学习或扫描添加。'}</p><button class="primary-button" data-action="route" data-route="today">回到今日</button></div>
+    </section>`;
+  }
+  const word = state.words.find(item => item.id === session.ids[session.index]);
+  if (!word) {
+    session.ids.splice(session.index, 1);
+    if (session.index >= session.ids.length) session.index = 0;
+    return reviewView();
+  }
+  const rated = session.rated.has(word.id);
+  const englishMode = state.reviewMode === 'en';
+  const progress = Math.round(completed / total * 100);
+  return `<section class="view review-view">
+    <div class="section-heading"><div><p class="eyebrow">REVIEW QUEUE</p><h2>到期复习</h2></div><div class="review-toolbar"><span class="review-counter">${session.index + 1} / ${total}</span><div class="review-mode-switch" role="group" aria-label="复习显示方式"><button type="button" data-action="review-mode" data-mode="en" class="${englishMode ? 'active' : ''}" aria-pressed="${englishMode}">英文</button><button type="button" data-action="review-mode" data-mode="zh" class="${englishMode ? '' : 'active'}" aria-pressed="${!englishMode}">中文</button></div></div></div>
+    <div class="review-summary"><div><strong>${completed}</strong><span> 已完成</span></div><div style="text-align:right"><strong>${total - completed}</strong><span> 待复习</span></div></div>
+    <div class="progress-track"><span style="width:${progress}%"></span></div>
+    ${reviewCard(word)}
+    <div class="review-nav">
+      <button class="secondary-button" type="button" data-action="review-prev"><svg><use href="#i-chevron-left"/></svg>模糊</button>
+      <button class="secondary-button" type="button" data-action="review-next">熟悉<svg><use href="#i-chevron-right"/></svg></button>
+    </div>
+    ${rated ? '<div class="review-rated"><svg><use href="#i-check"/></svg>已完成本次评价，可继续切换单词</div>' : ''}
+  </section>`;
+}
+
+function filteredWords() {
+  const query = state.search.trim().toLowerCase();
+  return state.words
+    .filter(word => {
+      if (state.libraryFilter === 'due') return word.status !== 'mastered' && Number(word.nextReview) <= Date.now();
+      if (state.libraryFilter !== 'all' && word.status !== state.libraryFilter) return false;
+      if (!query) return true;
+      return [word.word, word.meaning, word.definitionEn, word.phonetic, word.notes].some(value => String(value || '').toLowerCase().includes(query));
+    })
+    .sort((a, b) => Number(b.learnedAt) - Number(a.learnedAt));
+}
+
+function libraryView() {
+  const words = filteredWords();
+  const due = dueWords().length;
+  const filters = [['all', '全部'], ['due', `待复习 ${due}`], ['learning', '学习中'], ['familiar', '熟悉'], ['mastered', '熟练']];
+  return `<section class="view">
+    <div class="section-heading"><div><p class="eyebrow">YOUR COLLECTION</p><h2>我的词库</h2></div><button class="text-button" data-action="add">添加单词</button></div>
+    <button class="textbook-entry" type="button" data-action="open-textbook"><span class="textbook-entry-icon"><svg><use href="#i-book"/></svg></span><span><strong>人教版英语 · 一年级起点</strong><small>一至六年级 · 按单元浏览与导入</small></span><svg class="row-arrow"><use href="#i-chevron-right"/></svg></button>
+    <label class="search-box"><svg><use href="#i-search"/></svg><input id="librarySearch" type="search" placeholder="搜索单词、释义或笔记" value="${escapeHtml(state.search)}" autocomplete="off"></label>
+    <div class="filter-row">${filters.map(([key, label]) => `<button class="filter-chip ${state.libraryFilter === key ? 'active' : ''}" data-action="filter" data-filter="${key}">${label}</button>`).join('')}</div>
+    <div class="library-meta"><span>${words.length} 个结果</span><span>本地自动保存</span></div>
+    <div class="card word-list">${words.length ? words.map(wordRow).join('') : `<div class="empty-state" style="border:0"><div class="empty-icon"><svg><use href="#i-search"/></svg></div><h3>没有找到单词</h3><p>换个关键词，或添加一个新单词。</p><button class="primary-button" data-action="add">添加单词</button></div>`}</div>
+    <button class="fab" data-action="add" aria-label="添加单词"><svg><use href="#i-plus"/></svg></button>
+  </section>`;
+}
+
+function currentStreak() {
+  const days = new Set(state.words.map(word => dayKey(word.learnedAt)));
+  let streak = 0;
+  const cursor = startOfDay();
+  if (!days.has(dayKey(cursor))) cursor.setDate(cursor.getDate() - 1);
+  while (days.has(dayKey(cursor))) {
+    streak += 1;
+    cursor.setDate(cursor.getDate() - 1);
+  }
+  return streak;
+}
+
+function statsView() {
+  const total = state.words.length;
+  const mastered = state.words.filter(word => word.status === 'mastered').length;
+  const familiar = state.words.filter(word => word.status === 'familiar').length;
+  const learning = state.words.filter(word => word.status === 'learning').length;
+  const todayCount = state.words.filter(word => isToday(word.learnedAt)).length;
+  const streak = currentStreak();
+  const days = Array.from({ length: 7 }, (_, index) => {
+    const date = startOfDay();
+    date.setDate(date.getDate() - (6 - index));
+    const count = state.words.filter(word => dayKey(word.learnedAt) === dayKey(date)).length;
+    return { date, count };
+  });
+  const max = Math.max(5, ...days.map(day => day.count));
+  const bars = days.map((day, index) => `<div class="bar-column"><b>${day.count || ''}</b><div class="bar-track"><div class="bar-fill" style="height:${Math.max(4, day.count / max * 100)}%"></div></div><span>${index === 6 ? '今天' : `${day.date.getMonth() + 1}/${day.date.getDate()}`}</span></div>`).join('');
+  const distribution = [['熟练', mastered, 'var(--teal-600)'], ['熟悉', familiar, 'var(--blue-500)'], ['学习中', learning, 'var(--gold-500)']];
+  const installVisible = location.protocol !== 'file:' && !window.matchMedia('(display-mode: standalone)').matches;
+  return `<section class="view">
+    <div class="section-heading"><div><p class="eyebrow">LEARNING INSIGHTS</p><h2>学习统计</h2></div></div>
+    <div class="stat-grid">
+      <article class="stat-card"><span>累计单词</span><strong>${total}</strong><small>每一个词都算数</small></article>
+      <article class="stat-card"><span>连续学习</span><strong>${streak}<span style="display:inline;font-family:var(--font-sans);font-size:12px"> 天</span></strong><small>保持你的节奏</small></article>
+      <article class="stat-card"><span>今日新词</span><strong>${todayCount}</strong><small>每日目标 10 个</small></article>
+      <article class="stat-card"><span>掌握率</span><strong>${total ? Math.round(mastered / total * 100) : 0}<span style="display:inline;font-family:var(--font-sans);font-size:12px">%</span></strong><small>${mastered} 个单词已熟练</small></article>
+    </div>
+    ${installVisible ? `<div class="install-banner"><span class="quick-icon"><svg><use href="#i-download"/></svg></span><div><strong>添加到手机主屏幕</strong><small>像原生应用一样打开，离线也能使用</small></div><button class="ghost-button" data-action="install">安装</button></div>` : ''}
+    <article class="card chart-card"><div class="chart-head"><h3>最近 7 天</h3><span>新学单词</span></div><div class="bar-chart">${bars}</div></article>
+    <article class="card chart-card"><div class="chart-head"><h3>掌握分布</h3><span>${total} 个单词</span></div><div class="distribution">${distribution.map(([label, count, color]) => `<div class="distribution-row"><span>${label}</span><div class="progress-track"><span style="width:${total ? count / total * 100 : 0}%;background:hsl(${color})"></span></div><b>${count}</b></div>`).join('')}</div></article>
+    <article class="card backup-card"><h3>数据备份</h3><p>单词保存在当前浏览器中。清理浏览器数据前，请先导出备份；换手机时可导入恢复。</p><div class="backup-actions"><button class="ghost-button" data-action="export"><svg><use href="#i-download"/></svg>导出 JSON</button><button class="ghost-button" data-action="import"><svg><use href="#i-upload"/></svg>导入备份</button></div><button class="text-button" style="margin-top:14px;color:hsl(var(--coral-500))" data-action="clear">清空示例与词库</button></article>
+  </section>`;
+}
+
+function scanView() {
+  const existing = new Set(state.words.map(word => word.word.toLowerCase()));
+  const chips = state.ocrWords.map(word => `<button class="word-chip ${state.selectedWords.has(word) ? 'selected' : ''} ${existing.has(word) ? 'existing' : ''}" data-action="toggle-word" data-word="${escapeHtml(word)}" ${existing.has(word) ? 'disabled' : ''}>${escapeHtml(word)}</button>`).join('');
+  return `<section class="view">
+    <div class="section-heading"><div><p class="eyebrow">SCAN TO LEARN</p><h2>扫描添加</h2></div><span class="text-button">英文 OCR</span></div>
+    <article class="scan-intro"><h2>把读到的，变成自己的。</h2><p>拍摄书本、文章或笔记，识别英文单词后批量加入词库。</p></article>
+    <div class="camera-frame">
+      <video id="cameraVideo" autoplay playsinline muted ${state.imageData ? 'hidden' : ''}></video>
+      ${state.imageData ? `<img src="${state.imageData}" alt="待识别图片">` : ''}
+      ${!state.imageData && !state.cameraStream ? `<div class="camera-placeholder"><span class="scan-large"><svg><use href="#i-scan"/></svg></span><strong>对准一段英文</strong><small>保持文字清晰、光线充足。也可以从相册选择图片。</small></div>` : ''}
+      <span class="scan-corner tl"></span><span class="scan-corner tr"></span><span class="scan-corner bl"></span><span class="scan-corner br"></span>
+    </div>
+    <div class="scan-controls">
+      ${state.cameraStream ? `<button class="primary-button" data-action="capture"><svg><use href="#i-camera"/></svg>拍摄识别</button>` : `<button class="primary-button" data-action="camera"><svg><use href="#i-camera"/></svg>开启相机</button>`}
+      <button class="ghost-button" data-action="upload"><svg><use href="#i-upload"/></svg>相册上传</button>
+    </div>
+    <button class="text-button" data-action="sample" style="justify-self:center">没有文案？试用识别示例</button>
+    ${state.ocrBusy ? `<div class="scan-status"><span class="spinner"></span><span>${escapeHtml(state.ocrStatus || '正在识别英文，请稍候…')}</span></div>` : state.ocrStatus ? `<div class="scan-status">${escapeHtml(state.ocrStatus)}</div>` : ''}
+    ${state.ocrWords.length ? `<section class="card" style="padding:18px"><div class="ocr-result-head"><h3>选择要添加的单词</h3><span>已选 ${state.selectedWords.size} 个</span></div><div class="word-chips">${chips}</div><div class="result-actions"><button class="ghost-button" data-action="select-all">全选新词</button><button class="primary-button" data-action="add-selected" ${state.selectedWords.size ? '' : 'disabled'}>加入词库 (${state.selectedWords.size})</button></div></section>` : ''}
+  </section>`;
+}
+
+function navigate(route) {
+  if (route === state.route) return;
+  stopCamera();
+  state.route = route;
+  if (route === 'review') {
+    window.scrollTo({ top: 0, behavior: 'instant' });
+    startReviewSession();
+  }
+  render();
+  if (route !== 'review') window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+
+function openWordModal(id = null) {
+  const word = id ? state.words.find(item => item.id === id) : null;
+  document.getElementById('wordForm').reset();
+  document.getElementById('wordId').value = word?.id || '';
+  document.getElementById('inputWord').value = word?.word || '';
+  document.getElementById('inputPhonetic').value = word?.phonetic || '';
+  document.getElementById('inputSyllables').value = word?.syllables || '';
+  document.getElementById('inputPos').value = word?.pos || '';
+  document.getElementById('inputMeaning').value = word?.meaning || '';
+  document.getElementById('inputDefinitionEn').value = word?.definitionEn || '';
+  document.getElementById('inputExampleEn').value = word?.exampleEn || '';
+  document.getElementById('inputExampleZh').value = word?.exampleZh || '';
+  document.getElementById('inputNotes').value = word?.notes || '';
+  document.getElementById('modalTitle').textContent = word ? '编辑单词' : '添加单词';
+  document.getElementById('deleteWordButton').hidden = !word;
+  const fetchMeaningButton = document.getElementById('fetchMeaningButton');
+  fetchMeaningButton.hidden = !word || !!word.meaning;
+  fetchMeaningButton.disabled = !!word && state.meaningPending.has(word.id);
+  document.getElementById('wordModal').hidden = false;
+  document.body.style.overflow = 'hidden';
+  setTimeout(() => document.getElementById('inputWord').focus(), 80);
+}
+
+function closeWordModal() {
+  document.getElementById('wordModal').hidden = true;
+  document.body.style.overflow = '';
+}
+
+function openDayDetails(dateKey) {
+  const [year, month, day] = dateKey.split('-').map(Number);
+  const words = state.words.filter(word => dayKey(word.learnedAt) === dateKey).sort((a, b) => Number(a.learnedAt) - Number(b.learnedAt));
+  document.getElementById('dayDetailTitle').textContent = `${year} 年 ${month} 月 ${day} 日`;
+  document.getElementById('dayDetailSummary').textContent = words.length ? `当天共学习 ${words.length} 个单词，点击可查看或编辑。` : '这一天还没有学习记录。';
+  document.getElementById('dayDetailList').innerHTML = words.length ? `<div class="word-list day-word-list">${words.map(word => `<button class="word-row day-word-row" type="button" data-day-word-id="${escapeHtml(word.id)}">
+    <span class="word-main"><span class="word-line"><span class="word-en">${escapeHtml(word.word)}</span><span class="word-phonetic">${new Date(word.learnedAt).toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit', hour12: false })}</span></span><span class="word-meaning">${escapeHtml(meaningStatus(word))}</span></span>
+    ${statusPill(word)}<svg class="row-arrow"><use href="#i-arrow"/></svg>
+  </button>`).join('')}</div>` : '<div class="empty-state day-empty"><div class="empty-icon"><svg><use href="#i-book"/></svg></div><h3>暂无单词</h3><p>选择其他日期，或去学习一些新单词。</p></div>';
+  document.getElementById('dayDetailModal').hidden = false;
+  document.body.style.overflow = 'hidden';
+}
+
+function closeDayDetails() {
+  document.getElementById('dayDetailModal').hidden = true;
+  document.body.style.overflow = '';
+}
+
+function openTextbook() {
+  const textbooks = window.WORDMARK_TEXTBOOKS;
+  if (!textbooks?.volumes[state.textbookVolume]) {
+    state.textbookVolume = `${state.textbookGrade || 'g1'}u`;
+    state.textbookUnit = 1;
+  } else {
+    state.textbookGrade = textbooks.volumes[state.textbookVolume].grade;
+    state.textbookUnit = 1;
+  }
+  renderTextbook();
+  document.getElementById('textbookModal').hidden = false;
+  document.body.style.overflow = 'hidden';
+}
+
+function closeTextbook() {
+  document.getElementById('textbookModal').hidden = true;
+  document.body.style.overflow = '';
+}
+
+function textbookContext() {
+  return window.WORDMARK_TEXTBOOKS?.volumes[state.textbookVolume];
+}
+
+function renderTextbook() {
+  const textbooks = window.WORDMARK_TEXTBOOKS;
+  const volume = textbookContext();
+  const body = document.getElementById('textbookBody');
+  if (!body) return;
+  if (!textbooks || !volume) {
+    body.innerHTML = '<div class="empty-state"><h3>教材词库尚未加载</h3><p>请检查网络后重新打开。</p></div>';
+    return;
+  }
+  state.textbookGrade = volume.grade;
+  state.textbookUnit = Math.min(Math.max(1, state.textbookUnit), volume.units.length);
+  const grade = textbooks.grades.find(item => item.id === state.textbookGrade);
+  const unit = volume.units[state.textbookUnit - 1];
+  const existing = new Set(state.words.map(word => word.word.toLowerCase()));
+  const rows = unit.words.map(([word, meaning]) => {
+    const phonetic = window.WORDMARK_ZH_DICT?.[word.toLowerCase()];
+    const ipa = Array.isArray(phonetic) ? phonetic[1] || '' : '';
+    const isExisting = existing.has(word.toLowerCase());
+    return `<li class="textbook-word ${isExisting ? 'is-existing' : ''}"><span><strong>${escapeHtml(word)}</strong>${ipa ? `<small>${escapeHtml(ipa)}</small>` : ''}</span><span>${escapeHtml(meaning)}${isExisting ? '<i>已在词库</i>' : ''}</span></li>`;
+  }).join('');
+  body.innerHTML = `<div class="textbook-unit-row textbook-grade-row" role="group" aria-label="选择年级">${textbooks.grades.map(item => `<button type="button" data-action="textbook-grade" data-grade="${item.id}" class="${state.textbookGrade === item.id ? 'active' : ''}" aria-pressed="${state.textbookGrade === item.id}">${escapeHtml(item.label)}</button>`).join('')}</div>
+    <div class="textbook-tabs" role="group" aria-label="教材册次">${grade.volumes.map(key => { const item = textbooks.volumes[key]; return `<button type="button" data-action="textbook-volume" data-volume="${key}" class="${state.textbookVolume === key ? 'active' : ''}" aria-pressed="${state.textbookVolume === key}">${escapeHtml(item.label)}</button>`; }).join('')}</div>
+    <div class="textbook-unit-row" role="group" aria-label="选择单元">${volume.units.map((item, index) => `<button type="button" data-action="textbook-unit" data-unit="${index + 1}" class="${state.textbookUnit === index + 1 ? 'active' : ''}" aria-pressed="${state.textbookUnit === index + 1}">Unit ${index + 1}<small>${item.words.length} 词</small></button>`).join('')}</div>
+    <article class="textbook-unit-card"><div class="textbook-unit-head"><div><p class="eyebrow">${escapeHtml(volume.label)}</p><h3>Unit ${state.textbookUnit} · ${escapeHtml(unit.title)}</h3></div><span>${unit.words.length} 词</span></div><ol class="textbook-word-list">${rows}</ol><button class="primary-button full-width" type="button" data-action="textbook-import">导入本单元新词</button><p class="textbook-hint">已收录的单词会自动跳过，导入后 20 分钟首次复习。</p></article>`;
+}
+
+function importTextbookUnit() {
+  const volume = textbookContext();
+  if (!volume) return;
+  const unit = volume.units[state.textbookUnit - 1];
+  const existing = new Set(state.words.map(word => word.word.toLowerCase()));
+  const now = Date.now();
+  const additions = [];
+  for (const [word, meaning] of unit.words) {
+    const key = word.toLowerCase();
+    if (existing.has(key)) continue;
+    existing.add(key);
+    const target = { id: uid(), word, meaning, phonetic: '', pos: '', learnedAt: now, nextReview: now + INTERVALS[0], status: 'learning', reviewStep: 0, source: 'textbook', notes: `人教版英语（一年级起点）${volume.label} Unit ${state.textbookUnit} ${unit.title}`, history: [] };
+    applyLocalDictionary(target);
+    additions.push(target);
+  }
+  if (!additions.length) {
+    showToast('本单元单词已全部在词库中');
+    return;
+  }
+  state.words.push(...additions);
+  saveWords();
+  renderTextbook();
+  render();
+  showToast(`已导入 ${additions.length} 个新单词，20 分钟后首次复习`);
+}
+
+function submitWord(event) {
+  event.preventDefault();
+  const id = document.getElementById('wordId').value;
+  const wordValue = document.getElementById('inputWord').value.trim();
+  if (!wordValue) return;
+  const duplicate = state.words.find(word => word.word.toLowerCase() === wordValue.toLowerCase() && word.id !== id);
+  if (duplicate) {
+    showToast('这个词已经在词库里了');
+    return;
+  }
+  const now = Date.now();
+  const values = {
+    word: wordValue,
+    phonetic: document.getElementById('inputPhonetic').value.trim(),
+    syllables: document.getElementById('inputSyllables').value.trim().replace(/[|/]/g, '·').replace(/\s*·\s*/g, '·'),
+    pos: document.getElementById('inputPos').value,
+    meaning: document.getElementById('inputMeaning').value.trim(),
+    definitionEn: document.getElementById('inputDefinitionEn').value.trim(),
+    exampleEn: document.getElementById('inputExampleEn').value.trim(),
+    exampleZh: document.getElementById('inputExampleZh').value.trim(),
+    notes: document.getElementById('inputNotes').value.trim(),
+  };
+  if (values.meaning && !hasChineseText(values.meaning)) {
+    showToast('中文释义请填写中文，英文解释请使用“英文释义”');
+    return;
+  }
+  if (id) {
+    const word = state.words.find(item => item.id === id);
+    Object.assign(word, values);
+    state.meaningErrors.delete(word.id);
+    if (!word.meaning) enqueueMeaning(word.id);
+    showToast('单词已更新');
+  } else {
+    const word = { id: uid(), ...values, learnedAt: now, status: 'learning', reviewStep: 0, nextReview: now + INTERVALS[0], source: 'manual', history: [] };
+    state.words.push(word);
+    if (!word.meaning) enqueueMeaning(word.id);
+    showToast('已加入词库，20 分钟后首次复习');
+  }
+  saveWords();
+  closeWordModal();
+  render();
+}
+
+function retryWordMeaning(id) {
+  const word = state.words.find(item => item.id === id);
+  if (!word || word.meaning || state.meaningPending.has(id)) return;
+  state.meaningErrors.delete(id);
+  closeWordModal();
+  enqueueMeaning(id);
+  render();
+  showToast(navigator.onLine ? '正在重新获取中文释义' : '当前离线，可先手动补充释义');
+}
+
+function deleteWord() {
+  const id = document.getElementById('wordId').value;
+  if (!id || !confirm('确定删除这个单词吗？此操作无法撤销。')) return;
+  state.words = state.words.filter(word => word.id !== id);
+  saveWords();
+  closeWordModal();
+  render();
+  showToast('单词已删除');
+}
+
+function rateCurrent(rating) {
+  const session = state.reviewSession;
+  const word = state.words.find(item => item.id === session?.ids[session.index]);
+  if (!word || session.rated.has(word.id)) return false;
+  const now = Date.now();
+  if (rating === 'again') {
+    word.status = 'learning';
+    word.reviewStep = Math.max(0, Number(word.reviewStep || 0) - 1);
+    word.nextReview = now + 10 * 60 * 1000;
+  } else {
+    const increment = rating === 'easy' ? 2 : 1;
+    word.reviewStep = Math.min(7, Number(word.reviewStep || 0) + increment);
+    word.status = word.reviewStep >= 7 ? 'mastered' : word.reviewStep >= 2 ? 'familiar' : 'learning';
+    word.nextReview = word.status === 'mastered' ? now + 60 * DAY : now + INTERVALS[word.reviewStep];
+  }
+  word.history = Array.isArray(word.history) ? word.history : [];
+  word.history.push({ at: now, rating });
+  session.rated.add(word.id);
+  saveWords();
+  render();
+  return true;
+}
+
+function moveReview(delta) {
+  const session = state.reviewSession;
+  if (!session) return;
+  if (!session.rated.has(session.ids[session.index])) rateCurrent(delta < 0 ? 'again' : 'good');
+  session.index = Math.max(0, Math.min(session.ids.length - 1, session.index + delta));
+  render();
+}
+
+function removeNetlifyBranding() {
+  document.querySelectorAll('#netlify-badge, .netlify-badge, netlify-badge, [data-netlify-badge], [id*="netlify" i], [class*="netlify" i], iframe[src*="netlify" i], iframe[title*="netlify" i], iframe[srcdoc*="nl-narrow" i], iframe[srcdoc*="nl-badge" i], a[href*="netlify.com"]').forEach(element => {
+    if (element.tagName === 'A' && !/netlify/i.test(`${element.getAttribute('aria-label') || ''} ${element.textContent || ''}`) && !element.closest('[id*="netlify" i], [class*="netlify" i], netlify-badge')) return;
+    element.remove();
+  });
+}
+
+function speak(word) {
+  if (!('speechSynthesis' in window)) {
+    showToast('当前浏览器不支持语音朗读');
+    return;
+  }
+  speechSynthesis.cancel();
+  const utterance = new SpeechSynthesisUtterance(word);
+  utterance.lang = 'en-US';
+  utterance.rate = 0.85;
+  speechSynthesis.speak(utterance);
+}
+
+async function startCamera() {
+  if (!navigator.mediaDevices?.getUserMedia) {
+    showToast('当前环境不支持相机，请使用相册上传');
+    return;
+  }
+  try {
+    const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' }, width: { ideal: 1920 }, height: { ideal: 1080 } }, audio: false });
+    state.cameraStream = stream;
+    state.imageData = null;
+    state.ocrWords = [];
+    state.selectedWords.clear();
+    state.ocrStatus = '';
+    render();
+  } catch (error) {
+    showToast('无法开启相机，请检查权限或改用相册上传');
+  }
+}
+
+function stopCamera() {
+  if (state.cameraStream) {
+    state.cameraStream.getTracks().forEach(track => track.stop());
+    state.cameraStream = null;
+  }
+}
+
+function capturePhoto() {
+  const video = document.getElementById('cameraVideo');
+  if (!video || !video.videoWidth) {
+    showToast('相机还没有准备好，请稍候');
+    return;
+  }
+  const canvas = document.createElement('canvas');
+  canvas.width = video.videoWidth;
+  canvas.height = video.videoHeight;
+  canvas.getContext('2d').drawImage(video, 0, 0);
+  state.imageData = canvas.toDataURL('image/jpeg', 0.9);
+  stopCamera();
+  render();
+  runOCR(state.imageData);
+}
+
+function readImage(file) {
+  if (!file || !file.type.startsWith('image/')) {
+    showToast('请选择图片文件');
+    return;
+  }
+  const reader = new FileReader();
+  reader.onload = () => {
+    stopCamera();
+    state.imageData = reader.result;
+    state.ocrWords = [];
+    state.selectedWords.clear();
+    render();
+    runOCR(reader.result);
+  };
+  reader.readAsDataURL(file);
+}
+
+function loadScript(src) {
+  return new Promise((resolve, reject) => {
+    const script = document.createElement('script');
+    script.src = src;
+    script.onload = resolve;
+    script.onerror = reject;
+    document.head.appendChild(script);
+  });
+}
+
+async function runOCR(image) {
+  state.ocrBusy = true;
+  state.ocrStatus = '正在加载识别引擎…';
+  state.ocrWords = [];
+  state.selectedWords.clear();
+  render();
+  try {
+    if (!window.Tesseract) await loadScript('https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js');
+    state.ocrStatus = '正在识别文字，请保持页面打开…';
+    render();
+    const worker = await Tesseract.createWorker('eng', 1, {
+      logger: message => {
+        if (message.status === 'recognizing text') {
+          state.ocrStatus = `正在识别文字 ${Math.round(message.progress * 100)}%`;
+          const status = document.querySelector('.scan-status span:last-child');
+          if (status) status.textContent = state.ocrStatus;
+        }
+      },
+    });
+    const result = await worker.recognize(image);
+    await worker.terminate();
+    const extracted = extractWords(result.data.text || '');
+    state.ocrWords = extracted;
+    state.ocrBusy = false;
+    state.ocrStatus = extracted.length ? `识别到 ${extracted.length} 个英文单词，点击选择要加入的词。` : '没有识别到英文单词，请换一张更清晰的图片。';
+    render();
+  } catch (error) {
+    console.error(error);
+    state.ocrBusy = false;
+    state.ocrStatus = '识别失败。首次使用需要联网加载引擎，请检查网络后重试。';
+    render();
+  }
+}
+
+function extractWords(text) {
+  const matches = text.match(/[A-Za-z]+(?:['’-][A-Za-z]+)*/g) || [];
+  const unique = new Set();
+  matches.forEach(raw => {
+    const word = raw.toLowerCase().replace(/^['’-]+|['’-]+$/g, '');
+    if (word.length >= 3 && word.length <= 24 && !STOP_WORDS.has(word) && /^[a-z]/.test(word)) unique.add(word);
+  });
+  return Array.from(unique);
+}
+
+function sampleImage() {
+  stopCamera();
+  const canvas = document.createElement('canvas');
+  canvas.width = 1200;
+  canvas.height = 900;
+  const context = canvas.getContext('2d');
+  context.fillStyle = '#fbf8f1';
+  context.fillRect(0, 0, canvas.width, canvas.height);
+  context.fillStyle = '#17324d';
+  context.font = 'bold 58px Georgia';
+  context.fillText('Small Steps, Lasting Habits', 90, 130);
+  context.fillStyle = '#41566b';
+  context.font = '32px Georgia';
+  const lines = [
+    'Curiosity helps us discover new possibilities.',
+    'Resilient people learn from every obstacle.',
+    'Nurture a deliberate practice each day.',
+    'Small efforts can produce vivid results.',
+    'Stay focused, embrace challenges, and thrive.',
+  ];
+  lines.forEach((line, index) => context.fillText(line, 90, 250 + index * 92));
+  state.imageData = canvas.toDataURL('image/jpeg', 0.92);
+  state.ocrWords = [];
+  state.selectedWords.clear();
+  render();
+  runOCR(state.imageData);
+}
+
+function addSelectedWords() {
+  const selected = Array.from(state.selectedWords);
+  if (!selected.length) return;
+  const now = Date.now();
+  const added = selected.map(word => ({ id: uid(), word, phonetic: '', pos: '', meaning: '', exampleEn: '', exampleZh: '', learnedAt: now, status: 'learning', reviewStep: 0, nextReview: now + INTERVALS[0], source: 'scan', notes: '', history: [] }));
+  state.words.push(...added);
+  saveWords();
+  state.imageData = null;
+  state.ocrWords = [];
+  state.selectedWords.clear();
+  state.ocrStatus = '';
+  state.route = 'library';
+  state.libraryFilter = 'all';
+  state.search = '';
+  added.forEach(word => enqueueMeaning(word.id));
+  render();
+  showToast(`已添加 ${added.length} 个单词，释义已补充或正在获取`);
+}
+
+function enqueueMeaning(id) {
+  const word = state.words.find(item => item.id === id);
+  if (!word || word.meaning || state.meaningPending.has(id)) return;
+  state.meaningErrors.delete(id);
+  if (applyLocalDictionary(word)) {
+    saveWords();
+    return;
+  }
+  if (!navigator.onLine) {
+    state.meaningErrors.set(id, 'offline');
+    return;
+  }
+  state.meaningPending.add(id);
+  enrichmentQueue.push(id);
+  runMeaningQueue();
+}
+
+async function runMeaningQueue() {
+  if (enrichmentRunning) return;
+  enrichmentRunning = true;
+  try {
+    while (enrichmentQueue.length) {
+      const id = enrichmentQueue.shift();
+      const word = state.words.find(item => item.id === id);
+      try {
+        if (word && !word.meaning) await enrichWord(id, word.word);
+        if (word?.meaning) state.meaningErrors.delete(id);
+      } catch (error) {
+        const code = !navigator.onLine ? 'offline' : error.code || 'unavailable';
+        state.meaningErrors.set(id, code);
+        console.warn('补充中文释义失败', code);
+      }
+      state.meaningPending.delete(id);
+      render();
+      await new Promise(resolve => setTimeout(resolve, 200));
+    }
+  } finally {
+    enrichmentRunning = false;
+  }
+}
+
+async function translateWithEdge(text) {
+  let response;
+  try {
+    response = await fetch('https://edge.microsoft.com/translate/translatetext?from=en&to=zh-CHS&api-version=3.0', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify([text]),
+      signal: AbortSignal.timeout(7000),
+    });
+  } catch (error) {
+    throw meaningFailure(!navigator.onLine ? 'offline' : 'unavailable');
+  }
+  if (!response.ok) throw meaningFailure(response.status === 429 ? 'limited' : 'unavailable');
+  const data = await response.json();
+  const translation = String(data?.[0]?.translations?.[0]?.text || '').trim();
+  if (!hasChineseText(translation)) throw meaningFailure('notfound');
+  return translation;
+}
+
+async function translateWithMyMemory(text) {
+  const params = new URLSearchParams({ q: text, langpair: 'en|zh-CN' });
+  let response;
+  try {
+    response = await fetch(`https://api.mymemory.translated.net/get?${params}`, { signal: AbortSignal.timeout(9000) });
+  } catch (error) {
+    throw meaningFailure(!navigator.onLine ? 'offline' : 'unavailable');
+  }
+  if (!response.ok) throw meaningFailure(response.status === 429 ? 'limited' : 'unavailable');
+  const data = await response.json();
+  const translation = String(data?.responseData?.translatedText || '').trim();
+  const responseStatus = data?.responseData?.responseStatus;
+  if ((responseStatus != null && String(responseStatus) !== '200') || data?.quotaFinished) throw meaningFailure('limited');
+  if (!hasChineseText(translation) || /MYMEMORY WARNING/i.test(translation)) throw meaningFailure('notfound');
+  return translation;
+}
+
+async function translateToChinese(text) {
+  const source = String(text || '').trim();
+  if (!source || source.length > 450) throw meaningFailure('notfound');
+  if (translationCache[source]) return translationCache[source];
+  if (!navigator.onLine) throw meaningFailure('offline');
+  let lastError = meaningFailure('notfound');
+  for (const provider of [translateWithEdge, translateWithMyMemory]) {
+    try {
+      const translation = await provider(source);
+      cacheTranslation(source, translation);
+      return translation;
+    } catch (error) {
+      lastError = error;
+      if (error.code === 'offline') break;
+    }
+  }
+  throw lastError;
+}
+
+async function enrichWord(id, word) {
+  const target = state.words.find(item => item.id === id);
+  if (!target) return;
+  if (applyLocalDictionary(target)) {
+    saveWords();
+    return;
+  }
+  let changed = false;
+  if (navigator.onLine) {
+    try {
+      const response = await fetch(`https://api.dictionaryapi.dev/api/v2/entries/en/${encodeURIComponent(word)}`, { signal: AbortSignal.timeout(7000) });
+      if (response.ok) {
+        const data = await response.json();
+        const entry = data[0];
+        const meaning = entry?.meanings?.[0];
+        if (meaning) {
+          const phonetic = entry.phonetic || entry.phonetics?.find(item => item.text)?.text || '';
+          const definition = meaning.definitions?.[0]?.definition || '';
+          const example = meaning.definitions?.[0]?.example || '';
+          if (!target.phonetic && phonetic) { target.phonetic = phonetic; changed = true; }
+          if (!target.pos && meaning.partOfSpeech) { target.pos = meaning.partOfSpeech; changed = true; }
+          if (!target.definitionEn && definition) { target.definitionEn = definition; changed = true; }
+          if (!target.exampleEn && example) { target.exampleEn = example; changed = true; }
+        }
+      }
+    } catch (error) {
+      console.warn('英文词典补充失败', error.code || 'unavailable');
+    }
+  }
+
+  let lastError = meaningFailure('notfound');
+  const sources = [...new Set([target.word, target.definitionEn].map(value => String(value || '').trim()).filter(Boolean))];
+  for (const source of sources) {
+    try {
+      target.meaning = await translateToChinese(source);
+      changed = true;
+      break;
+    } catch (error) {
+      lastError = error;
+      if (error.code === 'offline') break;
+    }
+  }
+  if (!target.meaning) {
+    if (changed) saveWords();
+    throw lastError;
+  }
+  if (changed) saveWords();
+}
+
+function exportWords() {
+  const payload = JSON.stringify({ app: 'WordMark', version: 2, exportedAt: new Date().toISOString(), words: state.words }, null, 2);
+  const blob = new Blob([payload], { type: 'application/json' });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = `wordmark-backup-${dayKey(new Date())}.json`;
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+  showToast('备份文件已导出');
+}
+
+async function importWords(file) {
+  if (!file) return;
+  try {
+    const data = JSON.parse(await file.text());
+    const incoming = Array.isArray(data) ? data : data.words;
+    if (!Array.isArray(incoming) || !incoming.every(word => word && word.word)) throw new Error('invalid');
+    const existing = new Set(state.words.map(word => word.word.toLowerCase()));
+    let count = 0;
+    const added = [];
+    incoming.forEach(rawWord => {
+      if (existing.has(rawWord.word.toLowerCase())) return;
+      const word = normalizeWord(rawWord);
+      const id = word.id || uid();
+      state.words.push({ ...word, id, learnedAt: word.learnedAt || Date.now(), nextReview: word.nextReview || Date.now() + INTERVALS[0], status: word.status || 'learning', reviewStep: word.reviewStep || 0, history: word.history || [] });
+      existing.add(word.word.toLowerCase());
+      added.push(id);
+      count += 1;
+    });
+    saveWords();
+    added.forEach(enqueueMeaning);
+    render();
+    showToast(`已导入 ${count} 个新单词，释义已补充或正在获取`);
+  } catch (error) {
+    showToast('备份文件格式不正确');
+  }
+}
+
+async function installApp() {
+  if (state.deferredInstall) {
+    state.deferredInstall.prompt();
+    await state.deferredInstall.userChoice;
+    state.deferredInstall = null;
+  } else {
+    showToast('请打开浏览器菜单，选择“安装应用”或“添加到主屏幕”');
+  }
+}
+
+main.addEventListener('click', event => {
+  const button = event.target.closest('[data-action]');
+  if (!button) return;
+  const action = button.dataset.action;
+  if (action === 'route') navigate(button.dataset.route);
+  else if (action === 'add') openWordModal();
+  else if (action === 'edit') openWordModal(button.dataset.id);
+  else if (action === 'retry-meaning') retryWordMeaning(button.dataset.id);
+  else if (action === 'review-prev') {
+    if (rateCurrent('again')) showToast('已记录为“模糊”，10 分钟后再次复习');
+    else showToast('当前单词已完成本次评价');
+  } else if (action === 'review-next') moveReview(1);
+  else if (action === 'review-mode') {
+    state.reviewMode = button.dataset.mode === 'zh' ? 'zh' : 'en';
+    updateReviewModeDisplay();
+  } else if (action === 'toggle-review-mode') {
+    state.reviewMode = state.reviewMode === 'en' ? 'zh' : 'en';
+    updateReviewModeDisplay();
+  } else if (action === 'rate') rateCurrent(button.dataset.rating);
+  else if (action === 'speak') speak(button.dataset.word);
+  else if (action === 'filter') { state.libraryFilter = button.dataset.filter; render(); }
+  else if (action === 'camera') startCamera();
+  else if (action === 'capture') capturePhoto();
+  else if (action === 'upload') document.getElementById('imageInput').click();
+  else if (action === 'sample') sampleImage();
+  else if (action === 'toggle-word') {
+    const word = button.dataset.word;
+    state.selectedWords.has(word) ? state.selectedWords.delete(word) : state.selectedWords.add(word);
+    render();
+  } else if (action === 'select-all') {
+    const existing = new Set(state.words.map(word => word.word.toLowerCase()));
+    state.ocrWords.filter(word => !existing.has(word)).forEach(word => state.selectedWords.add(word));
+    render();
+  } else if (action === 'add-selected') addSelectedWords();
+  else if (action === 'export') exportWords();
+  else if (action === 'export-pdf') openExportModal();
+  else if (action === 'export-pdf-confirm') exportTodayPdf();
+  else if (action === 'close-export') closeExportModal();
+  else if (action === 'import') document.getElementById('importInput').click();
+  else if (action === 'install') installApp();
+  else if (action === 'clear') {
+    if (confirm('确定清空当前浏览器中的全部单词吗？建议先导出备份。')) {
+      state.words = [];
+      saveWords();
+      render();
+      showToast('词库已清空');
+    }
+  } else if (action === 'open-textbook') openTextbook();
+  else if (action === 'calendar-month') {
+    const offset = Number(button.dataset.offset);
+    state.calendarMonth = new Date(state.calendarMonth.getFullYear(), state.calendarMonth.getMonth() + offset, 1);
+    render();
+  } else if (action === 'calendar-today') {
+    const now = new Date();
+    state.calendarMonth = new Date(now.getFullYear(), now.getMonth(), 1);
+    render();
+  } else if (action === 'day') {
+    openDayDetails(button.dataset.date);
+  }
+});
+
+main.addEventListener('keydown', event => {
+  if ((event.key === 'Enter' || event.key === ' ') && event.target.classList.contains('flashcard')) {
+    event.preventDefault();
+    event.target.click();
+  }
+});
+
+main.addEventListener('input', event => {
+  if (event.target.id === 'librarySearch') {
+    state.search = event.target.value;
+    const position = event.target.selectionStart;
+    render();
+    const input = document.getElementById('librarySearch');
+    input.focus();
+    input.setSelectionRange(position, position);
+  }
+});
+
+document.querySelectorAll('.nav-item').forEach(button => button.addEventListener('click', () => navigate(button.dataset.route)));
+document.getElementById('wordForm').addEventListener('submit', submitWord);
+document.getElementById('fetchMeaningButton').addEventListener('click', () => retryWordMeaning(document.getElementById('wordId').value));
+document.getElementById('deleteWordButton').addEventListener('click', deleteWord);
+document.querySelector('[data-close-modal]').addEventListener('click', closeWordModal);
+document.getElementById('wordModal').addEventListener('click', event => { if (event.target.id === 'wordModal') closeWordModal(); });
+document.querySelector('[data-close-day]').addEventListener('click', closeDayDetails);
+document.getElementById('dayDetailModal').addEventListener('click', event => { if (event.target.id === 'dayDetailModal') closeDayDetails(); });
+document.getElementById('dayDetailList').addEventListener('click', event => {
+  const button = event.target.closest('[data-day-word-id]');
+  if (!button) return;
+  closeDayDetails();
+  openWordModal(button.dataset.dayWordId);
+});
+document.querySelector('[data-close-textbook]').addEventListener('click', closeTextbook);
+document.getElementById('textbookModal').addEventListener('click', event => {
+  if (event.target.id === 'textbookModal') { closeTextbook(); return; }
+  const button = event.target.closest('[data-action]');
+  if (!button) return;
+  if (button.dataset.action === 'textbook-grade') {
+    const term = state.textbookVolume.endsWith('l') ? 'l' : 'u';
+    state.textbookGrade = button.dataset.grade;
+    state.textbookVolume = `${state.textbookGrade}${term}`;
+    state.textbookUnit = 1;
+    renderTextbook();
+  } else if (button.dataset.action === 'textbook-volume') {
+    state.textbookVolume = button.dataset.volume;
+    state.textbookGrade = window.WORDMARK_TEXTBOOKS?.volumes[state.textbookVolume]?.grade || state.textbookGrade;
+    state.textbookUnit = 1;
+    renderTextbook();
+  } else if (button.dataset.action === 'textbook-unit') {
+    state.textbookUnit = Number(button.dataset.unit);
+    renderTextbook();
+  } else if (button.dataset.action === 'textbook-import') importTextbookUnit();
+});
+document.querySelector('[data-close-export]').addEventListener('click', closeExportModal);
+document.querySelector('[data-action="export-pdf-confirm"]').addEventListener('click', exportTodayPdf);
+document.getElementById('exportModal').addEventListener('click', event => { if (event.target.id === 'exportModal') closeExportModal(); });
+document.querySelector('[data-close-pdf-ready]').addEventListener('click', closePdfReadyModal);
+document.getElementById('pdfReadyModal').addEventListener('click', event => { if (event.target.id === 'pdfReadyModal') closePdfReadyModal(); });
+document.getElementById('pdfDownloadLink').addEventListener('click', () => {
+  showToast('已开始下载；若浏览器阻止，请长按链接选择“下载链接”');
+  setTimeout(closePdfReadyModal, 5000);
+});
+document.getElementById('pdfShareButton').addEventListener('click', sharePdf);
+document.addEventListener('keydown', event => {
+  if (event.key !== 'Escape') return;
+  if (!document.getElementById('dayDetailModal').hidden) closeDayDetails();
+  else if (!document.getElementById('textbookModal').hidden) closeTextbook();
+  else if (!document.getElementById('pdfReadyModal').hidden) closePdfReadyModal();
+  else if (!document.getElementById('exportModal').hidden) closeExportModal();
+  else closeWordModal();
+});
+document.getElementById('imageInput').addEventListener('change', event => readImage(event.target.files[0]));
+document.getElementById('importInput').addEventListener('change', event => importWords(event.target.files[0]));
+window.addEventListener('beforeinstallprompt', event => { event.preventDefault(); state.deferredInstall = event; });
+window.addEventListener('appinstalled', () => { state.deferredInstall = null; showToast('词刻已安装'); });
+window.addEventListener('pagehide', stopCamera);
+window.addEventListener('afterprint', () => document.getElementById('printSheet').setAttribute('aria-hidden', 'true'));
+
+translationCache = loadTranslationCache();
+state.words = loadWords();
+const requestedRoute = new URLSearchParams(window.location.search).get('route');
+if (['today', 'review', 'library', 'stats', 'scan'].includes(requestedRoute)) state.route = requestedRoute;
+if (state.route === 'review') startReviewSession();
+render();
+removeNetlifyBranding();
+new MutationObserver(removeNetlifyBranding).observe(document.body, { childList: true, subtree: true });
+setTimeout(removeNetlifyBranding, 3000);
+state.words.filter(word => !word.meaning).forEach(word => enqueueMeaning(word.id));
+render();
+window.addEventListener('online', () => {
+  state.words.filter(word => !word.meaning).forEach(word => enqueueMeaning(word.id));
+  render();
+});
+if ('serviceWorker' in navigator && location.protocol !== 'file:') {
+  window.addEventListener('load', () => navigator.serviceWorker.register('./sw.js?v=26').catch(error => console.warn('Service Worker 注册失败', error)));
+}

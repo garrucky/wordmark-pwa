@@ -1,0 +1,23 @@
+# Local tooling and caches
+.*
+!.gitignore
+.tools/
+
+# Root-level generated test artifacts
+/*.png
+/*.pdf
+/*.json
+/*.log
+/*.zip
+
+# Superseded textbook data
+/vendor/grade4.js
+
+# Android local configuration, signing material, and build output
+android/.gradle/
+android/build/
+android/app/build/
+android/build-output/
+android/keystore/
+android/keystore.properties
+android/local.properties
