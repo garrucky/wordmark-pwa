@@ -1,5 +1,6 @@
 const STORAGE_KEY = 'wordmark.words.v1';
 const TRANSLATION_CACHE_KEY = 'wordmark.translations.v1';
+const MEANING_PIPELINE_VERSION = 2;
 const DAY = 24 * 60 * 60 * 1000;
 const INTERVALS = [20 * 60 * 1000, 60 * 60 * 1000, 0, 2 * DAY, 4 * DAY, 7 * DAY, 15 * DAY, 30 * DAY];
 const STATUS_LABELS = { learning: '学习中', familiar: '熟悉', mastered: '熟练' };
@@ -48,6 +49,7 @@ const state = {
   meaningErrors: new Map(),
   activeDetailId: null,
   detailPending: new Set(),
+  lastSpokenReviewId: null,
 };
 const enrichmentQueue = [];
 let enrichmentRunning = false;
@@ -71,14 +73,43 @@ function hasChineseText(value = '') {
   return /[\u3400-\u9fff]/.test(String(value));
 }
 
+function normalizeLookupKey(value = '') {
+  return String(value).trim().toLowerCase().replace(/[‘’]/g, "'").replace(/\s+/g, ' ');
+}
+
+function buildTextbookMeaningIndex() {
+  const index = {};
+  const volumes = window.WORDMARK_TEXTBOOKS?.volumes || {};
+  for (const volume of Object.values(volumes)) {
+    for (const unit of volume.units || []) {
+      for (const [word, meaning] of unit.words || []) {
+        const key = normalizeLookupKey(word);
+        const translation = String(meaning || '').trim();
+        if (key && hasChineseText(translation) && !index[key]) index[key] = translation;
+      }
+    }
+  }
+  return index;
+}
+
+const textbookMeaningIndex = buildTextbookMeaningIndex();
+
 function normalizeWord(word) {
   const meaning = String(word.meaning || '').trim();
   const meaningZh = String(word.meaningZh || '').trim();
   const definitionEn = String(word.definitionEn || word.meaningEn || '').trim();
+  const normalizedMeaning = hasChineseText(meaning) ? meaning : hasChineseText(meaningZh) ? meaningZh : '';
+  const source = word.source || 'library';
+  const inferredMeaningSource = word.meaningSource || (normalizedMeaning
+    ? ['textbook', 'manual', 'demo'].includes(source) ? source : 'legacy-auto'
+    : '');
   return {
     ...word,
-    meaning: hasChineseText(meaning) ? meaning : hasChineseText(meaningZh) ? meaningZh : '',
+    source,
+    meaning: normalizedMeaning,
     definitionEn: definitionEn || (meaning && !hasChineseText(meaning) ? meaning : ''),
+    meaningSource: inferredMeaningSource,
+    meaningVersion: Number(word.meaningVersion || 0),
   };
 }
 
@@ -100,21 +131,47 @@ function cacheTranslation(source, translation) {
   }
 }
 
-function applyLocalDictionary(target) {
-  const dictionary = window.WORDMARK_ZH_DICT;
-  const key = String(target.word || '').trim().toLowerCase();
-  if (!dictionary || !key || !Object.prototype.hasOwnProperty.call(dictionary, key)) return false;
-  const entry = dictionary[key];
-  const translation = Array.isArray(entry) ? entry[0] : entry;
+function canAutoRefreshMeaning(word) {
+  return Boolean(word) && !word.meaningEdited && word.meaningSource !== 'manual'
+    && !['textbook', 'manual', 'demo'].includes(word.source);
+}
+
+function canAutoFetchMeaning(word) {
+  return Boolean(word) && !word.meaningEdited && word.meaningSource !== 'manual';
+}
+
+function shouldAutoRefreshMeaning(word) {
+  return Boolean(word?.meaning) && canAutoRefreshMeaning(word)
+    && Number(word.meaningVersion || 0) < MEANING_PIPELINE_VERSION;
+}
+
+function setMeaning(word, meaning, meaningSource) {
+  const translation = String(meaning || '').trim();
   if (!hasChineseText(translation)) return false;
+  if (word.meaning === translation && word.meaningSource === meaningSource
+    && Number(word.meaningVersion || 0) === MEANING_PIPELINE_VERSION) return false;
+  word.meaning = translation;
+  word.meaningSource = meaningSource;
+  word.meaningVersion = MEANING_PIPELINE_VERSION;
+  word.meaningUpdatedAt = Date.now();
+  return true;
+}
+
+function applyKnownDictionary(target, { force = false, overrideLock = false } = {}) {
+  const key = normalizeLookupKey(target.word);
+  const dictionaryEntry = key ? window.WORDMARK_ZH_DICT?.[key] : null;
+  const canReplaceMeaning = !target.meaning
+    || ((force || overrideLock) && (overrideLock || canAutoRefreshMeaning(target)));
   let changed = false;
-  if (!target.meaning) {
-    target.meaning = String(translation).trim();
-    changed = true;
+  if (canReplaceMeaning) {
+    const textbookMeaning = textbookMeaningIndex[key];
+    const localMeaning = Array.isArray(dictionaryEntry) ? dictionaryEntry[0] : dictionaryEntry;
+    if (textbookMeaning) changed = setMeaning(target, textbookMeaning, 'textbook-dict') || changed;
+    else if (hasChineseText(localMeaning)) changed = setMeaning(target, localMeaning, 'local-dict') || changed;
   }
-  if (Array.isArray(entry)) {
-    if (!target.phonetic && entry[1]) { target.phonetic = entry[1]; changed = true; }
-    if (!target.pos && entry[2]) { target.pos = entry[2]; changed = true; }
+  if (Array.isArray(dictionaryEntry)) {
+    if (!target.phonetic && dictionaryEntry[1]) { target.phonetic = dictionaryEntry[1]; changed = true; }
+    if (!target.pos && dictionaryEntry[2]) { target.pos = dictionaryEntry[2]; changed = true; }
   }
   return changed;
 }
@@ -479,6 +536,16 @@ function render() {
   else if (state.route === 'stats') main.innerHTML = statsView();
   else if (state.route === 'scan') main.innerHTML = scanView();
 
+  if (state.route === 'review') {
+    const word = currentReviewWord();
+    if (word && word.id !== state.lastSpokenReviewId) {
+      state.lastSpokenReviewId = word.id;
+      speak(word.word);
+    } else if (!word) {
+      state.lastSpokenReviewId = null;
+    }
+  }
+
   if (state.cameraStream && state.route === 'scan') {
     const video = document.getElementById('cameraVideo');
     if (video) {
@@ -562,7 +629,68 @@ function todayView(due) {
 }
 
 function startReviewSession() {
-  state.reviewSession = { ids: dueWords().map(word => word.id), index: 0, rated: new Set() };
+  state.reviewSession = {
+    ids: dueWords().map(word => word.id),
+    index: 0,
+    rated: new Set(),
+    choiceQuestions: new Map(),
+    choiceAnswers: new Map(),
+  };
+  state.lastSpokenReviewId = null;
+}
+
+function currentReviewWord() {
+  const session = state.reviewSession;
+  if (!session) return null;
+  return state.words.find(word => word.id === session.ids[session.index]) || null;
+}
+
+function shuffleArray(items) {
+  const result = [...items];
+  for (let index = result.length - 1; index > 0; index -= 1) {
+    const swapIndex = Math.floor(Math.random() * (index + 1));
+    [result[index], result[swapIndex]] = [result[swapIndex], result[index]];
+  }
+  return result;
+}
+
+function conciseChoiceMeaning(value) {
+  const text = String(value || '').split(/[；;]/)[0].trim();
+  if (text.length < 2 || text.length > 18) return '';
+  if (!/^[一-龥，、·！？]+$/.test(text)) return '';
+  return text;
+}
+
+function createDictionaryDistractors() {
+  const values = [];
+  for (const entry of Object.values(window.WORDMARK_ZH_DICT || {})) {
+    const translation = conciseChoiceMeaning(Array.isArray(entry) ? entry[0] : entry);
+    if (translation) values.push(translation);
+  }
+  return shuffleArray([...new Set(values)]).slice(0, 500);
+}
+
+let dictionaryDistractors = null;
+
+function getChoiceOptions(word, session) {
+  const answer = String(word.meaning || '').trim();
+  if (!answer) return null;
+  const saved = session.choiceQuestions.get(word.id);
+  if (saved && saved.answer === answer && saved.options.includes(answer)) return saved;
+
+  const libraryDistractors = state.words
+    .filter(item => item.id !== word.id && item.meaning && item.meaning !== answer)
+    .map(item => item.meaning);
+  const textbookDistractors = Object.values(textbookMeaningIndex);
+  if (!dictionaryDistractors) dictionaryDistractors = createDictionaryDistractors();
+  const distractorPool = [...libraryDistractors, ...textbookDistractors, ...dictionaryDistractors]
+    .map(conciseChoiceMeaning)
+    .filter((value, index, all) => value && value !== answer && all.indexOf(value) === index);
+  const distractors = shuffleArray(distractorPool).slice(0, 3);
+  const options = shuffleArray([answer, ...distractors]);
+  const question = { answer, options };
+  session.choiceQuestions.set(word.id, question);
+  return question;
 }
 
 function reviewCard(word) {
@@ -575,8 +703,45 @@ function reviewCard(word) {
   </article>`;
 }
 
+function choiceReviewCard(word) {
+  const session = state.reviewSession;
+  const choices = getChoiceOptions(word, session);
+  const answer = session.choiceAnswers.get(word.id);
+  const answered = answer !== undefined;
+  if (!choices) {
+    return `<article class="flashcard choice-card choice-fallback">
+      <div class="flashcard-top"><span>选择题 · ${escapeHtml(word.pos || 'WORD')}</span><button class="icon-button" type="button" data-action="speak" data-word="${escapeHtml(word.word)}" aria-label="朗读单词"><svg><use href="#i-volume"/></svg></button></div>
+      <div class="flashcard-body">
+        <h3 class="flashcard-word">${escapeHtml(word.word)}</h3>
+        <p class="flashcard-phonetic">${escapeHtml(word.phonetic || '')}</p>
+        <p class="choice-unready">${escapeHtml(meaningStatus(word))}</p>
+      </div>
+    </article>`;
+  }
+  const options = choices.options.map((option, index) => {
+    let className = 'choice-option';
+    if (answered) {
+      if (option === choices.answer) className += ' is-correct';
+      else if (index === answer.selected) className += ' is-wrong';
+    }
+    return `<button class="${className}" type="button" data-action="choice-answer" data-index="${index}" ${answered ? 'disabled' : ''}>${escapeHtml(option)}</button>`;
+  }).join('');
+  const feedback = answered
+    ? `<div class="choice-feedback ${answer.correct ? 'is-correct' : 'is-wrong'}" role="status">${answer.correct ? '回答正确' : `正确答案：${escapeHtml(choices.answer)}`}</div>`
+    : '<p class="choice-hint">先听发音，再选择正确的中文释义</p>';
+  return `<article class="flashcard choice-card">
+    <div class="flashcard-top"><span>选择题 · ${escapeHtml(word.pos || 'WORD')}</span><button class="icon-button" type="button" data-action="speak" data-word="${escapeHtml(word.word)}" aria-label="朗读单词"><svg><use href="#i-volume"/></svg></button></div>
+    <div class="flashcard-body">
+      <h3 class="flashcard-word">${escapeHtml(word.word)}</h3>
+      <p class="flashcard-phonetic">${escapeHtml(word.phonetic || '')}</p>
+      <div class="choice-options">${options}</div>
+      ${feedback}
+    </div>
+  </article>`;
+}
+
 function updateReviewModeDisplay() {
-  if (state.route !== 'review' || !state.reviewSession) return;
+  if (state.route !== 'review' || !state.reviewSession || state.reviewMode === 'choice') return;
   const word = state.words.find(item => item.id === state.reviewSession.ids[state.reviewSession.index]);
   const card = document.querySelector('.flashcard');
   if (!word || !card) return;
@@ -607,17 +772,16 @@ function reviewView() {
     return reviewView();
   }
   const rated = session.rated.has(word.id);
+  const choiceMode = state.reviewMode === 'choice';
+  const choiceAnswered = session.choiceAnswers.has(word.id);
   const englishMode = state.reviewMode === 'en';
   const progress = Math.round(completed / total * 100);
   return `<section class="view review-view">
-    <div class="section-heading"><div><p class="eyebrow">REVIEW QUEUE</p><h2>到期复习</h2></div><div class="review-toolbar"><span class="review-counter">${session.index + 1} / ${total}</span><div class="review-mode-switch" role="group" aria-label="复习显示方式"><button type="button" data-action="review-mode" data-mode="en" class="${englishMode ? 'active' : ''}" aria-pressed="${englishMode}">英文</button><button type="button" data-action="review-mode" data-mode="zh" class="${englishMode ? '' : 'active'}" aria-pressed="${!englishMode}">中文</button></div></div></div>
+    <div class="section-heading"><div><p class="eyebrow">REVIEW QUEUE</p><h2>到期复习</h2></div><div class="review-toolbar"><span class="review-counter">${session.index + 1} / ${total}</span><div class="review-mode-switch" role="group" aria-label="复习显示方式"><button type="button" data-action="review-mode" data-mode="en" class="${englishMode ? 'active' : ''}" aria-pressed="${englishMode}">英文</button><button type="button" data-action="review-mode" data-mode="zh" class="${state.reviewMode === 'zh' ? 'active' : ''}" aria-pressed="${state.reviewMode === 'zh'}">中文</button><button type="button" data-action="review-mode" data-mode="choice" class="${choiceMode ? 'active' : ''}" aria-pressed="${choiceMode}">选择题</button></div></div></div>
     <div class="review-summary"><div><strong>${completed}</strong><span> 已完成</span></div><div style="text-align:right"><strong>${total - completed}</strong><span> 待复习</span></div></div>
     <div class="progress-track"><span style="width:${progress}%"></span></div>
-    ${reviewCard(word)}
-    <div class="review-nav">
-      <button class="secondary-button" type="button" data-action="review-prev"><svg><use href="#i-chevron-left"/></svg>模糊</button>
-      <button class="secondary-button" type="button" data-action="review-next">熟悉<svg><use href="#i-chevron-right"/></svg></button>
-    </div>
+    ${choiceMode ? choiceReviewCard(word) : reviewCard(word)}
+    ${choiceMode ? `<div class="review-nav"><button class="secondary-button" type="button" data-action="review-prev"><svg><use href="#i-chevron-left"/></svg>上一题</button><button class="${choiceAnswered ? 'primary-button' : 'secondary-button'}" type="button" data-action="review-next" ${choiceAnswered ? '' : 'disabled'}>下一题<svg><use href="#i-chevron-right"/></svg></button></div>` : `<div class="review-nav"><button class="secondary-button" type="button" data-action="review-prev"><svg><use href="#i-chevron-left"/></svg>模糊</button><button class="secondary-button" type="button" data-action="review-next">熟悉<svg><use href="#i-chevron-right"/></svg></button></div>`}
     ${rated ? '<div class="review-rated"><svg><use href="#i-check"/></svg>已完成本次评价，可继续切换单词</div>' : ''}
   </section>`;
 }
@@ -718,7 +882,11 @@ function scanView() {
 function navigate(route) {
   if (route === state.route) return;
   stopCamera();
+  const leavingReview = state.route === 'review';
+  if (leavingReview) finalizeReviewSession();
   state.route = route;
+  state.lastSpokenReviewId = null;
+  if (leavingReview && route !== 'review') stopPronunciation();
   if (route === 'review') {
     window.scrollTo({ top: 0, behavior: 'instant' });
     startReviewSession();
@@ -771,11 +939,33 @@ function detailSourceLabel(source) {
   return '导入词库';
 }
 
+function meaningSourceLabel(source) {
+  const labels = {
+    'textbook': '教材词义',
+    'demo': '示例词义',
+    'manual': '手动记录',
+    'textbook-dict': '教材词典',
+    'local-dict': '本地词典',
+    'edge-definition': '在线词典',
+    'edge-context': '在线词典',
+    'edge-word': '在线词典',
+    'mymemory-definition': '在线词典',
+    'mymemory-context': '在线词典',
+    'mymemory-word': '在线词典',
+    'legacy-auto': '旧版自动释义',
+  };
+  return labels[source] || '';
+}
+
 function wordDetailContent(word) {
   const parts = syllableParts(word);
   const syllables = parts.map(escapeHtml).join('<span class="syllable-separator">·</span>');
   const pending = state.detailPending.has(word.id);
-  const meaning = word.meaning ? escapeHtml(word.meaning) : '<span class="word-detail-empty">暂未记录中文释义，可点击下方“编辑单词”补充。</span>';
+  const meaningPending = state.meaningPending.has(word.id);
+  const meaning = meaningPending
+    ? '<span class="word-detail-empty">正在更新中文释义…</span>'
+    : word.meaning ? escapeHtml(word.meaning) : '<span class="word-detail-empty">暂未记录中文释义，可点击下方“编辑单词”补充。</span>';
+  const meaningSource = !meaningPending && word.meaning ? meaningSourceLabel(word.meaningSource) : '';
   const definition = word.definitionEn ? escapeHtml(word.definitionEn) : '<span class="word-detail-empty">暂无英文详细释义。</span>';
   const example = word.exampleEn ? `<p class="word-detail-example-en">${escapeHtml(word.exampleEn)}</p>${word.exampleZh ? `<p class="word-detail-example-zh">${escapeHtml(word.exampleZh)}</p>` : ''}` : '<span class="word-detail-empty">暂无例句。</span>';
   const nextReview = new Intl.DateTimeFormat('zh-CN', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false }).format(new Date(word.nextReview || word.learnedAt || Date.now()));
@@ -789,6 +979,7 @@ function wordDetailContent(word) {
     <section class="word-detail-section">
       <p class="word-detail-label">中文释义</p>
       <p class="word-detail-meaning">${meaning}</p>
+      ${meaningSource ? `<p class="word-detail-meaning-source">来源：${escapeHtml(meaningSource)}</p>` : ''}
     </section>
     <section class="word-detail-section">
       <p class="word-detail-label">英文详细释义</p>
@@ -801,8 +992,12 @@ function wordDetailContent(word) {
     ${word.notes ? `<section class="word-detail-section"><p class="word-detail-label">笔记</p><p class="word-detail-notes">${escapeHtml(word.notes)}</p></section>` : ''}
     <div class="word-detail-meta"><span>${escapeHtml(detailSourceLabel(word.source))}</span><span>下次复习 ${escapeHtml(nextReview)}</span></div>
     ${pending ? '<p class="word-detail-loading"><span class="spinner"></span>正在补充英文释义与例句…</p>' : ''}
+    ${meaningPending ? '<p class="word-detail-loading"><span class="spinner"></span>正在更新中文释义…</p>' : ''}
   </article>
-  <div class="word-detail-actions"><button class="primary-button full-width" type="button" data-action="edit-detail" data-id="${escapeHtml(word.id)}">编辑单词</button></div>`;
+  <div class="word-detail-actions">
+    <button class="ghost-button full-width" type="button" data-action="refresh-meaning" data-id="${escapeHtml(word.id)}" ${meaningPending ? 'disabled' : ''}>${meaningPending ? '正在更新释义…' : '更新中文释义'}</button>
+    <button class="primary-button full-width" type="button" data-action="edit-detail" data-id="${escapeHtml(word.id)}">编辑单词</button>
+  </div>`;
 }
 
 function renderWordDetail() {
@@ -850,17 +1045,11 @@ async function enrichWordDetails(id) {
     }
     if (!response.ok) return;
     const data = await response.json();
-    const entry = Array.isArray(data) ? data[0] : null;
-    const meanings = Array.isArray(entry?.meanings) ? entry.meanings : [];
-    const definitions = meanings.flatMap(meaning => Array.isArray(meaning.definitions) ? meaning.definitions : []);
-    const definition = definitions.find(item => item.definition)?.definition || '';
-    const example = definitions.find(item => item.example)?.example || '';
-    const phonetic = entry?.phonetic || entry?.phonetics?.find(item => item.text)?.text || '';
-    const pos = normalizePartOfSpeech(meanings.find(item => item.partOfSpeech)?.partOfSpeech);
-    if (!word.phonetic && phonetic) { word.phonetic = phonetic; }
-    if (!word.pos && pos) { word.pos = pos; }
-    if (!word.definitionEn && definition) { word.definitionEn = definition; }
-    if (!word.exampleEn && example) { word.exampleEn = example; }
+    const fields = parseDictionaryApiEntry(Array.isArray(data) ? data[0] : null, word.pos);
+    if (!word.phonetic && fields.phonetic) { word.phonetic = fields.phonetic; }
+    if (!word.pos && fields.pos) { word.pos = fields.pos; }
+    if (!word.definitionEn && fields.definition) { word.definitionEn = fields.definition; }
+    if (!word.exampleEn && fields.example) { word.exampleEn = fields.example; }
     word.detailCheckedAt = Date.now();
     saveWords();
   } catch (error) {
@@ -951,7 +1140,7 @@ function importTextbookUnit() {
     if (existing.has(key)) continue;
     existing.add(key);
     const target = { id: uid(), word, meaning, phonetic: '', pos: '', learnedAt: now, nextReview: now + INTERVALS[0], status: 'learning', reviewStep: 0, source: 'textbook', notes: `人教版英语（一年级起点）${volume.label} Unit ${state.textbookUnit} ${unit.title}`, history: [] };
-    applyLocalDictionary(target);
+    applyKnownDictionary(target);
     additions.push(target);
   }
   if (!additions.length) {
@@ -993,12 +1182,23 @@ function submitWord(event) {
   }
   if (id) {
     const word = state.words.find(item => item.id === id);
+    const previousMeaning = word.meaning;
     Object.assign(word, values);
+    if (values.meaning && values.meaning !== previousMeaning) {
+      word.meaningEdited = true;
+      word.meaningSource = 'manual';
+      word.meaningVersion = MEANING_PIPELINE_VERSION;
+    }
     state.meaningErrors.delete(word.id);
-    if (!word.meaning) enqueueMeaning(word.id);
+    if (!word.meaning && canAutoFetchMeaning(word)) enqueueMeaning(word.id);
     showToast('单词已更新');
   } else {
     const word = { id: uid(), ...values, learnedAt: now, status: 'learning', reviewStep: 0, nextReview: now + INTERVALS[0], source: 'manual', history: [] };
+    if (word.meaning) {
+      word.meaningEdited = true;
+      word.meaningSource = 'manual';
+      word.meaningVersion = MEANING_PIPELINE_VERSION;
+    }
     state.words.push(word);
     if (!word.meaning) enqueueMeaning(word.id);
     showToast('已加入词库，20 分钟后首次复习');
@@ -1010,12 +1210,87 @@ function submitWord(event) {
 
 function retryWordMeaning(id) {
   const word = state.words.find(item => item.id === id);
-  if (!word || word.meaning || state.meaningPending.has(id)) return;
+  if (!word || state.meaningPending.has(id)) return;
   state.meaningErrors.delete(id);
   closeWordModal();
-  enqueueMeaning(id);
+  enqueueMeaning(id, { force: true, overrideLock: true });
   render();
+  if (state.activeDetailId === id) renderWordDetail();
   showToast(navigator.onLine ? '正在重新获取中文释义' : '当前离线，可先手动补充释义');
+}
+
+function refreshWordMeaning(id) {
+  const word = state.words.find(item => item.id === id);
+  if (!word || state.meaningPending.has(id)) return;
+  state.meaningErrors.delete(id);
+  enqueueMeaning(id, { force: true, overrideLock: true });
+  renderWordDetail();
+  showToast(navigator.onLine ? '正在更新中文释义' : '当前离线，本地词典可用时会先更新');
+}
+
+function applyReviewRating(word, rating) {
+  const now = Date.now();
+  if (rating === 'again') {
+    word.status = 'learning';
+    word.reviewStep = Math.max(0, Number(word.reviewStep || 0) - 1);
+    word.nextReview = now + 10 * 60 * 1000;
+  } else {
+    const increment = rating === 'easy' ? 2 : 1;
+    word.reviewStep = Math.min(7, Number(word.reviewStep || 0) + increment);
+    word.status = word.reviewStep >= 7 ? 'mastered' : word.reviewStep >= 2 ? 'familiar' : 'learning';
+    word.nextReview = word.status === 'mastered' ? now + 60 * DAY : now + INTERVALS[word.reviewStep];
+  }
+  word.history = Array.isArray(word.history) ? word.history : [];
+  word.history.push({ at: now, rating });
+  return true;
+}
+
+function applyChoiceResult(session, id) {
+  const result = session.choiceAnswers.get(id);
+  if (!result) return false;
+  const word = state.words.find(item => item.id === id);
+  if (!word || session.rated.has(id)) return false;
+  applyReviewRating(word, result.correct ? 'good' : 'again');
+  session.rated.add(id);
+  saveWords();
+  return true;
+}
+
+function finalizeReviewSession() {
+  const session = state.reviewSession;
+  if (!session) return;
+  session.ids.forEach(id => applyChoiceResult(session, id));
+}
+
+function answerReviewChoice(word, index) {
+  const session = state.reviewSession;
+  const choices = getChoiceOptions(word, session);
+  if (!session || !choices || index < 0 || index >= choices.options.length || session.choiceAnswers.has(word.id)) return;
+  const correct = choices.options[index] === choices.answer;
+  session.choiceAnswers.set(word.id, { selected: index, correct });
+  render();
+  showToast(correct ? '回答正确，下一题后记录进度' : '答案已纠正，下一题后调整复习计划');
+}
+
+function moveReview(delta) {
+  const session = state.reviewSession;
+  if (!session) return;
+  const id = session.ids[session.index];
+  if (state.reviewMode === 'choice') {
+    if (delta > 0 && !session.choiceAnswers.has(id) && !session.rated.has(id)) {
+      showToast('先选择一个答案');
+      return;
+    }
+    applyChoiceResult(session, id);
+  } else if (!session.rated.has(id)) {
+    const word = state.words.find(item => item.id === id);
+    if (word && applyReviewRating(word, delta < 0 ? 'again' : 'good')) {
+      session.rated.add(id);
+      saveWords();
+    }
+  }
+  session.index = Math.max(0, Math.min(session.ids.length - 1, session.index + delta));
+  render();
 }
 
 function deleteWord() {
@@ -1032,31 +1307,11 @@ function rateCurrent(rating) {
   const session = state.reviewSession;
   const word = state.words.find(item => item.id === session?.ids[session.index]);
   if (!word || session.rated.has(word.id)) return false;
-  const now = Date.now();
-  if (rating === 'again') {
-    word.status = 'learning';
-    word.reviewStep = Math.max(0, Number(word.reviewStep || 0) - 1);
-    word.nextReview = now + 10 * 60 * 1000;
-  } else {
-    const increment = rating === 'easy' ? 2 : 1;
-    word.reviewStep = Math.min(7, Number(word.reviewStep || 0) + increment);
-    word.status = word.reviewStep >= 7 ? 'mastered' : word.reviewStep >= 2 ? 'familiar' : 'learning';
-    word.nextReview = word.status === 'mastered' ? now + 60 * DAY : now + INTERVALS[word.reviewStep];
-  }
-  word.history = Array.isArray(word.history) ? word.history : [];
-  word.history.push({ at: now, rating });
+  const changed = applyReviewRating(word, rating);
   session.rated.add(word.id);
   saveWords();
   render();
-  return true;
-}
-
-function moveReview(delta) {
-  const session = state.reviewSession;
-  if (!session) return;
-  if (!session.rated.has(session.ids[session.index])) rateCurrent(delta < 0 ? 'again' : 'good');
-  session.index = Math.max(0, Math.min(session.ids.length - 1, session.index + delta));
-  render();
+  return changed;
 }
 
 function removeNetlifyBranding() {
@@ -1303,25 +1558,30 @@ function addSelectedWords() {
   state.route = 'library';
   state.libraryFilter = 'all';
   state.search = '';
-  added.forEach(word => enqueueMeaning(word.id));
+  queueMeaningMaintenance(added);
   render();
   showToast(`已添加 ${added.length} 个单词，释义已补充或正在获取`);
 }
 
-function enqueueMeaning(id) {
+function enqueueMeaning(id, options = {}) {
+  const force = options === true || Boolean(options.force);
+  const overrideLock = options === true ? false : Boolean(options.overrideLock);
   const word = state.words.find(item => item.id === id);
-  if (!word || word.meaning || state.meaningPending.has(id)) return;
+  if (!word || state.meaningPending.has(id)) return;
+  if (word.meaning && !force) return;
+  if (!word.meaning && !overrideLock && !canAutoFetchMeaning(word)) return;
+  if (word.meaning && force && !overrideLock && !canAutoRefreshMeaning(word)) return;
   state.meaningErrors.delete(id);
-  if (applyLocalDictionary(word)) {
+  if (applyKnownDictionary(word, { force, overrideLock })) {
     saveWords();
     return;
   }
   if (!navigator.onLine) {
-    state.meaningErrors.set(id, 'offline');
+    if (!word.meaning) state.meaningErrors.set(id, 'offline');
     return;
   }
   state.meaningPending.add(id);
-  enrichmentQueue.push(id);
+  enrichmentQueue.push({ id, force, overrideLock });
   runMeaningQueue();
 }
 
@@ -1330,18 +1590,19 @@ async function runMeaningQueue() {
   enrichmentRunning = true;
   try {
     while (enrichmentQueue.length) {
-      const id = enrichmentQueue.shift();
-      const word = state.words.find(item => item.id === id);
+      const task = enrichmentQueue.shift();
+      const word = state.words.find(item => item.id === task.id);
       try {
-        if (word && !word.meaning) await enrichWord(id, word.word);
-        if (word?.meaning) state.meaningErrors.delete(id);
+        if (word) await enrichWord(task.id, word.word, task);
+        if (word?.meaning) state.meaningErrors.delete(task.id);
       } catch (error) {
         const code = !navigator.onLine ? 'offline' : error.code || 'unavailable';
-        state.meaningErrors.set(id, code);
+        state.meaningErrors.set(task.id, code);
         console.warn('补充中文释义失败', code);
       }
-      state.meaningPending.delete(id);
+      state.meaningPending.delete(task.id);
       render();
+      if (state.activeDetailId === task.id) renderWordDetail();
       await new Promise(resolve => setTimeout(resolve, 200));
     }
   } finally {
@@ -1385,16 +1646,17 @@ async function translateWithMyMemory(text) {
   return translation;
 }
 
-async function translateToChinese(text) {
-  const source = String(text || '').trim();
-  if (!source || source.length > 450) throw meaningFailure('notfound');
-  if (translationCache[source]) return translationCache[source];
+async function translateToChinese(text, cacheVersion = MEANING_PIPELINE_VERSION) {
+  const source = String(text || '').trim().slice(0, 420);
+  const cacheKey = `v${cacheVersion}:${source}`;
+  if (!source) throw meaningFailure('notfound');
+  if (translationCache[cacheKey]) return translationCache[cacheKey];
   if (!navigator.onLine) throw meaningFailure('offline');
   let lastError = meaningFailure('notfound');
   for (const provider of [translateWithEdge, translateWithMyMemory]) {
     try {
       const translation = await provider(source);
-      cacheTranslation(source, translation);
+      cacheTranslation(cacheKey, translation);
       return translation;
     } catch (error) {
       lastError = error;
@@ -1404,42 +1666,71 @@ async function translateToChinese(text) {
   throw lastError;
 }
 
-async function enrichWord(id, word) {
+function parseDictionaryApiEntry(entry, preferredPos = '') {
+  const meanings = Array.isArray(entry?.meanings) ? entry.meanings : [];
+  const normalizedPreferred = normalizePartOfSpeech(preferredPos);
+  const selectedMeaning = meanings.find(meaning => normalizePartOfSpeech(meaning.partOfSpeech) === normalizedPreferred)
+    || meanings[0];
+  const definitions = Array.isArray(selectedMeaning?.definitions) ? selectedMeaning.definitions : [];
+  const allDefinitions = meanings.flatMap(meaning => Array.isArray(meaning.definitions) ? meaning.definitions : []);
+  return {
+    phonetic: entry?.phonetic || entry?.phonetics?.find(item => item.text)?.text || '',
+    pos: normalizePartOfSpeech(selectedMeaning?.partOfSpeech || ''),
+    definition: definitions.find(item => item.definition)?.definition
+      || allDefinitions.find(item => item.definition)?.definition || '',
+    example: definitions.find(item => item.example)?.example
+      || allDefinitions.find(item => item.example)?.example || '',
+  };
+}
+
+function contextualMeaningSource(word) {
+  const definition = String(word.definitionEn || '').trim();
+  if (!definition) return '';
+  const pos = String(word.pos || '').trim();
+  return `${word.word}${pos ? ` (${pos})` : ''}: ${definition}`;
+}
+
+async function enrichWord(id, wordText, { force = false, overrideLock = false } = {}) {
   const target = state.words.find(item => item.id === id);
   if (!target) return;
-  if (applyLocalDictionary(target)) {
+  if (applyKnownDictionary(target, { force, overrideLock })) {
     saveWords();
     return;
   }
   let changed = false;
   if (navigator.onLine) {
     try {
-      const response = await fetch(`https://api.dictionaryapi.dev/api/v2/entries/en/${encodeURIComponent(word)}`, { signal: AbortSignal.timeout(7000) });
+      const response = await fetch(`https://api.dictionaryapi.dev/api/v2/entries/en/${encodeURIComponent(wordText)}`, { signal: AbortSignal.timeout(7000) });
       if (response.ok) {
         const data = await response.json();
-        const entry = data[0];
-        const meaning = entry?.meanings?.[0];
-        if (meaning) {
-          const phonetic = entry.phonetic || entry.phonetics?.find(item => item.text)?.text || '';
-          const definition = meaning.definitions?.[0]?.definition || '';
-          const example = meaning.definitions?.[0]?.example || '';
-          if (!target.phonetic && phonetic) { target.phonetic = phonetic; changed = true; }
-          if (!target.pos && meaning.partOfSpeech) { target.pos = meaning.partOfSpeech; changed = true; }
-          if (!target.definitionEn && definition) { target.definitionEn = definition; changed = true; }
-          if (!target.exampleEn && example) { target.exampleEn = example; changed = true; }
-        }
+        const fields = parseDictionaryApiEntry(Array.isArray(data) ? data[0] : null, target.pos);
+        if (!target.phonetic && fields.phonetic) { target.phonetic = fields.phonetic; changed = true; }
+        if (!target.pos && fields.pos) { target.pos = fields.pos; changed = true; }
+        if (!target.definitionEn && fields.definition) { target.definitionEn = fields.definition; changed = true; }
+        if (!target.exampleEn && fields.example) { target.exampleEn = fields.example; changed = true; }
       }
     } catch (error) {
       console.warn('英文词典补充失败', error.code || 'unavailable');
     }
   }
 
+  const canReplaceMeaning = !target.meaning
+    || ((force || overrideLock) && (overrideLock || canAutoRefreshMeaning(target)));
+  if (!canReplaceMeaning) {
+    if (changed) saveWords();
+    return;
+  }
+
   let lastError = meaningFailure('notfound');
-  const sources = [...new Set([target.word, target.definitionEn].map(value => String(value || '').trim()).filter(Boolean))];
-  for (const source of sources) {
+  const translationRequests = [
+    { source: contextualMeaningSource(target), label: 'context' },
+    { source: String(target.definitionEn || '').trim(), label: 'definition' },
+    { source: String(target.word || '').trim(), label: 'word' },
+  ].filter(item => item.source);
+  for (const request of translationRequests) {
     try {
-      target.meaning = await translateToChinese(source);
-      changed = true;
+      const translation = await translateToChinese(request.source);
+      if (setMeaning(target, translation, `edge-${request.label}`)) changed = true;
       break;
     } catch (error) {
       lastError = error;
@@ -1478,13 +1769,14 @@ async function importWords(file) {
       if (existing.has(rawWord.word.toLowerCase())) return;
       const word = normalizeWord(rawWord);
       const id = word.id || uid();
-      state.words.push({ ...word, id, learnedAt: word.learnedAt || Date.now(), nextReview: word.nextReview || Date.now() + INTERVALS[0], status: word.status || 'learning', reviewStep: word.reviewStep || 0, history: word.history || [] });
+      const importedWord = { ...word, id, learnedAt: word.learnedAt || Date.now(), nextReview: word.nextReview || Date.now() + INTERVALS[0], status: word.status || 'learning', reviewStep: word.reviewStep || 0, history: word.history || [] };
+      state.words.push(importedWord);
       existing.add(word.word.toLowerCase());
-      added.push(id);
+      added.push(importedWord);
       count += 1;
     });
     saveWords();
-    added.forEach(enqueueMeaning);
+    queueMeaningMaintenance(added);
     render();
     showToast(`已导入 ${count} 个新单词，释义已补充或正在获取`);
   } catch (error) {
@@ -1513,15 +1805,24 @@ main.addEventListener('click', event => {
   else if (action === 'edit') openWordModal(button.dataset.id);
   else if (action === 'retry-meaning') retryWordMeaning(button.dataset.id);
   else if (action === 'review-prev') {
-    if (rateCurrent('again')) showToast('已记录为“模糊”，10 分钟后再次复习');
+    if (state.reviewMode === 'choice') moveReview(-1);
+    else if (rateCurrent('again')) showToast('已记录为“模糊”，10 分钟后再次复习');
     else showToast('当前单词已完成本次评价');
   } else if (action === 'review-next') moveReview(1);
   else if (action === 'review-mode') {
-    state.reviewMode = button.dataset.mode === 'zh' ? 'zh' : 'en';
-    updateReviewModeDisplay();
+    const previousMode = state.reviewMode;
+    const mode = button.dataset.mode;
+    state.reviewMode = ['en', 'zh', 'choice'].includes(mode) ? mode : 'en';
+    if (state.reviewMode === 'choice' || previousMode === 'choice') render();
+    else updateReviewModeDisplay();
   } else if (action === 'toggle-review-mode') {
+    const wasChoice = state.reviewMode === 'choice';
     state.reviewMode = state.reviewMode === 'en' ? 'zh' : 'en';
-    updateReviewModeDisplay();
+    if (wasChoice) render();
+    else updateReviewModeDisplay();
+  } else if (action === 'choice-answer') {
+    const word = currentReviewWord();
+    if (word) answerReviewChoice(word, Number(button.dataset.index));
   } else if (action === 'rate') rateCurrent(button.dataset.rating);
   else if (action === 'speak') speak(button.dataset.word);
   else if (action === 'filter') { state.libraryFilter = button.dataset.filter; render(); }
@@ -1595,6 +1896,7 @@ document.getElementById('wordDetailBody').addEventListener('click', event => {
   const button = event.target.closest('[data-action]');
   if (!button) return;
   if (button.dataset.action === 'edit-detail') editWordDetail(button.dataset.id);
+  else if (button.dataset.action === 'refresh-meaning') refreshWordMeaning(button.dataset.id);
   else if (button.dataset.action === 'speak') speak(button.dataset.word);
 });
 document.addEventListener('keydown', event => {
@@ -1651,8 +1953,15 @@ document.getElementById('imageInput').addEventListener('change', event => readIm
 document.getElementById('importInput').addEventListener('change', event => importWords(event.target.files[0]));
 window.addEventListener('beforeinstallprompt', event => { event.preventDefault(); state.deferredInstall = event; });
 window.addEventListener('appinstalled', () => { state.deferredInstall = null; showToast('词刻已安装'); });
-window.addEventListener('pagehide', stopCamera);
+window.addEventListener('pagehide', () => { stopCamera(); finalizeReviewSession(); });
 window.addEventListener('afterprint', () => document.getElementById('printSheet').setAttribute('aria-hidden', 'true'));
+
+function queueMeaningMaintenance(words = state.words) {
+  words.forEach(word => {
+    if (!word.meaning && canAutoFetchMeaning(word)) enqueueMeaning(word.id);
+    else if (shouldAutoRefreshMeaning(word)) enqueueMeaning(word.id, { force: true });
+  });
+}
 
 translationCache = loadTranslationCache();
 state.words = loadWords();
@@ -1663,12 +1972,18 @@ render();
 removeNetlifyBranding();
 new MutationObserver(removeNetlifyBranding).observe(document.body, { childList: true, subtree: true });
 setTimeout(removeNetlifyBranding, 3000);
-state.words.filter(word => !word.meaning).forEach(word => enqueueMeaning(word.id));
+queueMeaningMaintenance();
 render();
 window.addEventListener('online', () => {
-  state.words.filter(word => !word.meaning).forEach(word => enqueueMeaning(word.id));
+  queueMeaningMaintenance();
   render();
 });
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) {
+    stopPronunciation();
+    finalizeReviewSession();
+  }
+});
 if ('serviceWorker' in navigator && location.protocol !== 'file:') {
-  window.addEventListener('load', () => navigator.serviceWorker.register('./sw.js?v=29').catch(error => console.warn('Service Worker 注册失败', error)));
+  window.addEventListener('load', () => navigator.serviceWorker.register('./sw.js?v=30').catch(error => console.warn('Service Worker 注册失败', error)));
 }
