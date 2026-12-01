@@ -50,6 +50,7 @@ const state = {
   activeDetailId: null,
   detailPending: new Set(),
   lastSpokenReviewKey: null,
+  choiceAdvanceTimer: null,
 };
 const enrichmentQueue = [];
 let enrichmentRunning = false;
@@ -524,9 +525,9 @@ async function sharePdf() {
 
 function reviewSpeechKey(word) {
   if (!word) return null;
-  if (state.reviewMode === 'choiceSpelling') {
-    const answered = state.reviewSession?.choiceAnswers.has(choiceQuestionKey(word.id, 'choiceSpelling'));
-    return answered ? `${word.id}:spelling-result` : null;
+  if (state.reviewMode === 'choiceSpelling' || state.reviewMode === 'choiceLetters') {
+    const answered = state.reviewSession?.choiceAnswers.has(choiceQuestionKey(word.id, state.reviewMode));
+    return answered ? `${word.id}:${state.reviewMode}-result` : null;
   }
   return `${word.id}:visible`;
 }
@@ -664,11 +665,11 @@ function shuffleArray(items) {
   return result;
 }
 
-const CHOICE_MODES = new Set(['choiceMeaning', 'choiceSpelling']);
+const CHOICE_MODES = new Set(['choiceMeaning', 'choiceSpelling', 'choiceLetters']);
 
 function normalizeReviewMode(mode) {
   if (mode === 'choice') return 'choiceMeaning';
-  return ['en', 'zh', 'choiceMeaning', 'choiceSpelling'].includes(mode) ? mode : 'en';
+  return ['en', 'zh', 'choiceMeaning', 'choiceSpelling', 'choiceLetters'].includes(mode) ? mode : 'en';
 }
 
 function isChoiceMode(mode = state.reviewMode) {
@@ -753,8 +754,79 @@ function getSpellingChoiceOptions(word, session) {
   return question;
 }
 
+function normalizeLetterGroup(value) {
+  const text = String(value || '').toLowerCase();
+  return /^[a-z]{2,6}$/.test(text) ? text : '';
+}
+
+function maskLetterGroup(display, start, length) {
+  let letterIndex = 0;
+  let hiddenRun = 0;
+  let result = '';
+  for (const char of String(display)) {
+    if (/[A-Za-z]/.test(char)) {
+      if (letterIndex >= start && letterIndex < start + length) hiddenRun += 1;
+      else {
+        if (hiddenRun) { result += '_'.repeat(hiddenRun); hiddenRun = 0; }
+        result += char;
+      }
+      letterIndex += 1;
+    } else {
+      if (hiddenRun) { result += '_'.repeat(hiddenRun); hiddenRun = 0; }
+      result += char;
+    }
+  }
+  if (hiddenRun) result += '_'.repeat(hiddenRun);
+  return result;
+}
+
+function letterGroupsFromWord(value, length) {
+  const letters = String(value || '').toLowerCase().replace(/[^a-z]/g, '');
+  const groups = [];
+  for (let index = 0; index + length <= letters.length; index += 1) {
+    const group = letters.slice(index, index + length);
+    if (group.length === length) groups.push(group);
+  }
+  return groups;
+}
+
+const letterDistractorPools = new Map();
+
+function createLetterDistractorPool(length) {
+  const sourceWords = [
+    ...state.words.map(word => word.word),
+    ...Object.keys(textbookMeaningIndex),
+    ...Object.keys(window.WORDMARK_ZH_DICT || {}).slice(0, 3000),
+  ];
+  const groups = sourceWords.flatMap(word => letterGroupsFromWord(word, length));
+  return shuffleArray([...new Set(groups)]).slice(0, 400);
+}
+
+function getLetterChoiceOptions(word, session) {
+  const letters = String(word.word || '').toLowerCase().replace(/[^a-z]/g, '');
+  const key = choiceQuestionKey(word.id, 'choiceLetters');
+  if (letters.length < 3) return null;
+  const saved = session.choiceQuestions.get(key);
+  if (saved && saved.answer && saved.options.includes(saved.answer) && saved.display) return saved;
+
+  const maxGap = Math.min(4, Math.max(2, letters.length - 2));
+  const gapLength = 2 + Math.floor(Math.random() * (maxGap - 1));
+  const start = Math.floor(Math.random() * (letters.length - gapLength + 1));
+  const answer = letters.slice(start, start + gapLength);
+  const display = maskLetterGroup(word.word, start, gapLength);
+  const pool = letterDistractorPools.get(gapLength) || createLetterDistractorPool(gapLength);
+  letterDistractorPools.set(gapLength, pool);
+  const distractors = shuffleArray(pool.filter(group => group !== answer)).slice(0, 3);
+  const options = shuffleArray([answer, ...distractors]);
+  const question = { answer, options, display };
+  session.choiceQuestions.set(key, question);
+  return question;
+}
+
 function getChoiceOptions(word, session, mode = state.reviewMode) {
-  return mode === 'choiceSpelling' ? getSpellingChoiceOptions(word, session) : getMeaningChoiceOptions(word, session);
+  if (mode === 'choiceSpelling') return getSpellingChoiceOptions(word, session);
+  if (mode === 'choiceLetters') return getLetterChoiceOptions(word, session);
+  return getMeaningChoiceOptions(word, session);
 }
 
 function reviewCard(word) {
@@ -770,13 +842,14 @@ function reviewCard(word) {
 function choiceReviewCard(word) {
   const session = state.reviewSession;
   const mode = normalizeReviewMode(state.reviewMode);
-  const spellingMode = mode === 'choiceSpelling';
+  const spellingLikeMode = mode === 'choiceSpelling' || mode === 'choiceLetters';
   const key = choiceQuestionKey(word.id, mode);
   const choices = getChoiceOptions(word, session, mode);
   const answer = session.choiceAnswers.get(key);
   const answered = answer !== undefined;
-  const title = spellingMode ? '拼写题' : '选义题';
-  const speakButton = spellingMode && !answered
+  const titles = { choiceMeaning: '选义题', choiceSpelling: '拼写题', choiceLetters: '字母题' };
+  const title = titles[mode] || '选择题';
+  const speakButton = spellingLikeMode && !answered
     ? '<button class="icon-button" type="button" disabled aria-label="答题后可听发音"><svg><use href="#i-volume"/></svg></button>'
     : `<button class="icon-button" type="button" data-action="speak" data-word="${escapeHtml(word.word)}" aria-label="朗读单词"><svg><use href="#i-volume"/></svg></button>`;
 
@@ -786,33 +859,32 @@ function choiceReviewCard(word) {
       <div class="flashcard-body">
         <h3 class="flashcard-word">${escapeHtml(word.word)}</h3>
         <p class="flashcard-phonetic">${escapeHtml(word.phonetic || '')}</p>
-        <p class="choice-unready">${escapeHtml(spellingMode ? meaningStatus(word) : word.meaning || meaningStatus(word))}</p>
+        <p class="choice-unready">${escapeHtml(meaningStatus(word))}</p>
       </div>
     </article>`;
   }
 
   const options = choices.options.map((option, index) => {
     let className = 'choice-option';
-    if (spellingMode) className += ' choice-option-english';
+    if (mode === 'choiceSpelling') className += ' choice-option-english';
+    if (mode === 'choiceLetters') className += ' choice-option-letters';
     if (answered) {
       if (option === choices.answer) className += ' is-correct';
       else if (index === answer.selected) className += ' is-wrong';
     }
     return `<button class="${className}" type="button" data-action="choice-answer" data-index="${index}" ${answered ? 'disabled' : ''}>${escapeHtml(option)}</button>`;
   }).join('');
-  const prompt = spellingMode
+  const prompt = mode === 'choiceSpelling'
     ? `<p class="choice-prompt">${escapeHtml(word.meaning)}</p>`
-    : `<h3 class="flashcard-word">${escapeHtml(word.word)}</h3><p class="flashcard-phonetic">${escapeHtml(word.phonetic || '')}</p>`;
-  const feedback = answered
-    ? `<div class="choice-feedback ${answer.correct ? 'is-correct' : 'is-wrong'}" role="status">${answer.correct ? '回答正确' : `正确答案：${escapeHtml(choices.answer)}`}</div>`
-    : `<p class="choice-hint">${spellingMode ? '根据中文释义选择正确的单词拼写' : '先听发音，再选择正确的中文释义'}</p>`;
+    : mode === 'choiceLetters'
+      ? `<h3 class="choice-missing-word">${escapeHtml(choices.display)}</h3><p class="choice-missing-hint">${escapeHtml(word.meaning || meaningStatus(word))}</p>`
+      : `<h3 class="flashcard-word">${escapeHtml(word.word)}</h3><p class="flashcard-phonetic">${escapeHtml(word.phonetic || '')}</p>`;
 
   return `<article class="flashcard choice-card">
     <div class="flashcard-top"><span>${title} · ${escapeHtml(word.pos || 'WORD')}</span>${speakButton}</div>
     <div class="flashcard-body">
       ${prompt}
       <div class="choice-options">${options}</div>
-      ${feedback}
     </div>
   </article>`;
 }
@@ -836,7 +908,10 @@ function reviewView() {
   const session = state.reviewSession;
   const total = session.ids.length;
   const completed = session.rated.size;
-  if (!total || completed >= total) {
+  const currentId = session.ids[session.index];
+  const pendingCorrectAnswer = currentId ? session.choiceAnswers.get(choiceQuestionKey(currentId)) : null;
+  const showingPendingCorrect = Boolean(state.choiceAdvanceTimer && pendingCorrectAnswer?.correct && pendingCorrectAnswer.wordId === currentId);
+  if (!total || (completed >= total && !showingPendingCorrect)) {
     return `<section class="view review-view review-empty">
       <div class="section-heading"><div><p class="eyebrow">REVIEW QUEUE</p><h2>到期复习</h2></div></div>
       <div class="empty-state"><div class="empty-icon"><svg><use href="#i-check"/></svg></div><h3>${total ? '本轮复习完成' : '现在没有到期单词'}</h3><p>${total ? `完成了 ${total} 个单词。稍后再见，记忆会变得更牢。` : '新词会在合适的时间出现，你也可以提前学习或扫描添加。'}</p><button class="primary-button" data-action="route" data-route="today">回到今日</button></div>
@@ -850,19 +925,22 @@ function reviewView() {
   }
   const rated = session.rated.has(word.id);
   const choiceMode = isChoiceMode();
-  const choiceAnswered = session.choiceAnswers.has(choiceQuestionKey(word.id));
+  const currentAnswer = session.choiceAnswers.get(choiceQuestionKey(word.id));
+  const choiceAnswered = currentAnswer !== undefined;
+  const canAdvance = choiceAnswered ? !currentAnswer.correct : rated;
   const englishMode = state.reviewMode === 'en';
   const chineseMode = state.reviewMode === 'zh';
   const meaningChoiceMode = state.reviewMode === 'choiceMeaning';
   const spellingChoiceMode = state.reviewMode === 'choiceSpelling';
+  const letterChoiceMode = state.reviewMode === 'choiceLetters';
   const progress = Math.round(completed / total * 100);
   return `<section class="view review-view">
-    <div class="section-heading"><div><p class="eyebrow">REVIEW QUEUE</p><h2>到期复习</h2></div><div class="review-toolbar"><span class="review-counter">${session.index + 1} / ${total}</span><div class="review-mode-switch" role="group" aria-label="复习显示方式"><button type="button" data-action="review-mode" data-mode="en" class="${englishMode ? 'active' : ''}" aria-pressed="${englishMode}">英文</button><button type="button" data-action="review-mode" data-mode="zh" class="${chineseMode ? 'active' : ''}" aria-pressed="${chineseMode}">中文</button><button type="button" data-action="review-mode" data-mode="choiceMeaning" class="${meaningChoiceMode ? 'active' : ''}" aria-pressed="${meaningChoiceMode}">选义</button><button type="button" data-action="review-mode" data-mode="choiceSpelling" class="${spellingChoiceMode ? 'active' : ''}" aria-pressed="${spellingChoiceMode}">拼写</button></div></div></div>
+    <div class="section-heading"><div><p class="eyebrow">REVIEW QUEUE</p><h2>到期复习</h2></div><div class="review-toolbar"><span class="review-counter">${session.index + 1} / ${total}</span><div class="review-mode-switch" role="group" aria-label="复习显示方式"><button type="button" data-action="review-mode" data-mode="en" class="${englishMode ? 'active' : ''}" aria-pressed="${englishMode}">英文</button><button type="button" data-action="review-mode" data-mode="zh" class="${chineseMode ? 'active' : ''}" aria-pressed="${chineseMode}">中文</button><button type="button" data-action="review-mode" data-mode="choiceMeaning" class="${meaningChoiceMode ? 'active' : ''}" aria-pressed="${meaningChoiceMode}">选义</button><button type="button" data-action="review-mode" data-mode="choiceSpelling" class="${spellingChoiceMode ? 'active' : ''}" aria-pressed="${spellingChoiceMode}">拼写</button><button type="button" data-action="review-mode" data-mode="choiceLetters" class="${letterChoiceMode ? 'active' : ''}" aria-pressed="${letterChoiceMode}">字母</button></div></div></div>
     <div class="review-summary"><div><strong>${completed}</strong><span> 已完成</span></div><div style="text-align:right"><strong>${total - completed}</strong><span> 待复习</span></div></div>
     <div class="progress-track"><span style="width:${progress}%"></span></div>
     ${choiceMode ? choiceReviewCard(word) : reviewCard(word)}
-    ${choiceMode ? `<div class="review-nav"><button class="secondary-button" type="button" data-action="review-prev"><svg><use href="#i-chevron-left"/></svg>上一题</button><button class="${choiceAnswered ? 'primary-button' : 'secondary-button'}" type="button" data-action="review-next" ${choiceAnswered ? '' : 'disabled'}>下一题<svg><use href="#i-chevron-right"/></svg></button></div>` : `<div class="review-nav"><button class="secondary-button" type="button" data-action="review-prev"><svg><use href="#i-chevron-left"/></svg>模糊</button><button class="secondary-button" type="button" data-action="review-next">熟悉<svg><use href="#i-chevron-right"/></svg></button></div>`}
-    ${rated ? '<div class="review-rated"><svg><use href="#i-check"/></svg>已完成本次评价，可继续切换单词</div>' : ''}
+    ${choiceMode ? `<div class="review-nav review-nav-single"><button class="${canAdvance ? 'primary-button' : 'secondary-button'}" type="button" data-action="review-next" ${canAdvance ? '' : 'disabled'}>下一题<svg><use href="#i-chevron-right"/></svg></button></div>` : `<div class="review-nav"><button class="secondary-button" type="button" data-action="review-prev"><svg><use href="#i-chevron-left"/></svg>模糊</button><button class="secondary-button" type="button" data-action="review-next">熟悉<svg><use href="#i-chevron-right"/></svg></button></div>`}
+    ${rated && !choiceMode ? '<div class="review-rated"><svg><use href="#i-check"/></svg>已完成本次评价，可继续切换单词</div>' : ''}
   </section>`;
 }
 
@@ -963,7 +1041,7 @@ function navigate(route) {
   if (route === state.route) return;
   stopCamera();
   const leavingReview = state.route === 'review';
-  if (leavingReview) finalizeReviewSession();
+  if (leavingReview) clearChoiceAdvanceTimer();
   state.route = route;
   state.lastSpokenReviewKey = null;
   if (leavingReview && route !== 'review') stopPronunciation();
@@ -1325,24 +1403,17 @@ function applyReviewRating(word, rating) {
   return true;
 }
 
-function applyChoiceResult(session, id) {
-  if (session.rated.has(id)) return false;
-  const word = state.words.find(item => item.id === id);
-  if (!word) return false;
-  for (const result of session.choiceAnswers.values()) {
-    if (result.wordId !== id) continue;
-    applyReviewRating(word, result.correct ? 'good' : 'again');
-    session.rated.add(id);
-    saveWords();
-    return true;
-  }
-  return false;
+function clearChoiceAdvanceTimer() {
+  if (state.choiceAdvanceTimer) clearTimeout(state.choiceAdvanceTimer);
+  state.choiceAdvanceTimer = null;
 }
 
-function finalizeReviewSession() {
+function advanceAfterCorrectChoice(wordId) {
   const session = state.reviewSession;
-  if (!session) return;
-  session.ids.forEach(id => applyChoiceResult(session, id));
+  state.choiceAdvanceTimer = null;
+  if (!session || session.ids[session.index] !== wordId) return;
+  session.index = Math.min(session.ids.length - 1, session.index + 1);
+  render();
 }
 
 function answerReviewChoice(word, index) {
@@ -1351,23 +1422,29 @@ function answerReviewChoice(word, index) {
   const key = choiceQuestionKey(word.id, mode);
   const choices = getChoiceOptions(word, session, mode);
   if (!session || !choices || index < 0 || index >= choices.options.length || session.choiceAnswers.has(key)) return;
+  clearChoiceAdvanceTimer();
   const correct = choices.options[index].toLowerCase() === choices.answer.toLowerCase();
   session.choiceAnswers.set(key, { selected: index, correct, wordId: word.id, type: mode });
+  if (!session.rated.has(word.id)) {
+    applyReviewRating(word, correct ? 'good' : 'again');
+    session.rated.add(word.id);
+    saveWords();
+  }
+  if (correct) state.choiceAdvanceTimer = setTimeout(() => advanceAfterCorrectChoice(word.id), 2000);
   render();
-  showToast(correct ? '回答正确，下一题后记录进度' : '答案已纠正，下一题后调整复习计划');
 }
 
 function moveReview(delta) {
   const session = state.reviewSession;
   if (!session) return;
+  clearChoiceAdvanceTimer();
   const id = session.ids[session.index];
   if (isChoiceMode()) {
-    const key = choiceQuestionKey(id);
-    if (delta > 0 && !session.choiceAnswers.has(key) && !session.rated.has(id)) {
+    const currentAnswer = session.choiceAnswers.get(choiceQuestionKey(id));
+    if (delta > 0 && !currentAnswer && !session.rated.has(id)) {
       showToast('先选择一个答案');
       return;
     }
-    applyChoiceResult(session, id);
   } else if (!session.rated.has(id)) {
     const word = state.words.find(item => item.id === id);
     if (word && applyReviewRating(word, delta < 0 ? 'again' : 'good')) {
@@ -1891,8 +1968,8 @@ main.addEventListener('click', event => {
   else if (action === 'edit') openWordModal(button.dataset.id);
   else if (action === 'retry-meaning') retryWordMeaning(button.dataset.id);
   else if (action === 'review-prev') {
-    if (isChoiceMode()) moveReview(-1);
-    else if (rateCurrent('again')) showToast('已记录为“模糊”，10 分钟后再次复习');
+    if (isChoiceMode()) return;
+    if (rateCurrent('again')) showToast('已记录为“模糊”，10 分钟后再次复习');
     else showToast('当前单词已完成本次评价');
   } else if (action === 'review-next') moveReview(1);
   else if (action === 'review-mode') {
@@ -2038,7 +2115,7 @@ document.getElementById('imageInput').addEventListener('change', event => readIm
 document.getElementById('importInput').addEventListener('change', event => importWords(event.target.files[0]));
 window.addEventListener('beforeinstallprompt', event => { event.preventDefault(); state.deferredInstall = event; });
 window.addEventListener('appinstalled', () => { state.deferredInstall = null; showToast('词刻已安装'); });
-window.addEventListener('pagehide', () => { stopCamera(); finalizeReviewSession(); });
+window.addEventListener('pagehide', () => { stopCamera(); clearChoiceAdvanceTimer(); });
 window.addEventListener('afterprint', () => document.getElementById('printSheet').setAttribute('aria-hidden', 'true'));
 
 function queueMeaningMaintenance(words = state.words) {
@@ -2066,9 +2143,9 @@ window.addEventListener('online', () => {
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) {
     stopPronunciation();
-    finalizeReviewSession();
+    clearChoiceAdvanceTimer();
   }
 });
 if ('serviceWorker' in navigator && location.protocol !== 'file:') {
-  window.addEventListener('load', () => navigator.serviceWorker.register('./sw.js?v=31').catch(error => console.warn('Service Worker 注册失败', error)));
+  window.addEventListener('load', () => navigator.serviceWorker.register('./sw.js?v=32').catch(error => console.warn('Service Worker 注册失败', error)));
 }
