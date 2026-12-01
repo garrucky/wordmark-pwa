@@ -382,13 +382,15 @@ svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width:
 .review-nav .secondary-button:disabled { color: hsl(var(--ink-400)); background: hsl(var(--paper-100)); box-shadow: none; }
 .review-rated { display: flex; align-items: center; justify-content: center; gap: 7px; min-height: 48px; border: 1px solid hsl(var(--teal-100)); border-radius: 15px; color: hsl(var(--teal-700)); background: hsl(var(--teal-50)); font-size: 12px; font-weight: 700; }
 .review-rated svg { width: 17px; height: 17px; }
-.review-mode-switch button { min-width: 48px; }
+.review-mode-switch button { min-width: 38px; }
 .choice-card { cursor: default; }
 .choice-card .flashcard-body { align-content: start; justify-content: center; gap: 12px; padding-top: 18px; }
 .choice-card .flashcard-word { margin-top: 4px; }
 .choice-card .flashcard-phonetic { margin-top: 6px; }
+.choice-prompt { margin: 0; color: hsl(var(--white)); font-size: clamp(22px, 6vw, 30px); font-weight: 700; line-height: 1.45; overflow-wrap: anywhere; text-align: center; }
 .choice-options { display: grid; gap: 8px; width: 100%; margin-top: 8px; }
 .choice-option { display: grid; align-content: center; min-height: 52px; padding: 10px 13px; border: 1px solid hsl(var(--paper-200)); border-radius: 14px; color: hsl(var(--ink-800)); background: hsl(var(--white)); font-size: 14px; font-weight: 650; line-height: 1.4; text-align: center; transition: transform .12s var(--ease-out), border-color .12s var(--ease-out), background .12s var(--ease-out); }
+.choice-option-english { font-family: var(--font-serif); font-size: 18px; letter-spacing: -.025em; }
 .choice-option:active:not(:disabled) { transform: scale(.99); }
 .choice-option:disabled { cursor: default; }
 .choice-option.is-correct { border-color: hsl(var(--teal-600)); color: hsl(var(--teal-700)); background: hsl(var(--teal-50)); }
