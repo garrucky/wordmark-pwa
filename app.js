@@ -726,6 +726,11 @@ function getMeaningChoiceOptions(word, session) {
     .map(conciseChoiceMeaning)
     .filter((value, index, all) => value && value !== answer && all.indexOf(value) === index);
   const distractors = shuffleArray(distractorPool).slice(0, 3);
+  const fallbackMeanings = ['学习', '朋友', '动物', '颜色', '食物', '学校', '运动', '天气'];
+  for (const candidate of fallbackMeanings) {
+    if (distractors.length >= 3) break;
+    if (candidate !== answer && !distractors.includes(candidate)) distractors.push(candidate);
+  }
   const options = shuffleArray([answer, ...distractors]);
   const question = { answer, options };
   session.choiceQuestions.set(key, question);
@@ -748,6 +753,10 @@ function getSpellingChoiceOptions(word, session) {
   const distractors = shuffleArray(distractorPool)
     .sort((a, b) => Math.abs(a.length - answer.length) - Math.abs(b.length - answer.length))
     .slice(0, 3);
+  while (distractors.length < 3) {
+    const candidate = randomLetterGroup(Math.max(3, answer.length));
+    if (candidate !== answer.toLowerCase() && !distractors.includes(candidate)) distractors.push(candidate);
+  }
   const options = shuffleArray([answer, ...distractors]);
   const question = { answer, options };
   session.choiceQuestions.set(key, question);
@@ -756,38 +765,24 @@ function getSpellingChoiceOptions(word, session) {
 
 function normalizeLetterGroup(value) {
   const text = String(value || '').toLowerCase();
-  return /^[a-z]{2,6}$/.test(text) ? text : '';
-}
-
-function maskLetterGroup(display, start, length) {
-  let letterIndex = 0;
-  let hiddenRun = 0;
-  let result = '';
-  for (const char of String(display)) {
-    if (/[A-Za-z]/.test(char)) {
-      if (letterIndex >= start && letterIndex < start + length) hiddenRun += 1;
-      else {
-        if (hiddenRun) { result += '_'.repeat(hiddenRun); hiddenRun = 0; }
-        result += char;
-      }
-      letterIndex += 1;
-    } else {
-      if (hiddenRun) { result += '_'.repeat(hiddenRun); hiddenRun = 0; }
-      result += char;
-    }
-  }
-  if (hiddenRun) result += '_'.repeat(hiddenRun);
-  return result;
+  return /^[a-z]{1,6}$/.test(text) ? text : '';
 }
 
 function letterGroupsFromWord(value, length) {
-  const letters = String(value || '').toLowerCase().replace(/[^a-z]/g, '');
   const groups = [];
-  for (let index = 0; index + length <= letters.length; index += 1) {
-    const group = letters.slice(index, index + length);
-    if (group.length === length) groups.push(group);
+  for (const match of String(value || '').matchAll(/[A-Za-z]+/g)) {
+    const letters = match[0].toLowerCase();
+    for (let index = 0; index + length <= letters.length; index += 1) {
+      const group = letters.slice(index, index + length);
+      if (group.length === length) groups.push(group);
+    }
   }
   return groups;
+}
+
+function randomLetterGroup(length) {
+  const letters = 'abcdefghijklmnopqrstuvwxyz';
+  return Array.from({ length }, () => letters[Math.floor(Math.random() * letters.length)]).join('');
 }
 
 const letterDistractorPools = new Map();
@@ -803,22 +798,32 @@ function createLetterDistractorPool(length) {
 }
 
 function getLetterChoiceOptions(word, session) {
-  const letters = String(word.word || '').toLowerCase().replace(/[^a-z]/g, '');
+  const display = String(word.word || '').trim();
   const key = choiceQuestionKey(word.id, 'choiceLetters');
-  if (letters.length < 3) return null;
   const saved = session.choiceQuestions.get(key);
   if (saved && saved.answer && saved.options.includes(saved.answer) && saved.display) return saved;
 
-  const maxGap = Math.min(4, Math.max(2, letters.length - 2));
-  const gapLength = 2 + Math.floor(Math.random() * (maxGap - 1));
-  const start = Math.floor(Math.random() * (letters.length - gapLength + 1));
-  const answer = letters.slice(start, start + gapLength);
-  const display = maskLetterGroup(word.word, start, gapLength);
+  const groups = [...display.matchAll(/[A-Za-z]+/g)]
+    .map(match => ({ text: match[0], index: match.index, letters: match[0].toLowerCase() }))
+    .filter(group => group.text.length >= 2);
+  if (!groups.length) return null;
+
+  const chosen = groups[Math.floor(Math.random() * groups.length)];
+  const gapLength = Math.min(4, chosen.text.length);
+  const start = Math.floor(Math.random() * (chosen.text.length - gapLength + 1));
+  const answer = chosen.letters.slice(start, start + gapLength);
+  const maskedGroup = `${chosen.text.slice(0, start)}${'_'.repeat(gapLength)}${chosen.text.slice(start + gapLength)}`;
+  const maskedDisplay = `${display.slice(0, chosen.index)}${maskedGroup}${display.slice(chosen.index + chosen.text.length)}`;
+
   const pool = letterDistractorPools.get(gapLength) || createLetterDistractorPool(gapLength);
   letterDistractorPools.set(gapLength, pool);
   const distractors = shuffleArray(pool.filter(group => group !== answer)).slice(0, 3);
+  while (distractors.length < 3) {
+    const candidate = randomLetterGroup(gapLength);
+    if (candidate !== answer && !distractors.includes(candidate)) distractors.push(candidate);
+  }
   const options = shuffleArray([answer, ...distractors]);
-  const question = { answer, options, display };
+  const question = { answer, options, display: maskedDisplay };
   session.choiceQuestions.set(key, question);
   return question;
 }
@@ -2147,5 +2152,5 @@ document.addEventListener('visibilitychange', () => {
   }
 });
 if ('serviceWorker' in navigator && location.protocol !== 'file:') {
-  window.addEventListener('load', () => navigator.serviceWorker.register('./sw.js?v=32').catch(error => console.warn('Service Worker 注册失败', error)));
+  window.addEventListener('load', () => navigator.serviceWorker.register('./sw.js?v=33').catch(error => console.warn('Service Worker 注册失败', error)));
 }
