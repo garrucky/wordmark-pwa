@@ -646,6 +646,7 @@ function startReviewSession() {
     rated: new Set(),
     choiceQuestions: new Map(),
     choiceAnswers: new Map(),
+    letterTyped: new Map(),
   };
   state.lastSpokenReviewKey = null;
 }
@@ -687,9 +688,12 @@ function conciseChoiceMeaning(value) {
   return text;
 }
 
-function normalizeChoiceWord(value) {
-  const text = String(value || '').trim();
-  if (!/^[A-Za-z][A-Za-z'-]{1,19}$/.test(text)) return '';
+function normalizeChoiceSpelling(value) {
+  const text = String(value || '').trim().replace(/\s+/g, ' ');
+  if (text.length < 2 || text.length > 24) return '';
+  const tokens = text.split(' ');
+  if (tokens.length > 3) return '';
+  if (!tokens.every(token => /^[A-Za-z][A-Za-z'-]*$/.test(token))) return '';
   return text;
 }
 
@@ -703,7 +707,7 @@ function createDictionaryDistractors() {
 }
 
 function createDictionaryWordDistractors() {
-  const values = Object.keys(window.WORDMARK_ZH_DICT || {}).map(normalizeChoiceWord).filter(Boolean);
+  const values = Object.keys(window.WORDMARK_ZH_DICT || {}).map(normalizeChoiceSpelling).filter(Boolean);
   return shuffleArray([...new Set(values)]).slice(0, 800);
 }
 
@@ -738,7 +742,7 @@ function getMeaningChoiceOptions(word, session) {
 }
 
 function getSpellingChoiceOptions(word, session) {
-  const answer = normalizeChoiceWord(word.word);
+  const answer = normalizeChoiceSpelling(word.word);
   const key = choiceQuestionKey(word.id, 'choiceSpelling');
   if (!answer) return null;
   const saved = session.choiceQuestions.get(key);
@@ -748,13 +752,18 @@ function getSpellingChoiceOptions(word, session) {
   const textbookDistractors = Object.keys(textbookMeaningIndex);
   if (!dictionaryWordDistractors) dictionaryWordDistractors = createDictionaryWordDistractors();
   const distractorPool = [...libraryDistractors, ...textbookDistractors, ...dictionaryWordDistractors]
-    .map(normalizeChoiceWord)
+    .map(normalizeChoiceSpelling)
     .filter((value, index, all) => value && value.toLowerCase() !== answer.toLowerCase() && all.indexOf(value) === index);
+  const answerWords = answer.split(' ').length;
   const distractors = shuffleArray(distractorPool)
-    .sort((a, b) => Math.abs(a.length - answer.length) - Math.abs(b.length - answer.length))
+    .sort((a, b) => {
+      const shapeGap = Math.abs(a.split(' ').length - answerWords) - Math.abs(b.split(' ').length - answerWords);
+      if (shapeGap !== 0) return shapeGap;
+      return Math.abs(a.length - answer.length) - Math.abs(b.length - answer.length);
+    })
     .slice(0, 3);
   while (distractors.length < 3) {
-    const candidate = randomLetterGroup(Math.max(3, answer.length));
+    const candidate = randomSpellingCandidate(answer);
     if (candidate !== answer.toLowerCase() && !distractors.includes(candidate)) distractors.push(candidate);
   }
   const options = shuffleArray([answer, ...distractors]);
@@ -763,45 +772,23 @@ function getSpellingChoiceOptions(word, session) {
   return question;
 }
 
-function normalizeLetterGroup(value) {
-  const text = String(value || '').toLowerCase();
-  return /^[a-z]{1,6}$/.test(text) ? text : '';
-}
-
-function letterGroupsFromWord(value, length) {
-  const groups = [];
-  for (const match of String(value || '').matchAll(/[A-Za-z]+/g)) {
-    const letters = match[0].toLowerCase();
-    for (let index = 0; index + length <= letters.length; index += 1) {
-      const group = letters.slice(index, index + length);
-      if (group.length === length) groups.push(group);
-    }
-  }
-  return groups;
-}
-
 function randomLetterGroup(length) {
   const letters = 'abcdefghijklmnopqrstuvwxyz';
   return Array.from({ length }, () => letters[Math.floor(Math.random() * letters.length)]).join('');
 }
 
-const letterDistractorPools = new Map();
-
-function createLetterDistractorPool(length) {
-  const sourceWords = [
-    ...state.words.map(word => word.word),
-    ...Object.keys(textbookMeaningIndex),
-    ...Object.keys(window.WORDMARK_ZH_DICT || {}).slice(0, 3000),
-  ];
-  const groups = sourceWords.flatMap(word => letterGroupsFromWord(word, length));
-  return shuffleArray([...new Set(groups)]).slice(0, 400);
+function randomSpellingCandidate(answer) {
+  return String(answer).split(' ')
+    .map(part => randomLetterGroup(Math.min(6, Math.max(2, part.length))))
+    .join(' ');
 }
 
 function getLetterChoiceOptions(word, session) {
   const display = String(word.word || '').trim();
   const key = choiceQuestionKey(word.id, 'choiceLetters');
   const saved = session.choiceQuestions.get(key);
-  if (saved && saved.answer && saved.options.includes(saved.answer) && saved.display) return saved;
+  if (saved && saved.answer && saved.display) return saved;
+  session.letterTyped.delete(key);
 
   const groups = [...display.matchAll(/[A-Za-z]+/g)]
     .map(match => ({ text: match[0], index: match.index, letters: match[0].toLowerCase() }))
@@ -815,15 +802,7 @@ function getLetterChoiceOptions(word, session) {
   const maskedGroup = `${chosen.text.slice(0, start)}${'_'.repeat(gapLength)}${chosen.text.slice(start + gapLength)}`;
   const maskedDisplay = `${display.slice(0, chosen.index)}${maskedGroup}${display.slice(chosen.index + chosen.text.length)}`;
 
-  const pool = letterDistractorPools.get(gapLength) || createLetterDistractorPool(gapLength);
-  letterDistractorPools.set(gapLength, pool);
-  const distractors = shuffleArray(pool.filter(group => group !== answer)).slice(0, 3);
-  while (distractors.length < 3) {
-    const candidate = randomLetterGroup(gapLength);
-    if (candidate !== answer && !distractors.includes(candidate)) distractors.push(candidate);
-  }
-  const options = shuffleArray([answer, ...distractors]);
-  const question = { answer, options, display: maskedDisplay };
+  const question = { answer, display: maskedDisplay, gapStart: chosen.index + start, gapLength };
   session.choiceQuestions.set(key, question);
   return question;
 }
@@ -842,6 +821,38 @@ function reviewCard(word) {
       ${englishMode ? `<h3 class="flashcard-word">${escapeHtml(word.word)}</h3><p class="flashcard-phonetic">${escapeHtml(word.phonetic || '')}</p>${word.definitionEn || word.exampleEn ? `<div class="answer-panel english-answer">${word.definitionEn ? `<p class="answer-definition">${escapeHtml(word.definitionEn)}</p>` : ''}${word.exampleEn ? `<p class="answer-example">${escapeHtml(word.exampleEn)}</p>` : ''}</div>` : ''}` : `<div class="answer-panel chinese-answer"><p class="answer-meaning">${escapeHtml(word.meaning || (state.meaningPending.has(word.id) ? '正在补充中文释义…' : '暂未记录中文释义'))}</p>${!word.meaning && state.meaningErrors.has(word.id) && !state.meaningPending.has(word.id) ? `<p class="meaning-error" role="status">${escapeHtml(MEANING_ERROR_LABELS[state.meaningErrors.get(word.id)] || MEANING_ERROR_LABELS.unavailable)}</p>` : ''}${word.exampleZh ? `<p class="answer-example-zh">${escapeHtml(word.exampleZh)}</p>` : ''}${!word.meaning ? `<div class="meaning-actions"><button class="meaning-retry" type="button" data-action="retry-meaning" data-id="${escapeHtml(word.id)}" ${state.meaningPending.has(word.id) ? 'disabled' : ''}>${state.meaningPending.has(word.id) ? '正在获取…' : state.meaningErrors.has(word.id) ? '重试获取' : '获取中文释义'}</button><button class="meaning-edit" type="button" data-action="edit" data-id="${escapeHtml(word.id)}">手动补充</button></div>` : ''}</div>`}
     </div>
   </article>`;
+}
+
+const QWERTY_ROWS = ['qwertyuiop', 'asdfghjkl', 'zxcvbnm'];
+
+function letterGapPrompt(choices, typed, answered, isCorrect) {
+  const display = String(choices.display || '');
+  const gapStart = Number(choices.gapStart || 0);
+  const gapLength = Number(choices.gapLength || 0);
+  const before = display.slice(0, gapStart);
+  const after = display.slice(gapStart + gapLength);
+  const slots = Array.from({ length: gapLength }, (_, position) => {
+    const letter = answered && isCorrect ? choices.answer[position] : String(typed[position] || '');
+    const classes = ['letter-slot'];
+    classes.push(letter ? 'is-filled' : 'is-empty');
+    if (answered) {
+      if (isCorrect) classes.push('is-correct');
+      else if (position < String(typed).length) classes.push('is-wrong');
+    }
+    return `<span class="${classes.join(' ')}">${escapeHtml(letter)}</span>`;
+  }).join('');
+  return `<h3 class="choice-missing-word"><span class="letter-static">${escapeHtml(before)}</span>${slots}<span class="letter-static">${escapeHtml(after)}</span></h3>`;
+}
+
+function letterKeyboard(disabled) {
+  const rows = QWERTY_ROWS.map((row, index) => {
+    const keys = Array.from(row).map(letter => `<button class="key" type="button" data-action="letter-key" data-key="${letter}" ${disabled ? 'disabled' : ''}>${letter}</button>`).join('');
+    const extra = index === QWERTY_ROWS.length - 1
+      ? `<button class="key key-delete" type="button" data-action="letter-backspace" ${disabled ? 'disabled' : ''}>删除</button>`
+      : '';
+    return `<div class="keyboard-row">${keys}${extra}</div>`;
+  }).join('');
+  return `<div class="virtual-keyboard" role="group" aria-label="拼写字母键盘">${rows}</div>`;
 }
 
 function choiceReviewCard(word) {
@@ -865,14 +876,31 @@ function choiceReviewCard(word) {
         <h3 class="flashcard-word">${escapeHtml(word.word)}</h3>
         <p class="flashcard-phonetic">${escapeHtml(word.phonetic || '')}</p>
         <p class="choice-unready">${escapeHtml(meaningStatus(word))}</p>
+        <p class="choice-hint">这道题暂时出不了，可以直接进入下一题</p>
       </div>
     </article>`;
   }
 
+  if (mode === 'choiceLetters') {
+    const typed = answered ? String(answer.typed || '') : String(session.letterTyped.get(key) || '');
+    const answerLine = answered && !answer.correct
+      ? `<p class="letter-answer">正确答案 <b>${escapeHtml(choices.answer)}</b></p>`
+      : '';
+    return `<article class="flashcard choice-card letter-card">
+      <div class="flashcard-top"><span>${title} · ${escapeHtml(word.pos || 'WORD')}</span>${speakButton}</div>
+      <div class="flashcard-body">
+        ${letterGapPrompt(choices, typed, answered, answer && answer.correct)}
+        <p class="choice-missing-hint">${escapeHtml(word.meaning || meaningStatus(word))}</p>
+        ${answerLine}
+        ${letterKeyboard(answered)}
+      </div>
+    </article>`;
+  }
+
+  const longestOption = Math.max(...choices.options.map(option => option.length));
   const options = choices.options.map((option, index) => {
     let className = 'choice-option';
     if (mode === 'choiceSpelling') className += ' choice-option-english';
-    if (mode === 'choiceLetters') className += ' choice-option-letters';
     if (answered) {
       if (option === choices.answer) className += ' is-correct';
       else if (index === answer.selected) className += ' is-wrong';
@@ -881,15 +909,13 @@ function choiceReviewCard(word) {
   }).join('');
   const prompt = mode === 'choiceSpelling'
     ? `<p class="choice-prompt">${escapeHtml(word.meaning)}</p>`
-    : mode === 'choiceLetters'
-      ? `<h3 class="choice-missing-word">${escapeHtml(choices.display)}</h3><p class="choice-missing-hint">${escapeHtml(word.meaning || meaningStatus(word))}</p>`
-      : `<h3 class="flashcard-word">${escapeHtml(word.word)}</h3><p class="flashcard-phonetic">${escapeHtml(word.phonetic || '')}</p>`;
+    : `<h3 class="flashcard-word">${escapeHtml(word.word)}</h3><p class="flashcard-phonetic">${escapeHtml(word.phonetic || '')}</p>`;
 
   return `<article class="flashcard choice-card">
     <div class="flashcard-top"><span>${title} · ${escapeHtml(word.pos || 'WORD')}</span>${speakButton}</div>
     <div class="flashcard-body">
       ${prompt}
-      <div class="choice-options">${options}</div>
+      <div class="choice-options${longestOption > 12 ? ' has-long-option' : ''}">${options}</div>
     </div>
   </article>`;
 }
@@ -930,9 +956,10 @@ function reviewView() {
   }
   const rated = session.rated.has(word.id);
   const choiceMode = isChoiceMode();
+  const questionReady = !choiceMode || Boolean(getChoiceOptions(word, session, normalizeReviewMode(state.reviewMode)));
   const currentAnswer = session.choiceAnswers.get(choiceQuestionKey(word.id));
   const choiceAnswered = currentAnswer !== undefined;
-  const canAdvance = choiceAnswered ? !currentAnswer.correct : rated;
+  const canAdvance = questionReady ? (choiceAnswered ? !currentAnswer.correct : rated) : true;
   const englishMode = state.reviewMode === 'en';
   const chineseMode = state.reviewMode === 'zh';
   const meaningChoiceMode = state.reviewMode === 'choiceMeaning';
@@ -1421,22 +1448,84 @@ function advanceAfterCorrectChoice(wordId) {
   render();
 }
 
+function commitChoiceAnswer(word, key, payload) {
+  const session = state.reviewSession;
+  clearChoiceAdvanceTimer();
+  session.choiceAnswers.set(key, payload);
+  if (!session.rated.has(word.id)) {
+    applyReviewRating(word, payload.correct ? 'good' : 'again');
+    session.rated.add(word.id);
+    saveWords();
+  }
+  if (payload.correct) state.choiceAdvanceTimer = setTimeout(() => advanceAfterCorrectChoice(word.id), 2000);
+  render();
+}
+
 function answerReviewChoice(word, index) {
   const session = state.reviewSession;
   const mode = normalizeReviewMode(state.reviewMode);
   const key = choiceQuestionKey(word.id, mode);
   const choices = getChoiceOptions(word, session, mode);
   if (!session || !choices || index < 0 || index >= choices.options.length || session.choiceAnswers.has(key)) return;
-  clearChoiceAdvanceTimer();
   const correct = choices.options[index].toLowerCase() === choices.answer.toLowerCase();
-  session.choiceAnswers.set(key, { selected: index, correct, wordId: word.id, type: mode });
-  if (!session.rated.has(word.id)) {
-    applyReviewRating(word, correct ? 'good' : 'again');
-    session.rated.add(word.id);
-    saveWords();
+  commitChoiceAnswer(word, key, { selected: index, correct, wordId: word.id, type: mode });
+}
+
+function refreshLetterSlots(word) {
+  const session = state.reviewSession;
+  const host = document.querySelector('.choice-missing-word');
+  if (!session || !host) return;
+  const key = choiceQuestionKey(word.id, 'choiceLetters');
+  const choices = getChoiceOptions(word, session, 'choiceLetters');
+  if (!choices) return;
+  host.innerHTML = letterGapPrompt(choices, String(session.letterTyped.get(key) || ''), false, false);
+}
+
+function pressLetterKey(letter) {
+  const session = state.reviewSession;
+  const word = currentReviewWord();
+  if (!session || !word || state.reviewMode !== 'choiceLetters') return;
+  const key = choiceQuestionKey(word.id, 'choiceLetters');
+  if (session.choiceAnswers.has(key)) return;
+  const choices = getChoiceOptions(word, session, 'choiceLetters');
+  if (!choices) return;
+  const gapLength = Number(choices.gapLength) || choices.answer.length;
+  const typed = `${String(session.letterTyped.get(key) || '')}${letter}`.slice(0, gapLength);
+  if (typed.length === gapLength) {
+    submitLetterAnswer(word, typed);
+    return;
   }
-  if (correct) state.choiceAdvanceTimer = setTimeout(() => advanceAfterCorrectChoice(word.id), 2000);
-  render();
+  session.letterTyped.set(key, typed);
+  refreshLetterSlots(word);
+}
+
+function eraseLetterKey() {
+  const session = state.reviewSession;
+  const word = currentReviewWord();
+  if (!session || !word || state.reviewMode !== 'choiceLetters') return;
+  const key = choiceQuestionKey(word.id, 'choiceLetters');
+  if (session.choiceAnswers.has(key)) return;
+  const typed = String(session.letterTyped.get(key) || '');
+  if (!typed) return;
+  session.letterTyped.set(key, typed.slice(0, -1));
+  refreshLetterSlots(word);
+}
+
+function submitLetterAnswer(word, typed) {
+  const session = state.reviewSession;
+  const mode = 'choiceLetters';
+  const key = choiceQuestionKey(word.id, mode);
+  const choices = getChoiceOptions(word, session, mode);
+  if (!session || !choices || session.choiceAnswers.has(key)) return;
+  const value = String(typed || '');
+  session.letterTyped.delete(key);
+  commitChoiceAnswer(word, key, {
+    selected: null,
+    typed: value,
+    correct: value.toLowerCase() === choices.answer.toLowerCase(),
+    wordId: word.id,
+    type: mode,
+  });
 }
 
 function moveReview(delta) {
@@ -1446,9 +1535,14 @@ function moveReview(delta) {
   const id = session.ids[session.index];
   if (isChoiceMode()) {
     const currentAnswer = session.choiceAnswers.get(choiceQuestionKey(id));
+    const word = state.words.find(item => item.id === id);
+    const questionReady = Boolean(word) && Boolean(getChoiceOptions(word, session, normalizeReviewMode(state.reviewMode)));
     if (delta > 0 && !currentAnswer && !session.rated.has(id)) {
-      showToast('先选择一个答案');
-      return;
+      if (questionReady) {
+        showToast('先选择一个答案');
+        return;
+      }
+      showToast('这道题暂时无法出题，已跳到下一张');
     }
   } else if (!session.rated.has(id)) {
     const word = state.words.find(item => item.id === id);
@@ -1990,6 +2084,10 @@ main.addEventListener('click', event => {
   } else if (action === 'choice-answer') {
     const word = currentReviewWord();
     if (word) answerReviewChoice(word, Number(button.dataset.index));
+  } else if (action === 'letter-key') {
+    pressLetterKey(String(button.dataset.key || '').toLowerCase());
+  } else if (action === 'letter-backspace') {
+    eraseLetterKey();
   } else if (action === 'rate') rateCurrent(button.dataset.rating);
   else if (action === 'speak') speak(button.dataset.word);
   else if (action === 'filter') { state.libraryFilter = button.dataset.filter; render(); }
@@ -2152,5 +2250,5 @@ document.addEventListener('visibilitychange', () => {
   }
 });
 if ('serviceWorker' in navigator && location.protocol !== 'file:') {
-  window.addEventListener('load', () => navigator.serviceWorker.register('./sw.js?v=33').catch(error => console.warn('Service Worker 注册失败', error)));
+  window.addEventListener('load', () => navigator.serviceWorker.register('./sw.js?v=34').catch(error => console.warn('Service Worker 注册失败', error)));
 }
