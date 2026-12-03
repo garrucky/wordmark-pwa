@@ -319,9 +319,61 @@ svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width:
 .review-summary span { color: hsl(var(--paper-200) / .65); font-size: 11px; }
 .review-toolbar { display: flex; align-items: center; gap: 8px; }
 .review-counter { color: hsl(var(--teal-700)); font-size: 11px; font-weight: 750; white-space: nowrap; }
-.review-mode-switch { display: flex; gap: 2px; padding: 3px; border: 1px solid hsl(var(--paper-200)); border-radius: 11px; background: hsl(var(--paper-100)); }
-.review-mode-switch button { min-width: 34px; min-height: 27px; padding: 0 5px; border: 0; border-radius: 8px; color: hsl(var(--ink-500)); background: transparent; font-size: 9px; font-weight: 700; }
-.review-mode-switch button.active { color: hsl(var(--teal-700)); background: hsl(var(--white)); box-shadow: var(--shadow-sm); }
+.review-setup { overflow-y: auto; touch-action: pan-y; overscroll-behavior: contain; padding-right: 2px; }
+.setup-card { display: flex; flex-direction: column; gap: 12px; padding: 16px; border-radius: var(--radius-md); background: hsl(var(--white)); box-shadow: var(--shadow-sm); }
+.setup-label { margin: 0; color: hsl(var(--ink-500)); font-size: 11px; font-weight: 700; letter-spacing: .04em; }
+.mode-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.mode-card { display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 10px 6px; border: 2px solid hsl(var(--paper-200)); border-radius: 12px; color: hsl(var(--ink-700)); background: hsl(var(--paper-100)); text-align: center; }
+.mode-card strong { font-size: 13px; }
+.mode-card small { color: hsl(var(--ink-400)); font-size: 9px; line-height: 1.3; }
+.mode-card.active { border-color: hsl(var(--teal-600)); color: hsl(var(--teal-700)); background: hsl(var(--teal-50)); box-shadow: 0 0 0 3px hsl(var(--teal-600) / .12); }
+.setup-due { margin: 0; color: hsl(var(--ink-600)); font-size: 13px; }
+.setup-due b { color: hsl(var(--ink-900)); font-family: var(--font-serif); font-size: 20px; }
+.setup-empty { margin: 0; color: hsl(var(--gold-500)); font-size: 11px; line-height: 1.5; }
+.setup-start { justify-content: center; }
+.source-tabs { display: flex; gap: 6px; }
+.source-tab { flex: 1; min-height: 36px; border: 1px solid hsl(var(--paper-200)); border-radius: 10px; color: hsl(var(--ink-500)); background: hsl(var(--paper-100)); font-size: 12px; font-weight: 700; }
+.source-tab.active { border-color: hsl(var(--teal-600)); color: hsl(var(--teal-700)); background: hsl(var(--white)); }
+.dictation-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; color: hsl(var(--ink-600)); font-size: 13px; }
+.stepper { display: flex; align-items: center; gap: 2px; padding: 2px; border: 1px solid hsl(var(--paper-200)); border-radius: 10px; background: hsl(var(--paper-100)); }
+.stepper button { width: 32px; min-height: 30px; border: 0; border-radius: 8px; color: hsl(var(--ink-700)); background: hsl(var(--white)); font-size: 15px; box-shadow: var(--shadow-sm); }
+.stepper b { min-width: 52px; text-align: center; font-size: 13px; }
+.day-grid { display: flex; flex-wrap: wrap; gap: 6px; }
+.day-chip { display: flex; flex-direction: column; align-items: center; gap: 1px; min-width: 56px; padding: 7px 8px; border: 2px solid hsl(var(--paper-200)); border-radius: 10px; color: hsl(var(--ink-600)); background: hsl(var(--paper-100)); }
+.day-chip b { font-size: 12px; }
+.day-chip small { color: hsl(var(--ink-400)); font-size: 9px; }
+.day-chip.active { border-color: hsl(var(--teal-600)); color: hsl(var(--teal-700)); background: hsl(var(--teal-50)); }
+.picker-actions { display: flex; justify-content: flex-end; gap: 8px; }
+.word-picker { display: flex; flex-direction: column; gap: 4px; max-height: clamp(150px, 26vh, 260px); overflow-y: auto; padding-right: 4px; touch-action: pan-y; }
+.word-check { display: flex; align-items: center; gap: 8px; width: 100%; padding: 8px 10px; border: 1px solid hsl(var(--paper-200)); border-radius: 10px; color: inherit; background: hsl(var(--white)); text-align: left; }
+.word-check-mark { flex: 0 0 auto; width: 16px; height: 16px; border: 2px solid hsl(var(--paper-200)); border-radius: 5px; }
+.word-check.active { border-color: hsl(var(--teal-600)); background: hsl(var(--teal-50)); }
+.word-check.active .word-check-mark { border-color: hsl(var(--teal-600)); background: hsl(var(--teal-600)); box-shadow: inset 0 0 0 3px hsl(var(--white)); }
+.word-check-text { display: flex; flex-direction: column; min-width: 0; }
+.word-check-text b { color: hsl(var(--ink-800)); font-size: 13px; }
+.word-check-text small { overflow: hidden; color: hsl(var(--ink-400)); font-size: 10px; text-overflow: ellipsis; white-space: nowrap; }
+.picker-count { margin: 0; color: hsl(var(--ink-500)); font-size: 12px; }
+.picker-count b { color: hsl(var(--ink-900)); }
+.review-dictation .dictation-card { justify-content: center; }
+.dictation-body { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; }
+.dictation-index { margin: 0; color: hsl(var(--ink-900)); font-family: var(--font-serif); font-size: clamp(64px, 18vw, 96px); line-height: 1; }
+.dictation-index small { color: hsl(var(--ink-400)); font-size: clamp(18px, 5vw, 24px); }
+.dictation-hint { margin: 0; color: hsl(var(--ink-400)); font-size: 12px; }
+.dictation-speaker { display: inline-flex; align-items: center; justify-content: center; width: 38px; height: 38px; border-radius: 50%; color: hsl(var(--teal-700)); background: hsl(var(--teal-50)); }
+.dictation-speaker svg { width: 18px; height: 18px; }
+.dictation-speaker.is-playing { animation: dictationPulse 1.6s ease-in-out infinite; }
+@keyframes dictationPulse { 0%, 100% { box-shadow: 0 0 0 0 hsl(var(--teal-600) / .35); } 50% { box-shadow: 0 0 0 10px hsl(var(--teal-600) / 0); } }
+.dictation-controls { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; flex: 0 0 auto; }
+.dictation-controls .secondary-button { justify-content: center; min-height: 44px; border-color: hsl(var(--paper-200)); color: hsl(var(--teal-700)); background: hsl(var(--white)); }
+.dictation-controls .secondary-button:disabled { color: hsl(var(--ink-400)); background: hsl(var(--paper-100)); }
+.dictation-stop { justify-content: center; color: hsl(var(--coral-500)); }
+.dictation-done-tip { margin: 0; color: hsl(var(--ink-500)); font-size: 12px; line-height: 1.5; }
+.dictation-done-list { display: flex; flex: 1 1 auto; flex-direction: column; gap: 6px; min-height: 0; margin: 0; padding: 0; overflow-y: auto; list-style: none; touch-action: pan-y; }
+.dictation-answer { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: var(--radius-md); background: hsl(var(--white)); box-shadow: var(--shadow-sm); }
+.dictation-answer > span { width: 22px; color: hsl(var(--ink-400)); font-family: var(--font-serif); font-size: 15px; text-align: right; }
+.dictation-answer div { display: flex; flex: 1; flex-direction: column; min-width: 0; }
+.dictation-answer b { color: hsl(var(--ink-900)); font-family: var(--font-serif); font-size: 16px; }
+.dictation-answer small { overflow: hidden; color: hsl(var(--ink-500)); font-size: 11px; text-overflow: ellipsis; white-space: nowrap; }
 .review-active { height: 100vh; height: 100dvh; overflow: hidden; overscroll-behavior: none; }
 .review-active .toast { bottom: calc(176px + env(safe-area-inset-bottom)); }
 .review-active .phone-shell { height: 100vh; height: 100dvh; min-height: 0; overflow: hidden; }
@@ -666,6 +718,10 @@ svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width:
   .review-view .rating-button { min-height: 48px; }
   .virtual-keyboard { gap: 5px; }
   .virtual-keyboard .key { min-height: 38px; }
+  .dictation-index { font-size: clamp(48px, 14vw, 72px); }
+  .dictation-controls .secondary-button { min-height: 38px; }
+  .setup-card { padding: 12px; gap: 9px; }
+  .mode-card { padding: 8px 4px; }
 }
 @media (max-height: 520px) {
   .review-view { gap: 7px; }
@@ -685,6 +741,10 @@ svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width:
   .virtual-keyboard { gap: 4px; }
   .keyboard-row { gap: 3px; }
   .virtual-keyboard .key { min-height: 32px; font-size: 14px; }
+  .dictation-index { font-size: 44px; }
+  .dictation-hint { display: none; }
+  .dictation-controls .secondary-button { min-height: 34px; font-size: 12px; }
+  .word-picker { max-height: 120px; }
 }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { scroll-behavior: auto !important; animation-duration: .01ms !important; transition-duration: .01ms !important; }

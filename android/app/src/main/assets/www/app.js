@@ -1,5 +1,6 @@
 const STORAGE_KEY = 'wordmark.words.v1';
 const TRANSLATION_CACHE_KEY = 'wordmark.translations.v1';
+const DICTATION_KEY = 'wordmark.dictation.v1';
 const MEANING_PIPELINE_VERSION = 2;
 const DAY = 24 * 60 * 60 * 1000;
 const INTERVALS = [20 * 60 * 1000, 60 * 60 * 1000, 0, 2 * DAY, 4 * DAY, 7 * DAY, 15 * DAY, 30 * DAY];
@@ -51,6 +52,12 @@ const state = {
   detailPending: new Set(),
   lastSpokenReviewKey: null,
   choiceAdvanceTimer: null,
+  reviewFinishTimer: null,
+  dictationSource: 'day',
+  dictationDays: new Set(),
+  dictationWords: new Set(),
+  dictationInterval: 5,
+  dictationTimer: null,
 };
 const enrichmentQueue = [];
 let enrichmentRunning = false;
@@ -245,6 +252,25 @@ function saveWords() {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(state.words));
   } catch (error) {
     showToast('本地保存失败，可能是存储空间不足');
+  }
+}
+
+function loadDictationSettings() {
+  try {
+    const raw = localStorage.getItem(DICTATION_KEY);
+    if (!raw) return;
+    const interval = Number(JSON.parse(raw).interval);
+    if (Number.isFinite(interval) && interval >= 3 && interval <= 15) state.dictationInterval = Math.round(interval);
+  } catch (error) {
+    console.warn('读取听写设置失败', error);
+  }
+}
+
+function saveDictationSettings() {
+  try {
+    localStorage.setItem(DICTATION_KEY, JSON.stringify({ interval: state.dictationInterval }));
+  } catch (error) {
+    console.warn('保存听写设置失败', error);
   }
 }
 
@@ -547,13 +573,17 @@ function render() {
   else if (state.route === 'scan') main.innerHTML = scanView();
 
   if (state.route === 'review') {
-    const word = currentReviewWord();
-    const speechKey = reviewSpeechKey(word);
-    if (speechKey && speechKey !== state.lastSpokenReviewKey) {
-      state.lastSpokenReviewKey = speechKey;
-      speak(word.word);
-    } else if (!speechKey) {
+    if (state.reviewSession?.dictation) {
       state.lastSpokenReviewKey = null;
+    } else {
+      const word = currentReviewWord();
+      const speechKey = reviewSpeechKey(word);
+      if (speechKey && speechKey !== state.lastSpokenReviewKey) {
+        state.lastSpokenReviewKey = speechKey;
+        speak(word.word);
+      } else if (!speechKey) {
+        state.lastSpokenReviewKey = null;
+      }
     }
   }
 
@@ -639,7 +669,11 @@ function todayView(due) {
   </section>`;
 }
 
-function startReviewSession() {
+function startReviewSession(mode = state.reviewMode) {
+  clearReviewFinishTimer();
+  clearDictationTimer();
+  stopPronunciation();
+  state.reviewMode = normalizeReviewMode(mode);
   state.reviewSession = {
     ids: dueWords().map(word => word.id),
     index: 0,
@@ -649,6 +683,112 @@ function startReviewSession() {
     letterTyped: new Map(),
   };
   state.lastSpokenReviewKey = null;
+}
+
+function clearDictationTimer() {
+  if (state.dictationTimer) clearTimeout(state.dictationTimer);
+  state.dictationTimer = null;
+}
+
+function startDictationSession() {
+  const words = dictationPickedWords();
+  if (!words.length) return;
+  clearDictationTimer();
+  clearChoiceAdvanceTimer();
+  clearReviewFinishTimer();
+  stopPronunciation();
+  state.reviewSession = {
+    dictation: true,
+    ids: words.map(word => word.id),
+    index: 0,
+    interval: Math.round(state.dictationInterval) * 1000,
+    playing: true,
+    done: false,
+  };
+  state.lastSpokenReviewKey = null;
+  render();
+  dictateSpeakCurrent();
+  dictateSchedule();
+}
+
+function dictateCurrentWord() {
+  const session = state.reviewSession;
+  if (!session?.dictation) return null;
+  return state.words.find(word => word.id === session.ids[session.index]) || null;
+}
+
+function dictateSpeakCurrent() {
+  const word = dictateCurrentWord();
+  if (word) speak(word.word);
+}
+
+function dictateSchedule() {
+  const session = state.reviewSession;
+  if (!session?.dictation || session.done || !session.playing) return;
+  clearDictationTimer();
+  state.dictationTimer = setTimeout(() => {
+    state.dictationTimer = null;
+    dictateAdvance();
+  }, session.interval);
+}
+
+function dictateAdvance() {
+  const session = state.reviewSession;
+  if (!session?.dictation || session.done || !session.playing) return;
+  if (session.index >= session.ids.length - 1) {
+    session.done = true;
+    session.playing = false;
+    stopPronunciation();
+    render();
+    return;
+  }
+  session.index += 1;
+  render();
+  dictateSpeakCurrent();
+  dictateSchedule();
+}
+
+function toggleDictation() {
+  const session = state.reviewSession;
+  if (!session?.dictation || session.done) return;
+  session.playing = !session.playing;
+  if (session.playing) {
+    render();
+    dictateSpeakCurrent();
+    dictateSchedule();
+  } else {
+    clearDictationTimer();
+    stopPronunciation();
+    render();
+  }
+}
+
+function repeatDictation() {
+  const session = state.reviewSession;
+  if (!session?.dictation || session.done) return;
+  dictateSpeakCurrent();
+  if (session.playing) dictateSchedule();
+}
+
+function moveDictation(delta) {
+  const session = state.reviewSession;
+  if (!session?.dictation || session.done) return;
+  const next = Math.max(0, Math.min(session.ids.length - 1, session.index + delta));
+  if (next === session.index) return;
+  session.index = next;
+  render();
+  dictateSpeakCurrent();
+  if (session.playing) dictateSchedule();
+}
+
+function stopDictation() {
+  const session = state.reviewSession;
+  if (!session?.dictation || session.done) return;
+  session.done = true;
+  session.playing = false;
+  clearDictationTimer();
+  stopPronunciation();
+  render();
 }
 
 function currentReviewWord() {
@@ -815,7 +955,7 @@ function getChoiceOptions(word, session, mode = state.reviewMode) {
 
 function reviewCard(word) {
   const englishMode = state.reviewMode === 'en';
-  return `<article class="flashcard ${englishMode ? 'english-mode' : 'chinese-mode'} ${word.definitionEn ? 'has-definition' : ''}" data-action="toggle-review-mode" role="button" tabindex="0" aria-label="点击卡片切换中英文">
+  return `<article class="flashcard ${englishMode ? 'english-mode' : 'chinese-mode'} ${word.definitionEn ? 'has-definition' : ''}">
     <div class="flashcard-top"><span>${englishMode ? `ENGLISH · ${escapeHtml(word.pos || 'WORD')}` : '中文释义'}</span>${englishMode ? `<button class="icon-button" data-action="speak" data-word="${escapeHtml(word.word)}" aria-label="朗读单词"><svg><use href="#i-volume"/></svg></button>` : ''}</div>
     <div class="flashcard-body">
       ${englishMode ? `<h3 class="flashcard-word">${escapeHtml(word.word)}</h3><p class="flashcard-phonetic">${escapeHtml(word.phonetic || '')}</p>${word.definitionEn || word.exampleEn ? `<div class="answer-panel english-answer">${word.definitionEn ? `<p class="answer-definition">${escapeHtml(word.definitionEn)}</p>` : ''}${word.exampleEn ? `<p class="answer-example">${escapeHtml(word.exampleEn)}</p>` : ''}</div>` : ''}` : `<div class="answer-panel chinese-answer"><p class="answer-meaning">${escapeHtml(word.meaning || (state.meaningPending.has(word.id) ? '正在补充中文释义…' : '暂未记录中文释义'))}</p>${!word.meaning && state.meaningErrors.has(word.id) && !state.meaningPending.has(word.id) ? `<p class="meaning-error" role="status">${escapeHtml(MEANING_ERROR_LABELS[state.meaningErrors.get(word.id)] || MEANING_ERROR_LABELS.unavailable)}</p>` : ''}${word.exampleZh ? `<p class="answer-example-zh">${escapeHtml(word.exampleZh)}</p>` : ''}${!word.meaning ? `<div class="meaning-actions"><button class="meaning-retry" type="button" data-action="retry-meaning" data-id="${escapeHtml(word.id)}" ${state.meaningPending.has(word.id) ? 'disabled' : ''}>${state.meaningPending.has(word.id) ? '正在获取…' : state.meaningErrors.has(word.id) ? '重试获取' : '获取中文释义'}</button><button class="meaning-edit" type="button" data-action="edit" data-id="${escapeHtml(word.id)}">手动补充</button></div>` : ''}</div>`}
@@ -926,32 +1066,116 @@ function choiceReviewCard(word) {
   </article>`;
 }
 
-function updateReviewModeDisplay() {
-  if (state.route !== 'review' || !state.reviewSession || isChoiceMode()) return;
-  const word = state.words.find(item => item.id === state.reviewSession.ids[state.reviewSession.index]);
-  const card = document.querySelector('.flashcard');
-  if (!word || !card) return;
-  card.className = `flashcard ${state.reviewMode === 'en' ? 'english-mode' : 'chinese-mode'} ${word.definitionEn ? 'has-definition' : ''}`;
-  card.innerHTML = reviewCard(word).match(/<article[^>]*>([\s\S]*)<\/article>/)[1];
-  document.querySelectorAll('[data-action="review-mode"]').forEach(button => {
-    const active = button.dataset.mode === state.reviewMode;
-    button.classList.toggle('active', active);
-    button.setAttribute('aria-pressed', String(active));
+const SETUP_MODES = [
+  ['en', '英文', '看英文想中文'],
+  ['zh', '中文', '看中文想英文'],
+  ['choiceMeaning', '选义', '四选一中文释义'],
+  ['choiceSpelling', '拼写', '四选一正确拼写'],
+  ['choiceLetters', '字母', '键盘补全缺字母'],
+  ['dictation', '听写', '自动报词 · 纸上听写'],
+];
+
+function dictationDayEntries() {
+  const map = new Map();
+  state.words.forEach(word => {
+    const key = dayKey(word.learnedAt);
+    map.set(key, (map.get(key) || 0) + 1);
   });
+  const today = dayKey(Date.now());
+  return [...map.entries()]
+    .sort((a, b) => b[0].localeCompare(a[0]))
+    .map(([key, count]) => {
+      const [, month, day] = key.split('-').map(Number);
+      return { key, label: key === today ? '今天' : `${month}/${day}`, count };
+    });
+}
+
+function dictationPickedWords() {
+  const words = state.dictationSource === 'free'
+    ? state.words.filter(word => state.dictationWords.has(word.id))
+    : state.words.filter(word => state.dictationDays.has(dayKey(word.learnedAt)));
+  return words.slice().sort((a, b) => Number(a.learnedAt) - Number(b.learnedAt));
+}
+
+function reviewSetupView() {
+  const due = dueWords();
+  const selected = state.reviewMode;
+  const modes = SETUP_MODES.map(([mode, label, desc]) => `<button class="mode-card ${selected === mode ? 'active' : ''}" type="button" data-action="setup-mode" data-mode="${mode}" aria-pressed="${selected === mode}"><strong>${label}</strong><small>${desc}</small></button>`).join('');
+  return `<section class="view review-view review-setup">
+    <div class="section-heading"><div><p class="eyebrow">REVIEW QUEUE</p><h2>到期复习</h2></div><span class="review-counter">选择模式</span></div>
+    <div class="setup-card">
+      <p class="setup-label">复习模式 · 开始后不可切换</p>
+      <div class="mode-grid">${modes}</div>
+    </div>
+    ${selected === 'dictation' ? dictationSetupCard() : `<div class="setup-card">
+      <p class="setup-due">本次将复习 <b>${due.length}</b> 个到期单词</p>
+      ${due.length ? '' : '<p class="setup-empty">现在没有到期单词，可以切换到听写模式自由选词。</p>'}
+      <button class="primary-button setup-start" type="button" data-action="review-start" ${due.length ? '' : 'disabled'}>开始复习</button>
+    </div>`}
+  </section>`;
+}
+
+function dictationSetupCard() {
+  const picked = dictationPickedWords();
+  const interval = state.dictationInterval;
+  const source = state.dictationSource;
+  const dayChips = dictationDayEntries().map(({ key, label, count }) => `<button class="day-chip ${state.dictationDays.has(key) ? 'active' : ''}" type="button" data-action="dictation-day" data-day="${key}" aria-pressed="${state.dictationDays.has(key)}"><b>${label}</b><small>${count} 词</small></button>`).join('');
+  const wordRows = state.words.slice().sort((a, b) => Number(b.learnedAt) - Number(a.learnedAt)).map(word => `<button class="word-check ${state.dictationWords.has(word.id) ? 'active' : ''}" type="button" data-action="dictation-word" data-id="${escapeHtml(word.id)}" aria-pressed="${state.dictationWords.has(word.id)}"><span class="word-check-mark"></span><span class="word-check-text"><b>${escapeHtml(word.word)}</b><small>${escapeHtml(word.meaning || '')}</small></span></button>`).join('');
+  return `<div class="setup-card">
+    <div class="dictation-row"><span>间隔时间</span><div class="stepper"><button type="button" data-action="dictation-interval" data-delta="-1" aria-label="减少间隔">−</button><b>${interval} 秒</b><button type="button" data-action="dictation-interval" data-delta="1" aria-label="增加间隔">＋</button></div></div>
+    <div class="source-tabs" role="group" aria-label="听写选词方式"><button class="source-tab ${source === 'day' ? 'active' : ''}" type="button" data-action="dictation-source" data-source="day" aria-pressed="${source === 'day'}">按学习日期</button><button class="source-tab ${source === 'free' ? 'active' : ''}" type="button" data-action="dictation-source" data-source="free" aria-pressed="${source === 'free'}">自由选择</button></div>
+    ${source === 'day'
+      ? `<div class="day-grid">${dayChips || '<p class="setup-empty">词库里还没有单词。</p>'}</div>`
+      : `<div class="picker-actions"><button class="text-button" type="button" data-action="dictation-select-all">全选</button><button class="text-button" type="button" data-action="dictation-clear">清空</button></div><div class="word-picker">${wordRows || '<p class="setup-empty">词库里还没有单词。</p>'}</div>`}
+    <p class="picker-count">已选 <b>${picked.length}</b> 个单词</p>
+    <button class="primary-button setup-start" type="button" data-action="dictation-start" ${picked.length ? '' : 'disabled'}>开始听写（${picked.length} 词）</button>
+  </div>`;
+}
+
+function dictationView() {
+  const session = state.reviewSession;
+  const words = session.ids.map(id => state.words.find(word => word.id === id)).filter(Boolean);
+  if (session.done) {
+    const rows = words.slice(0, session.index + 1).map((word, index) => `<li class="dictation-answer"><span>${index + 1}</span><div><b>${escapeHtml(word.word)}</b><small>${escapeHtml(word.meaning || '')}</small></div><button class="icon-button" type="button" data-action="speak" data-word="${escapeHtml(word.word)}" aria-label="朗读单词"><svg><use href="#i-volume"/></svg></button></li>`).join('');
+    return `<section class="view review-view review-dictation">
+      <div class="section-heading"><div><p class="eyebrow">DICTATION</p><h2>听写答案</h2></div><span class="review-counter">${words.length} 词</span></div>
+      <p class="dictation-done-tip">对照本子检查拼写，错词可以点喇叭再听一遍。</p>
+      <ol class="dictation-done-list">${rows}</ol>
+      <div class="review-nav review-nav-single"><button class="primary-button" type="button" data-action="dictation-finish">完成<svg><use href="#i-chevron-right"/></svg></button></div>
+    </section>`;
+  }
+  const total = session.ids.length;
+  return `<section class="view review-view review-dictation">
+    <div class="section-heading"><div><p class="eyebrow">DICTATION · 听写</p><h2>纸上听写</h2></div><span class="review-counter">${session.index + 1} / ${total}</span></div>
+    <div class="progress-track"><span style="width:${Math.round((session.index + 1) / total * 100)}%"></span></div>
+    <article class="flashcard dictation-card">
+      <div class="flashcard-top"><span>${session.playing ? '自动播放中' : '已暂停'} · 间隔 ${Math.round(session.interval / 1000)} 秒</span><span class="dictation-speaker ${session.playing ? 'is-playing' : ''}"><svg><use href="#i-volume"/></svg></span></div>
+      <div class="flashcard-body dictation-body">
+        <p class="dictation-index">${session.index + 1}<small> / ${total}</small></p>
+        <p class="dictation-hint">认真听，写在本子上</p>
+      </div>
+    </article>
+    <div class="dictation-controls">
+      <button class="secondary-button" type="button" data-action="dictation-prev" ${session.index === 0 ? 'disabled' : ''}><svg><use href="#i-chevron-left"/></svg>上一个</button>
+      <button class="secondary-button" type="button" data-action="dictation-repeat"><svg><use href="#i-volume"/></svg>再听一遍</button>
+      <button class="secondary-button" type="button" data-action="dictation-toggle">${session.playing ? '暂停' : '继续播放'}</button>
+      <button class="secondary-button" type="button" data-action="dictation-next" ${session.index >= total - 1 ? 'disabled' : ''}>下一个<svg><use href="#i-chevron-right"/></svg></button>
+    </div>
+    <div class="review-nav review-nav-single"><button class="text-button dictation-stop" type="button" data-action="dictation-stop">结束听写</button></div>
+  </section>`;
 }
 
 function reviewView() {
-  if (!state.reviewSession) startReviewSession();
-  const session = state.reviewSession;
+  const activeSession = state.reviewSession;
+  if (!activeSession) return reviewSetupView();
+  if (activeSession.dictation) return dictationView();
+  const session = activeSession;
   const total = session.ids.length;
   const completed = session.rated.size;
-  const currentId = session.ids[session.index];
-  const pendingCorrectAnswer = currentId ? session.choiceAnswers.get(choiceQuestionKey(currentId)) : null;
-  const showingPendingCorrect = Boolean(state.choiceAdvanceTimer && pendingCorrectAnswer?.correct && pendingCorrectAnswer.wordId === currentId);
-  if (!total || (completed >= total && !showingPendingCorrect)) {
+  if (!total) {
     return `<section class="view review-view review-empty">
       <div class="section-heading"><div><p class="eyebrow">REVIEW QUEUE</p><h2>到期复习</h2></div></div>
-      <div class="empty-state"><div class="empty-icon"><svg><use href="#i-check"/></svg></div><h3>${total ? '本轮复习完成' : '现在没有到期单词'}</h3><p>${total ? `完成了 ${total} 个单词。稍后再见，记忆会变得更牢。` : '新词会在合适的时间出现，你也可以提前学习或扫描添加。'}</p><button class="primary-button" data-action="route" data-route="today">回到今日</button></div>
+      <div class="empty-state"><div class="empty-icon"><svg><use href="#i-check"/></svg></div><h3>现在没有到期单词</h3><p>新词会在合适的时间出现，你也可以提前学习或扫描添加。</p><button class="primary-button" data-action="route" data-route="today">回到今日</button></div>
     </section>`;
   }
   const word = state.words.find(item => item.id === session.ids[session.index]);
@@ -966,19 +1190,14 @@ function reviewView() {
   const currentAnswer = session.choiceAnswers.get(choiceQuestionKey(word.id));
   const choiceAnswered = currentAnswer !== undefined;
   const canAdvance = questionReady ? (choiceAnswered ? !currentAnswer.correct : rated) : true;
-  const englishMode = state.reviewMode === 'en';
-  const chineseMode = state.reviewMode === 'zh';
-  const meaningChoiceMode = state.reviewMode === 'choiceMeaning';
-  const spellingChoiceMode = state.reviewMode === 'choiceSpelling';
-  const letterChoiceMode = state.reviewMode === 'choiceLetters';
   const progress = Math.round(completed / total * 100);
   return `<section class="view review-view">
-    <div class="section-heading"><div><p class="eyebrow">REVIEW QUEUE</p><h2>到期复习</h2></div><div class="review-toolbar"><span class="review-counter">${session.index + 1} / ${total}</span><div class="review-mode-switch" role="group" aria-label="复习显示方式"><button type="button" data-action="review-mode" data-mode="en" class="${englishMode ? 'active' : ''}" aria-pressed="${englishMode}">英文</button><button type="button" data-action="review-mode" data-mode="zh" class="${chineseMode ? 'active' : ''}" aria-pressed="${chineseMode}">中文</button><button type="button" data-action="review-mode" data-mode="choiceMeaning" class="${meaningChoiceMode ? 'active' : ''}" aria-pressed="${meaningChoiceMode}">选义</button><button type="button" data-action="review-mode" data-mode="choiceSpelling" class="${spellingChoiceMode ? 'active' : ''}" aria-pressed="${spellingChoiceMode}">拼写</button><button type="button" data-action="review-mode" data-mode="choiceLetters" class="${letterChoiceMode ? 'active' : ''}" aria-pressed="${letterChoiceMode}">字母</button></div></div></div>
+    <div class="section-heading"><div><p class="eyebrow">REVIEW QUEUE</p><h2>到期复习</h2></div><div class="review-toolbar"><span class="review-counter">${session.index + 1} / ${total}</span></div></div>
     <div class="review-summary"><div><strong>${completed}</strong><span> 已完成</span></div><div style="text-align:right"><strong>${total - completed}</strong><span> 待复习</span></div></div>
     <div class="progress-track"><span style="width:${progress}%"></span></div>
     ${choiceMode ? choiceReviewCard(word) : reviewCard(word)}
     ${choiceMode ? `<div class="review-nav review-nav-single"><button class="${canAdvance ? 'primary-button' : 'secondary-button'}" type="button" data-action="review-next" ${canAdvance ? '' : 'disabled'}>下一题<svg><use href="#i-chevron-right"/></svg></button></div>` : `<div class="review-nav"><button class="secondary-button" type="button" data-action="review-prev"><svg><use href="#i-chevron-left"/></svg>模糊</button><button class="secondary-button" type="button" data-action="review-next">熟悉<svg><use href="#i-chevron-right"/></svg></button></div>`}
-    ${rated && !choiceMode ? '<div class="review-rated"><svg><use href="#i-check"/></svg>已完成本次评价，可继续切换单词</div>' : ''}
+    ${rated && !choiceMode && completed < total ? '<div class="review-rated"><svg><use href="#i-check"/></svg>已完成本次评价，可继续切换单词</div>' : ''}
   </section>`;
 }
 
@@ -1079,13 +1298,17 @@ function navigate(route) {
   if (route === state.route) return;
   stopCamera();
   const leavingReview = state.route === 'review';
-  if (leavingReview) clearChoiceAdvanceTimer();
+  if (leavingReview) {
+    clearChoiceAdvanceTimer();
+    clearReviewFinishTimer();
+    clearDictationTimer();
+  }
   state.route = route;
   state.lastSpokenReviewKey = null;
   if (leavingReview && route !== 'review') stopPronunciation();
   if (route === 'review') {
     window.scrollTo({ top: 0, behavior: 'instant' });
-    startReviewSession();
+    state.reviewSession = null;
   }
   render();
   if (route !== 'review') window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -1446,6 +1669,21 @@ function clearChoiceAdvanceTimer() {
   state.choiceAdvanceTimer = null;
 }
 
+function clearReviewFinishTimer() {
+  if (state.reviewFinishTimer) clearTimeout(state.reviewFinishTimer);
+  state.reviewFinishTimer = null;
+}
+
+function scheduleReviewFinish() {
+  const session = state.reviewSession;
+  if (state.route !== 'review' || !session || session.dictation || !session.ids.length) return;
+  if (session.rated.size < session.ids.length || state.reviewFinishTimer) return;
+  state.reviewFinishTimer = setTimeout(() => {
+    state.reviewFinishTimer = null;
+    if (state.route === 'review') navigate('stats');
+  }, 3000);
+}
+
 function advanceAfterCorrectChoice(wordId) {
   const session = state.reviewSession;
   state.choiceAdvanceTimer = null;
@@ -1462,6 +1700,7 @@ function commitChoiceAnswer(word, key, payload) {
     applyReviewRating(word, payload.correct ? 'good' : 'again');
     session.rated.add(word.id);
     saveWords();
+    scheduleReviewFinish();
   }
   if (payload.correct) state.choiceAdvanceTimer = setTimeout(() => advanceAfterCorrectChoice(word.id), 2000);
   render();
@@ -1555,6 +1794,7 @@ function moveReview(delta) {
     if (word && applyReviewRating(word, delta < 0 ? 'again' : 'good')) {
       session.rated.add(id);
       saveWords();
+      scheduleReviewFinish();
     }
   }
   session.index = Math.max(0, Math.min(session.ids.length - 1, session.index + delta));
@@ -1578,6 +1818,7 @@ function rateCurrent(rating) {
   const changed = applyReviewRating(word, rating);
   session.rated.add(word.id);
   saveWords();
+  scheduleReviewFinish();
   render();
   return changed;
 }
@@ -2077,16 +2318,52 @@ main.addEventListener('click', event => {
     if (rateCurrent('again')) showToast('已记录为“模糊”，10 分钟后再次复习');
     else showToast('当前单词已完成本次评价');
   } else if (action === 'review-next') moveReview(1);
-  else if (action === 'review-mode') {
-    const previousMode = state.reviewMode;
-    state.reviewMode = normalizeReviewMode(button.dataset.mode);
-    if (isChoiceMode() || isChoiceMode(previousMode)) render();
-    else updateReviewModeDisplay();
-  } else if (action === 'toggle-review-mode') {
-    const wasChoice = isChoiceMode();
-    state.reviewMode = state.reviewMode === 'en' ? 'zh' : 'en';
-    if (wasChoice) render();
-    else updateReviewModeDisplay();
+  else if (action === 'setup-mode') {
+    state.reviewMode = button.dataset.mode === 'dictation' ? 'dictation' : normalizeReviewMode(button.dataset.mode);
+    render();
+  } else if (action === 'review-start') {
+    if (state.reviewMode !== 'dictation' && dueWords().length) {
+      startReviewSession(state.reviewMode);
+      render();
+    }
+  } else if (action === 'dictation-source') {
+    state.dictationSource = button.dataset.source === 'free' ? 'free' : 'day';
+    render();
+  } else if (action === 'dictation-day') {
+    const key = button.dataset.day;
+    if (state.dictationDays.has(key)) state.dictationDays.delete(key);
+    else state.dictationDays.add(key);
+    render();
+  } else if (action === 'dictation-word') {
+    const id = button.dataset.id;
+    if (state.dictationWords.has(id)) state.dictationWords.delete(id);
+    else state.dictationWords.add(id);
+    render();
+  } else if (action === 'dictation-select-all') {
+    state.dictationWords = new Set(state.words.map(word => word.id));
+    render();
+  } else if (action === 'dictation-clear') {
+    state.dictationWords = new Set();
+    render();
+  } else if (action === 'dictation-interval') {
+    const delta = Number(button.dataset.delta) || 0;
+    state.dictationInterval = Math.max(3, Math.min(15, state.dictationInterval + delta));
+    saveDictationSettings();
+    render();
+  } else if (action === 'dictation-start') {
+    startDictationSession();
+  } else if (action === 'dictation-toggle') {
+    toggleDictation();
+  } else if (action === 'dictation-repeat') {
+    repeatDictation();
+  } else if (action === 'dictation-prev') {
+    moveDictation(-1);
+  } else if (action === 'dictation-next') {
+    moveDictation(1);
+  } else if (action === 'dictation-stop') {
+    stopDictation();
+  } else if (action === 'dictation-finish') {
+    navigate('stats');
   } else if (action === 'choice-answer') {
     const word = currentReviewWord();
     if (word) answerReviewChoice(word, Number(button.dataset.index));
@@ -2224,7 +2501,7 @@ document.getElementById('imageInput').addEventListener('change', event => readIm
 document.getElementById('importInput').addEventListener('change', event => importWords(event.target.files[0]));
 window.addEventListener('beforeinstallprompt', event => { event.preventDefault(); state.deferredInstall = event; });
 window.addEventListener('appinstalled', () => { state.deferredInstall = null; showToast('词刻已安装'); });
-window.addEventListener('pagehide', () => { stopCamera(); clearChoiceAdvanceTimer(); });
+window.addEventListener('pagehide', () => { stopCamera(); clearChoiceAdvanceTimer(); clearDictationTimer(); });
 window.addEventListener('afterprint', () => document.getElementById('printSheet').setAttribute('aria-hidden', 'true'));
 
 function queueMeaningMaintenance(words = state.words) {
@@ -2236,9 +2513,11 @@ function queueMeaningMaintenance(words = state.words) {
 
 translationCache = loadTranslationCache();
 state.words = loadWords();
+loadDictationSettings();
+const bootTodayKey = dayKey(Date.now());
+if (state.words.some(word => dayKey(word.learnedAt) === bootTodayKey)) state.dictationDays.add(bootTodayKey);
 const requestedRoute = new URLSearchParams(window.location.search).get('route');
 if (['today', 'review', 'library', 'stats', 'scan'].includes(requestedRoute)) state.route = requestedRoute;
-if (state.route === 'review') startReviewSession();
 render();
 removeNetlifyBranding();
 new MutationObserver(removeNetlifyBranding).observe(document.body, { childList: true, subtree: true });
@@ -2250,11 +2529,15 @@ window.addEventListener('online', () => {
   render();
 });
 document.addEventListener('visibilitychange', () => {
-  if (document.hidden) {
-    stopPronunciation();
-    clearChoiceAdvanceTimer();
+  if (!document.hidden) return;
+  stopPronunciation();
+  clearChoiceAdvanceTimer();
+  if (state.reviewSession?.dictation) {
+    state.reviewSession.playing = false;
+    clearDictationTimer();
+    if (state.route === 'review') render();
   }
 });
 if ('serviceWorker' in navigator && location.protocol !== 'file:') {
-  window.addEventListener('load', () => navigator.serviceWorker.register('./sw.js?v=35').catch(error => console.warn('Service Worker 注册失败', error)));
+  window.addEventListener('load', () => navigator.serviceWorker.register('./sw.js?v=37').catch(error => console.warn('Service Worker 注册失败', error)));
 }
