@@ -647,6 +647,7 @@ function todayView(due) {
     <div class="quick-grid">
       <button class="quick-card" data-action="route" data-route="scan"><span class="quick-icon"><svg><use href="#i-scan"/></svg></span><strong>扫描添加</strong><small>拍照识别英文单词</small></button>
       <button class="quick-card" data-action="route" data-route="library"><span class="quick-icon"><svg><use href="#i-book"/></svg></span><strong>我的词库</strong><small>${state.words.length} 个词 · ${mastered} 个熟练</small></button>
+      <button class="quick-card quick-card-wide" data-action="dictation-entry"><span class="quick-icon"><svg><use href="#i-volume"/></svg></span><span class="quick-copy"><strong>听写练习</strong><small>自动报词，写在本子上</small></span></button>
     </div>
     <section>
       <div class="section-heading"><div><h2>学习日历</h2><p>每天学过的词，都算数</p></div></div>
@@ -1149,12 +1150,13 @@ function dictationView() {
     <div class="section-heading"><div><p class="eyebrow">DICTATION · 听写</p><h2>纸上听写</h2></div><span class="review-counter">${session.index + 1} / ${total}</span></div>
     <div class="progress-track"><span style="width:${Math.round((session.index + 1) / total * 100)}%"></span></div>
     <article class="flashcard dictation-card">
-      <div class="flashcard-top"><span>${session.playing ? '自动播放中' : '已暂停'} · 间隔 ${Math.round(session.interval / 1000)} 秒</span><span class="dictation-speaker ${session.playing ? 'is-playing' : ''}"><svg><use href="#i-volume"/></svg></span></div>
+      <div class="flashcard-top"><span>${session.playing ? '自动播放中' : '已暂停'}</span><span class="dictation-speaker ${session.playing ? 'is-playing' : ''}"><svg><use href="#i-volume"/></svg></span></div>
       <div class="flashcard-body dictation-body">
         <p class="dictation-index">${session.index + 1}<small> / ${total}</small></p>
         <p class="dictation-hint">认真听，写在本子上</p>
       </div>
     </article>
+    <div class="dictation-row dictation-interval-row"><span>间隔时间</span><div class="stepper"><button type="button" data-action="dictation-interval" data-delta="-1" aria-label="减少间隔">−</button><b>${Math.round(session.interval / 1000)} 秒</b><button type="button" data-action="dictation-interval" data-delta="1" aria-label="增加间隔">＋</button></div></div>
     <div class="dictation-controls">
       <button class="secondary-button" type="button" data-action="dictation-prev" ${session.index === 0 ? 'disabled' : ''}><svg><use href="#i-chevron-left"/></svg>上一个</button>
       <button class="secondary-button" type="button" data-action="dictation-repeat"><svg><use href="#i-volume"/></svg>再听一遍</button>
@@ -2345,10 +2347,21 @@ main.addEventListener('click', event => {
   } else if (action === 'dictation-clear') {
     state.dictationWords = new Set();
     render();
+  } else if (action === 'dictation-entry') {
+    state.reviewMode = 'dictation';
+    navigate('review');
   } else if (action === 'dictation-interval') {
     const delta = Number(button.dataset.delta) || 0;
     state.dictationInterval = Math.max(3, Math.min(15, state.dictationInterval + delta));
     saveDictationSettings();
+    const intervalSession = state.reviewSession;
+    if (state.route === 'review' && intervalSession?.dictation && !intervalSession.done) {
+      intervalSession.interval = state.dictationInterval * 1000;
+      if (intervalSession.playing) {
+        clearDictationTimer();
+        dictateSchedule();
+      }
+    }
     render();
   } else if (action === 'dictation-start') {
     startDictationSession();
@@ -2539,5 +2552,5 @@ document.addEventListener('visibilitychange', () => {
   }
 });
 if ('serviceWorker' in navigator && location.protocol !== 'file:') {
-  window.addEventListener('load', () => navigator.serviceWorker.register('./sw.js?v=37').catch(error => console.warn('Service Worker 注册失败', error)));
+  window.addEventListener('load', () => navigator.serviceWorker.register('./sw.js?v=38').catch(error => console.warn('Service Worker 注册失败', error)));
 }

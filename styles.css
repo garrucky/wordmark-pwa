@@ -210,6 +210,9 @@ svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width:
 .quick-icon svg { width: 20px; height: 20px; }
 .quick-card strong { font-size: 14px; letter-spacing: -.02em; }
 .quick-card small { margin-top: 3px; color: hsl(var(--ink-400)); font-size: 11px; }
+.quick-card-wide { grid-column: 1 / -1; flex-direction: row; align-items: center; gap: 13px; min-height: 74px; }
+.quick-card-wide .quick-icon { margin-bottom: 0; }
+.quick-copy { display: flex; flex-direction: column; gap: 3px; text-align: left; }
 
 .calendar-card { padding: 14px; border: 1px solid hsl(var(--paper-200)); border-radius: var(--radius-md); background: hsl(var(--white)); box-shadow: var(--shadow-sm); }
 .calendar-toolbar { display: grid; grid-template-columns: 44px 1fr 44px; align-items: center; gap: 8px; margin-bottom: 10px; }
@@ -356,9 +359,10 @@ svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width:
 .picker-count b { color: hsl(var(--ink-900)); }
 .review-dictation .dictation-card { justify-content: center; }
 .dictation-body { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; }
-.dictation-index { margin: 0; color: hsl(var(--ink-900)); font-family: var(--font-serif); font-size: clamp(64px, 18vw, 96px); line-height: 1; }
-.dictation-index small { color: hsl(var(--ink-400)); font-size: clamp(18px, 5vw, 24px); }
-.dictation-hint { margin: 0; color: hsl(var(--ink-400)); font-size: 12px; }
+.dictation-index { margin: 0; color: hsl(var(--paper-50)); font-family: var(--font-serif); font-size: clamp(64px, 18vw, 96px); line-height: 1; }
+.dictation-index small { color: hsl(var(--paper-200) / .62); font-size: clamp(18px, 5vw, 24px); }
+.dictation-hint { margin: 0; color: hsl(var(--paper-200) / .55); font-size: 12px; }
+.dictation-interval-row { flex: 0 0 auto; padding: 0 2px; }
 .dictation-speaker { display: inline-flex; align-items: center; justify-content: center; width: 38px; height: 38px; border-radius: 50%; color: hsl(var(--teal-700)); background: hsl(var(--teal-50)); }
 .dictation-speaker svg { width: 18px; height: 18px; }
 .dictation-speaker.is-playing { animation: dictationPulse 1.6s ease-in-out infinite; }
