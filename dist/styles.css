@@ -409,8 +409,9 @@ svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width:
 .letter-slot.is-empty { color: transparent; }
 .letter-slot.is-correct { border-bottom-color: hsl(153 72% 36%); background: hsl(153 72% 36%); }
 .letter-slot.is-wrong { border-bottom-color: hsl(var(--coral-500)); background: hsl(var(--coral-500)); }
-.letter-answer { margin: 0; color: hsl(153 72% 52%); font-size: 13px; font-weight: 700; text-align: center; }
-.letter-answer b { font-family: var(--font-serif); letter-spacing: .06em; text-transform: lowercase; }
+.letter-answer { margin: 0; color: hsl(153 72% 52%); font-size: 13px; font-weight: 700; line-height: 1.4; text-align: center; }
+.letter-answer-word { font-family: var(--font-serif); letter-spacing: -.02em; text-transform: lowercase; }
+.letter-answer-gap { color: hsl(var(--gold-500)); text-decoration: underline; text-underline-offset: 3px; }
 .virtual-keyboard { display: grid; gap: 6px; width: 100%; margin-top: 2px; }
 .keyboard-row { display: flex; gap: 5px; }
 .virtual-keyboard .key { flex: 1 1 0; min-width: 0; min-height: 44px; padding: 0; border: 2px solid hsl(var(--paper-100)); border-radius: 9px; color: hsl(var(--ink-800)); background: hsl(var(--white)); font-family: var(--font-serif); font-size: 16px; font-weight: 700; text-transform: lowercase; touch-action: manipulation; user-select: none; -webkit-touch-callout: none; }
@@ -680,6 +681,7 @@ svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width:
   .review-view .meaning-actions { margin-top: 6px; }
   .letter-card .flashcard-body { gap: 6px; }
   .choice-missing-word { font-size: clamp(24px, 6vw, 32px); }
+  .letter-answer { font-size: 11px; }
   .virtual-keyboard { gap: 4px; }
   .keyboard-row { gap: 3px; }
   .virtual-keyboard .key { min-height: 32px; font-size: 14px; }

@@ -417,8 +417,9 @@ svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width:
 .letter-slot.is-empty { color: transparent; }
 .letter-slot.is-correct { border-bottom-color: hsl(153 72% 36%); background: hsl(153 72% 36%); }
 .letter-slot.is-wrong { border-bottom-color: hsl(var(--coral-500)); background: hsl(var(--coral-500)); }
-.letter-answer { margin: 0; color: hsl(153 72% 52%); font-size: 13px; font-weight: 700; text-align: center; }
-.letter-answer b { font-family: var(--font-serif); letter-spacing: .06em; text-transform: lowercase; }
+.letter-answer { margin: 0; color: hsl(153 72% 52%); font-size: 13px; font-weight: 700; line-height: 1.4; text-align: center; }
+.letter-answer-word { font-family: var(--font-serif); letter-spacing: -.02em; text-transform: lowercase; }
+.letter-answer-gap { color: hsl(var(--gold-500)); text-decoration: underline; text-underline-offset: 3px; }
 .virtual-keyboard { display: grid; gap: 6px; width: 100%; margin-top: 2px; }
 .keyboard-row { display: flex; gap: 5px; }
 .virtual-keyboard .key { flex: 1 1 0; min-width: 0; min-height: 44px; padding: 0; border: 2px solid hsl(var(--paper-100)); border-radius: 9px; color: hsl(var(--ink-800)); background: hsl(var(--white)); font-family: var(--font-serif); font-size: 16px; font-weight: 700; text-transform: lowercase; touch-action: manipulation; user-select: none; -webkit-touch-callout: none; }
@@ -688,6 +689,7 @@ svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width:
   .review-view .meaning-actions { margin-top: 6px; }
   .letter-card .flashcard-body { gap: 6px; }
   .choice-missing-word { font-size: clamp(24px, 6vw, 32px); }
+  .letter-answer { font-size: 11px; }
   .virtual-keyboard { gap: 4px; }
   .keyboard-row { gap: 3px; }
   .virtual-keyboard .key { min-height: 32px; font-size: 14px; }
@@ -6231,11 +6233,19 @@ function letterGapPrompt(choices, typed, answered, isCorrect) {
     classes.push(letter ? 'is-filled' : 'is-empty');
     if (answered) {
       if (isCorrect) classes.push('is-correct');
-      else if (position < String(typed).length) classes.push('is-wrong');
+      else if (letter && letter.toLowerCase() === choices.answer[position].toLowerCase()) classes.push('is-correct');
+      else if (letter) classes.push('is-wrong');
     }
     return `<span class="${classes.join(' ')}">${escapeHtml(letter)}</span>`;
   }).join('');
   return `<h3 class="choice-missing-word"><span class="letter-static">${escapeHtml(before)}</span>${slots}<span class="letter-static">${escapeHtml(after)}</span></h3>`;
+}
+
+function letterCorrectAnswerLine(choices) {
+  const display = String(choices.display || '');
+  const gapStart = Number(choices.gapStart || 0);
+  const gapLength = Number(choices.gapLength || 0);
+  return `<p class="letter-answer">正确拼写 <b class="letter-answer-word">${escapeHtml(display.slice(0, gapStart))}<span class="letter-answer-gap">${escapeHtml(choices.answer)}</span>${escapeHtml(display.slice(gapStart + gapLength))}</b></p>`;
 }
 
 function letterKeyboard(disabled) {
@@ -6277,15 +6287,13 @@ function choiceReviewCard(word) {
 
   if (mode === 'choiceLetters') {
     const typed = answered ? String(answer.typed || '') : String(session.letterTyped.get(key) || '');
-    const answerLine = answered && !answer.correct
-      ? `<p class="letter-answer">正确答案 <b>${escapeHtml(choices.answer)}</b></p>`
-      : '';
+    const answerLine = answered && !answer.correct ? letterCorrectAnswerLine(choices) : '';
     return `<article class="flashcard choice-card letter-card">
       <div class="flashcard-top"><span>${title} · ${escapeHtml(word.pos || 'WORD')}</span>${speakButton}</div>
       <div class="flashcard-body">
+        ${answerLine}
         ${letterGapPrompt(choices, typed, answered, answer && answer.correct)}
         <p class="choice-missing-hint">${escapeHtml(word.meaning || meaningStatus(word))}</p>
-        ${answerLine}
         ${letterKeyboard(answered)}
       </div>
     </article>`;
@@ -7644,7 +7652,7 @@ document.addEventListener('visibilitychange', () => {
   }
 });
 if ('serviceWorker' in navigator && location.protocol !== 'file:') {
-  window.addEventListener('load', () => navigator.serviceWorker.register('./sw.js?v=34').catch(error => console.warn('Service Worker 注册失败', error)));
+  window.addEventListener('load', () => navigator.serviceWorker.register('./sw.js?v=35').catch(error => console.warn('Service Worker 注册失败', error)));
 }
 
 </script>

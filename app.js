@@ -837,11 +837,19 @@ function letterGapPrompt(choices, typed, answered, isCorrect) {
     classes.push(letter ? 'is-filled' : 'is-empty');
     if (answered) {
       if (isCorrect) classes.push('is-correct');
-      else if (position < String(typed).length) classes.push('is-wrong');
+      else if (letter && letter.toLowerCase() === choices.answer[position].toLowerCase()) classes.push('is-correct');
+      else if (letter) classes.push('is-wrong');
     }
     return `<span class="${classes.join(' ')}">${escapeHtml(letter)}</span>`;
   }).join('');
   return `<h3 class="choice-missing-word"><span class="letter-static">${escapeHtml(before)}</span>${slots}<span class="letter-static">${escapeHtml(after)}</span></h3>`;
+}
+
+function letterCorrectAnswerLine(choices) {
+  const display = String(choices.display || '');
+  const gapStart = Number(choices.gapStart || 0);
+  const gapLength = Number(choices.gapLength || 0);
+  return `<p class="letter-answer">正确拼写 <b class="letter-answer-word">${escapeHtml(display.slice(0, gapStart))}<span class="letter-answer-gap">${escapeHtml(choices.answer)}</span>${escapeHtml(display.slice(gapStart + gapLength))}</b></p>`;
 }
 
 function letterKeyboard(disabled) {
@@ -883,15 +891,13 @@ function choiceReviewCard(word) {
 
   if (mode === 'choiceLetters') {
     const typed = answered ? String(answer.typed || '') : String(session.letterTyped.get(key) || '');
-    const answerLine = answered && !answer.correct
-      ? `<p class="letter-answer">正确答案 <b>${escapeHtml(choices.answer)}</b></p>`
-      : '';
+    const answerLine = answered && !answer.correct ? letterCorrectAnswerLine(choices) : '';
     return `<article class="flashcard choice-card letter-card">
       <div class="flashcard-top"><span>${title} · ${escapeHtml(word.pos || 'WORD')}</span>${speakButton}</div>
       <div class="flashcard-body">
+        ${answerLine}
         ${letterGapPrompt(choices, typed, answered, answer && answer.correct)}
         <p class="choice-missing-hint">${escapeHtml(word.meaning || meaningStatus(word))}</p>
-        ${answerLine}
         ${letterKeyboard(answered)}
       </div>
     </article>`;
@@ -2250,5 +2256,5 @@ document.addEventListener('visibilitychange', () => {
   }
 });
 if ('serviceWorker' in navigator && location.protocol !== 'file:') {
-  window.addEventListener('load', () => navigator.serviceWorker.register('./sw.js?v=34').catch(error => console.warn('Service Worker 注册失败', error)));
+  window.addEventListener('load', () => navigator.serviceWorker.register('./sw.js?v=35').catch(error => console.warn('Service Worker 注册失败', error)));
 }
