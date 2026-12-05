@@ -714,6 +714,8 @@ function startDictationSession() {
     lang: state.dictationLang === 'zh' ? 'zh' : 'en',
     playing: true,
     done: false,
+    ratings: new Map(),
+    rated: new Set(),
   };
   state.lastSpokenReviewKey = null;
   render();
@@ -795,6 +797,31 @@ function moveDictation(delta) {
   render();
   dictateSpeakCurrent();
   if (session.playing) dictateSchedule();
+}
+
+function rateDictationAnswer(id, rating) {
+  const session = state.reviewSession;
+  if (!session?.dictation || !session.done || !['again', 'good'].includes(rating)) return;
+  const word = state.words.find(item => item.id === id);
+  if (!word) return;
+  session.ratings.set(id, rating);
+  render();
+}
+
+function finalizeDictationRatings() {
+  const session = state.reviewSession;
+  if (!session?.dictation) return false;
+  let changed = false;
+  for (const [id, rating] of session.ratings) {
+    if (session.rated.has(id)) continue;
+    const word = state.words.find(item => item.id === id);
+    if (!word) continue;
+    applyReviewRating(word, rating);
+    session.rated.add(id);
+    changed = true;
+  }
+  if (changed) saveWords();
+  return changed;
 }
 
 function stopDictation() {
@@ -1153,12 +1180,27 @@ function dictationView() {
   const session = state.reviewSession;
   const words = session.ids.map(id => state.words.find(word => word.id === id)).filter(Boolean);
   if (session.done) {
-    const rows = words.slice(0, session.index + 1).map((word, index) => `<li class="dictation-answer"><span>${index + 1}</span><div><b>${escapeHtml(word.word)}</b><small>${escapeHtml(word.meaning || '')}</small></div><button class="icon-button" type="button" data-action="speak" data-word="${escapeHtml(word.word)}" aria-label="朗读单词"><svg><use href="#i-volume"/></svg></button></li>`).join('');
-    return `<section class="view review-view review-dictation">
-      <div class="section-heading"><div><p class="eyebrow">DICTATION</p><h2>听写答案</h2></div><span class="review-counter">${words.length} 词</span></div>
-      <p class="dictation-done-tip">${session.lang === 'zh' ? '对照中文提示检查英文拼写，错词可点喇叭再听一遍。' : '对照本子检查拼写，错词可以点喇叭再听一遍。'}</p>
+    const answerWords = words.slice(0, session.index + 1);
+    const ratedCount = answerWords.filter(word => session.ratings.has(word.id)).length;
+    const rows = answerWords.map((word, index) => {
+      const rating = session.ratings.get(word.id);
+      return `<li class="dictation-answer">
+        <div class="dictation-answer-main">
+          <span>${index + 1}</span>
+          <div><b>${escapeHtml(word.word)}</b><small>${escapeHtml(word.meaning || '')}</small></div>
+          <button class="icon-button" type="button" data-action="speak" data-word="${escapeHtml(word.word)}" aria-label="朗读单词"><svg><use href="#i-volume"/></svg></button>
+        </div>
+        <div class="dictation-rating" role="group" aria-label="标注 ${escapeHtml(word.word)} 的掌握情况">
+          <button class="dictation-rate-button ${rating === 'again' ? 'is-active is-vague' : ''}" type="button" data-action="dictation-rate" data-id="${escapeHtml(word.id)}" data-rating="again" aria-pressed="${rating === 'again'}">模糊</button>
+          <button class="dictation-rate-button ${rating === 'good' ? 'is-active is-familiar' : ''}" type="button" data-action="dictation-rate" data-id="${escapeHtml(word.id)}" data-rating="good" aria-pressed="${rating === 'good'}">熟悉</button>
+        </div>
+      </li>`;
+    }).join('');
+    return `<section class="view review-view review-dictation dictation-result-view">
+      <div class="section-heading"><div><p class="eyebrow">DICTATION</p><h2>听写答案</h2></div><span class="review-counter">已标注 ${ratedCount} / ${answerWords.length}</span></div>
+      <p class="dictation-done-tip">${session.lang === 'zh' ? '对照中文提示检查英文拼写，并为每个词选择“熟悉”或“模糊”。' : '对照本子检查拼写，并为每个词选择“熟悉”或“模糊”。'}</p>
       <ol class="dictation-done-list">${rows}</ol>
-      <div class="review-nav review-nav-single"><button class="primary-button" type="button" data-action="dictation-finish">完成<svg><use href="#i-chevron-right"/></svg></button></div>
+      <div class="review-nav review-nav-single"><button class="primary-button" type="button" data-action="dictation-finish">完成并保存标注<svg><use href="#i-chevron-right"/></svg></button></div>
     </section>`;
   }
   const total = session.ids.length;
@@ -1319,6 +1361,7 @@ function navigate(route) {
   stopCamera();
   const leavingReview = state.route === 'review';
   if (leavingReview) {
+    finalizeDictationRatings();
     clearChoiceAdvanceTimer();
     clearReviewFinishTimer();
     clearDictationTimer();
@@ -2636,7 +2679,10 @@ main.addEventListener('click', event => {
     moveDictation(1);
   } else if (action === 'dictation-stop') {
     stopDictation();
+  } else if (action === 'dictation-rate') {
+    rateDictationAnswer(button.dataset.id, button.dataset.rating);
   } else if (action === 'dictation-finish') {
+    finalizeDictationRatings();
     navigate('stats');
   } else if (action === 'choice-answer') {
     const word = currentReviewWord();
@@ -2784,7 +2830,7 @@ document.getElementById('imageInput').addEventListener('change', event => readIm
 document.getElementById('importInput').addEventListener('change', event => importWords(event.target.files[0]));
 window.addEventListener('beforeinstallprompt', event => { event.preventDefault(); state.deferredInstall = event; });
 window.addEventListener('appinstalled', () => { state.deferredInstall = null; showToast('词刻已安装'); });
-window.addEventListener('pagehide', () => { stopCamera(); clearChoiceAdvanceTimer(); clearDictationTimer(); });
+window.addEventListener('pagehide', () => { stopCamera(); clearChoiceAdvanceTimer(); clearDictationTimer(); finalizeDictationRatings(); });
 window.addEventListener('afterprint', () => document.getElementById('printSheet').setAttribute('aria-hidden', 'true'));
 
 function queueMeaningMaintenance(words = state.words) {
@@ -2816,6 +2862,7 @@ document.addEventListener('visibilitychange', () => {
   if (!document.hidden) return;
   stopPronunciation();
   clearChoiceAdvanceTimer();
+  finalizeDictationRatings();
   if (state.reviewSession?.dictation) {
     state.reviewSession.playing = false;
     clearDictationTimer();
@@ -2823,5 +2870,5 @@ document.addEventListener('visibilitychange', () => {
   }
 });
 if ('serviceWorker' in navigator && location.protocol !== 'file:') {
-  window.addEventListener('load', () => navigator.serviceWorker.register('./sw.js?v=42').catch(error => console.warn('Service Worker 注册失败', error)));
+  window.addEventListener('load', () => navigator.serviceWorker.register('./sw.js?v=43').catch(error => console.warn('Service Worker 注册失败', error)));
 }
