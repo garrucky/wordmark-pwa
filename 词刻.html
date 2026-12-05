@@ -407,9 +407,7 @@ svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width:
 .review-view .progress-track { flex: 0 0 6px; }
 .review-view .flashcard { flex: 1 1 auto; min-height: 0; padding: var(--flashcard-pad); }
 .review-view .flashcard-body { min-height: 0; padding: clamp(8px, 1.8vh, 18px) var(--flashcard-body-pad); overflow: hidden; }
-.review-view .letter-card { width: calc(100% + 2 * var(--page-pad)); margin-left: calc(-1 * var(--page-pad)); }
-.review-view .letter-card .flashcard-body { overflow: visible; }
-.review-view .letter-card::before { display: none; }
+.review-view .keyboard-tray { flex: 0 0 auto; width: calc(100% + 2 * var(--page-pad)); margin-left: calc(-1 * var(--page-pad)); padding: 10px 0 12px; background: hsl(var(--paper-100)); border-top: 1px solid hsl(var(--paper-200)); box-shadow: 0 -10px 24px -18px hsl(var(--ink-900) / .35); }
 .review-view .flashcard-word { font-size: clamp(34px, 9vw, 48px); }
 .review-view .answer-panel { margin-top: 18px; padding-top: 16px; }
 .review-view .answer-meaning { display: -webkit-box; overflow: hidden; font-size: clamp(20px, 5vw, 28px); line-height: 1.45; -webkit-box-orient: vertical; -webkit-line-clamp: 4; }
@@ -478,7 +476,7 @@ svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width:
 .choice-option.is-wrong { border-color: hsl(var(--coral-500)); color: hsl(var(--white)); background: hsl(var(--coral-500)); box-shadow: 0 0 0 3px hsl(var(--coral-500) / .2); }
 .choice-option.is-correct.is-wrong { border-color: hsl(var(--coral-500)); background: hsl(var(--coral-500)); box-shadow: 0 0 0 3px hsl(var(--coral-500) / .2); }
 .choice-hint, .choice-unready { margin: 6px 0 0; color: hsl(var(--paper-200) / .58); font-size: 11px; line-height: 1.55; text-align: center; }
-.letter-card .flashcard-body { align-content: space-between; justify-content: stretch; justify-items: stretch; gap: 10px; }
+.letter-card .flashcard-body { align-content: center; justify-content: stretch; justify-items: center; gap: 24px; }
 .letter-slots { display: flex; flex-wrap: nowrap; align-items: center; justify-content: center; gap: clamp(4px, 1.3vw, 8px); letter-spacing: 0; }
 .letter-fixed { display: grid; flex: 0 1 auto; min-width: 0; place-items: center; padding: 0 .02em; color: hsl(var(--white)); }
 .letter-space { flex: 0 0 auto; width: .45em; }
@@ -490,11 +488,11 @@ svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width:
 .letter-answer { margin: 0; color: hsl(153 72% 52%); font-size: 13px; font-weight: 700; line-height: 1.4; text-align: center; }
 .letter-answer-word { font-family: var(--font-serif); letter-spacing: -.02em; text-transform: lowercase; }
 .letter-answer-gap { color: hsl(var(--gold-500)); text-decoration: underline; text-underline-offset: 3px; }
-.virtual-keyboard { display: grid; gap: 7px; width: calc(100% + 2 * (var(--flashcard-pad, 20px) + var(--flashcard-body-pad, 4px))); margin-top: 2px; margin-left: calc(-1 * (var(--flashcard-pad, 20px) + var(--flashcard-body-pad, 4px))); }
+.virtual-keyboard { display: grid; gap: 7px; width: 100%; margin-top: 0; }
 .keyboard-row { display: flex; gap: 7px; }
-.virtual-keyboard .key { flex: 1 1 0; min-width: 0; min-height: 54px; padding: 0; border: 0; border-radius: 12px; color: hsl(var(--ink-900)); background: linear-gradient(180deg, hsl(var(--white)), hsl(var(--paper-100))); box-shadow: 0 2px 0 hsl(var(--ink-900) / .34); font-family: var(--font-serif); font-size: 21px; font-weight: 700; text-transform: lowercase; touch-action: manipulation; user-select: none; -webkit-touch-callout: none; }
-.virtual-keyboard .key-delete { flex: 1.5 1 0; background: hsl(var(--gold-100)); color: hsl(var(--ink-800)); font-family: inherit; font-size: 13px; font-weight: 750; text-transform: none; }
-.virtual-keyboard .key:active:not(:disabled) { transform: translateY(2px); background: linear-gradient(180deg, hsl(var(--teal-50)), hsl(var(--teal-100))); box-shadow: 0 0 0 hsl(var(--ink-900) / .34); }
+.virtual-keyboard .key { flex: 1 1 0; min-width: 0; min-height: 52px; padding: 0; border: 1px solid hsl(var(--paper-200)); border-radius: 10px; color: hsl(var(--ink-800)); background: hsl(var(--white)); box-shadow: 0 1px 1px hsl(var(--ink-900) / .07); font-family: var(--font-serif); font-size: 20px; font-weight: 700; text-transform: lowercase; touch-action: manipulation; user-select: none; -webkit-touch-callout: none; }
+.virtual-keyboard .key-delete { flex: 1.5 1 0; background: hsl(var(--paper-200)); color: hsl(var(--ink-700)); font-family: inherit; font-size: 13px; font-weight: 750; text-transform: none; }
+.virtual-keyboard .key:active:not(:disabled) { border-color: hsl(var(--teal-600)); background: hsl(var(--teal-50)); color: hsl(var(--teal-700)); }
 .virtual-keyboard .key:disabled { opacity: .45; cursor: default; }
 .word-detail-nav { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 12px; }
 .detail-nav-button { min-height: 40px; padding: 0 13px; font-size: 12px; }
@@ -6824,9 +6822,9 @@ function choiceReviewCard(word) {
         ${answerLine}
         ${letterGapPrompt(choices, typed, answered, answer && answer.correct)}
         <p class="choice-missing-hint">${escapeHtml(word.meaning || meaningStatus(word))}</p>
-        ${letterKeyboard(answered)}
       </div>
-    </article>`;
+    </article>
+    <div class="keyboard-tray">${letterKeyboard(answered)}</div>`;
   }
 
   const longestOption = Math.max(...choices.options.map(option => option.length));
@@ -8713,7 +8711,7 @@ document.addEventListener('visibilitychange', () => {
   }
 });
 if ('serviceWorker' in navigator && location.protocol !== 'file:') {
-  window.addEventListener('load', () => navigator.serviceWorker.register('./sw.js?v=49').catch(error => console.warn('Service Worker 注册失败', error)));
+  window.addEventListener('load', () => navigator.serviceWorker.register('./sw.js?v=50').catch(error => console.warn('Service Worker 注册失败', error)));
 }
 
 </script>

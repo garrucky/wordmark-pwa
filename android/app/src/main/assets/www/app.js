@@ -1287,9 +1287,9 @@ function choiceReviewCard(word) {
         ${answerLine}
         ${letterGapPrompt(choices, typed, answered, answer && answer.correct)}
         <p class="choice-missing-hint">${escapeHtml(word.meaning || meaningStatus(word))}</p>
-        ${letterKeyboard(answered)}
       </div>
-    </article>`;
+    </article>
+    <div class="keyboard-tray">${letterKeyboard(answered)}</div>`;
   }
 
   const longestOption = Math.max(...choices.options.map(option => option.length));
@@ -3176,5 +3176,5 @@ document.addEventListener('visibilitychange', () => {
   }
 });
 if ('serviceWorker' in navigator && location.protocol !== 'file:') {
-  window.addEventListener('load', () => navigator.serviceWorker.register('./sw.js?v=49').catch(error => console.warn('Service Worker 注册失败', error)));
+  window.addEventListener('load', () => navigator.serviceWorker.register('./sw.js?v=50').catch(error => console.warn('Service Worker 注册失败', error)));
 }
