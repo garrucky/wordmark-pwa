@@ -390,7 +390,7 @@ svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width:
 .review-active .toast { bottom: calc(176px + env(safe-area-inset-bottom)); }
 .review-active .phone-shell { height: 100vh; height: 100dvh; min-height: 0; overflow: hidden; }
 .review-active .app-main { height: 100vh; height: 100dvh; min-height: 0; padding-bottom: calc(82px + env(safe-area-inset-bottom)); overflow: hidden; }
-.review-view { --flashcard-pad: clamp(14px, 2.4vh, 20px); --flashcard-body-pad: 4px; display: flex; flex-direction: column; gap: 12px; height: 100%; min-height: 0; overflow: hidden; touch-action: none; overscroll-behavior: none; }
+.review-view { --flashcard-pad: clamp(14px, 2.4vh, 20px); --flashcard-body-pad: 4px; --page-pad: 20px; display: flex; flex-direction: column; gap: 12px; height: 100%; min-height: 0; overflow: visible; touch-action: none; overscroll-behavior: none; }
 .review-view .section-heading { flex: 0 0 auto; align-items: center; }
 .review-empty { justify-content: center; }
 .review-empty .empty-state { width: 100%; padding: 30px 22px; }
@@ -399,6 +399,7 @@ svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width:
 .review-view .progress-track { flex: 0 0 6px; }
 .review-view .flashcard { flex: 1 1 auto; min-height: 0; padding: var(--flashcard-pad); }
 .review-view .flashcard-body { min-height: 0; padding: clamp(8px, 1.8vh, 18px) var(--flashcard-body-pad); overflow: hidden; }
+.review-view .letter-card { width: calc(100% + 2 * var(--page-pad)); margin-left: calc(-1 * var(--page-pad)); }
 .review-view .letter-card .flashcard-body { overflow: visible; }
 .review-view .letter-card::before { display: none; }
 .review-view .flashcard-word { font-size: clamp(34px, 9vw, 48px); }
@@ -736,7 +737,7 @@ svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width:
   .calendar-card { padding: 11px; }
   .calendar-weekdays, .calendar-grid { gap: 4px; }
   .calendar-day { min-height: 52px; }
-  .review-view { --flashcard-pad: 16px; }
+  .review-view { --flashcard-pad: 16px; --page-pad: 15px; }
   .virtual-keyboard { gap: 4px; }
   .keyboard-row { gap: 3px; }
   .virtual-keyboard .key { min-height: 44px; font-size: 16px; border-radius: 8px; }
