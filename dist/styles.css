@@ -248,9 +248,9 @@ svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width:
 .word-row:active { background: hsl(var(--paper-100)); }
 .word-main { min-width: 0; flex: 1; }
 .word-line { display: flex; align-items: baseline; gap: 8px; }
-.word-en { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-family: var(--font-serif); font-size: 18px; font-weight: 700; letter-spacing: -.02em; }
+.word-en { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-family: var(--font-serif); font-size: 18px; font-weight: 700; letter-spacing: -.02em; }
 .word-phonetic { flex: 0 0 auto; color: hsl(var(--ink-400)); font-size: 10px; }
-.word-meaning { overflow: hidden; margin-top: 4px; text-overflow: ellipsis; white-space: nowrap; color: hsl(var(--ink-500)); font-size: 12px; }
+.word-meaning { display: block; overflow: hidden; margin-top: 4px; text-overflow: ellipsis; white-space: nowrap; color: hsl(var(--ink-500)); font-size: 12px; }
 .status-pill { flex: 0 0 auto; padding: 5px 8px; border-radius: 999px; font-size: 10px; font-weight: 700; }
 .status-learning { color: hsl(21 75% 34%); background: hsl(var(--gold-100)); }
 .status-familiar { color: hsl(var(--blue-500)); background: hsl(var(--blue-100)); }
@@ -474,6 +474,9 @@ svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width:
 .virtual-keyboard .key-delete { flex: 1.6 1 0; font-family: inherit; font-size: 12px; text-transform: none; }
 .virtual-keyboard .key:active:not(:disabled) { background: hsl(var(--teal-50)); }
 .virtual-keyboard .key:disabled { opacity: .45; cursor: default; }
+.word-detail-nav { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 12px; }
+.detail-nav-button { min-height: 40px; padding: 0 13px; font-size: 12px; }
+.detail-nav-count { color: hsl(var(--ink-500)); font-size: 11px; font-weight: 700; }
 .word-detail-meaning-source { margin: 8px 0 0; color: hsl(var(--ink-400)); font-size: 10px; }
 .word-detail-actions { display: grid; gap: 10px; }
 .answer-notes { margin: 10px 0 0; padding-top: 10px; border-top: 1px solid hsl(var(--white) / .1); color: hsl(var(--paper-200) / .55); font-size: 11px; line-height: 1.6; white-space: pre-line; }

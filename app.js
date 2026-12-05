@@ -49,6 +49,7 @@ const state = {
   meaningPending: new Set(),
   meaningErrors: new Map(),
   activeDetailId: null,
+  detailList: [],
   detailPending: new Set(),
   lastSpokenReviewKey: null,
   choiceAdvanceTimer: null,
@@ -1378,6 +1379,17 @@ function meaningSourceLabel(source) {
   return labels[source] || '';
 }
 
+function wordDetailNav(word) {
+  const list = state.detailList;
+  const index = list.indexOf(word.id);
+  if (index < 0 || list.length < 2) return '';
+  return `<div class="word-detail-nav">
+    <button class="ghost-button detail-nav-button" type="button" data-action="detail-prev" aria-label="上一个单词" ${index === 0 ? 'disabled' : ''}><svg><use href="#i-chevron-left"/></svg>上一个</button>
+    <span class="detail-nav-count">${index + 1} / ${list.length}</span>
+    <button class="ghost-button detail-nav-button" type="button" data-action="detail-next" aria-label="下一个单词" ${index === list.length - 1 ? 'disabled' : ''}>下一个<svg><use href="#i-chevron-right"/></svg></button>
+  </div>`;
+}
+
 function wordDetailContent(word) {
   const parts = syllableParts(word);
   const syllables = parts.map(escapeHtml).join('<span class="syllable-separator">·</span>');
@@ -1390,7 +1402,7 @@ function wordDetailContent(word) {
   const definition = word.definitionEn ? escapeHtml(word.definitionEn) : '<span class="word-detail-empty">暂无英文详细释义。</span>';
   const example = word.exampleEn ? `<p class="word-detail-example-en">${escapeHtml(word.exampleEn)}</p>${word.exampleZh ? `<p class="word-detail-example-zh">${escapeHtml(word.exampleZh)}</p>` : ''}` : '<span class="word-detail-empty">暂无例句。</span>';
   const nextReview = new Intl.DateTimeFormat('zh-CN', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false }).format(new Date(word.nextReview || word.learnedAt || Date.now()));
-  return `<article class="word-detail-card">
+  return `${wordDetailNav(word)}<article class="word-detail-card">
     <div class="word-detail-hero">
       <div class="word-detail-top"><span class="word-pos">${escapeHtml(word.pos || 'WORD')}</span>${statusPill(word)}</div>
       <h3>${escapeHtml(word.word)}</h3>
@@ -1431,19 +1443,39 @@ function renderWordDetail() {
 function openWordDetail(id) {
   const word = state.words.find(item => item.id === id);
   if (!word) return;
+  const visibleIds = filteredWords().map(item => item.id);
+  state.detailList = visibleIds.includes(id) ? visibleIds : state.words.map(item => item.id);
   state.activeDetailId = id;
   renderWordDetail();
   document.getElementById('wordDetailModal').hidden = false;
   document.body.style.overflow = 'hidden';
   setTimeout(() => document.querySelector('[data-close-word-detail]')?.focus(), 80);
+  maybeEnrichDetail(word);
+}
+
+function maybeEnrichDetail(word) {
   if (navigator.onLine && (!word.definitionEn || !word.exampleEn || !word.phonetic || !word.pos) && (!word.detailCheckedAt || Date.now() - Number(word.detailCheckedAt) > 30 * DAY)) {
-    enrichWordDetails(id);
+    enrichWordDetails(word.id);
   }
+}
+
+function moveWordDetail(step) {
+  const index = state.detailList.indexOf(state.activeDetailId);
+  const nextId = state.detailList[index + step];
+  if (!nextId) return;
+  const word = state.words.find(item => item.id === nextId);
+  if (!word) return;
+  state.activeDetailId = nextId;
+  renderWordDetail();
+  const sheet = document.querySelector('#wordDetailModal .sheet-modal');
+  if (sheet) sheet.scrollTop = 0;
+  maybeEnrichDetail(word);
 }
 
 function closeWordDetail() {
   document.getElementById('wordDetailModal').hidden = true;
   state.activeDetailId = null;
+  state.detailList = [];
   document.body.style.overflow = '';
 }
 
@@ -2537,9 +2569,14 @@ document.getElementById('wordDetailBody').addEventListener('click', event => {
   if (button.dataset.action === 'edit-detail') editWordDetail(button.dataset.id);
   else if (button.dataset.action === 'refresh-meaning') refreshWordMeaning(button.dataset.id);
   else if (button.dataset.action === 'speak') speak(button.dataset.word);
+  else if (button.dataset.action === 'detail-prev') moveWordDetail(-1);
+  else if (button.dataset.action === 'detail-next') moveWordDetail(1);
 });
 document.addEventListener('keydown', event => {
-  if (event.key === 'Escape' && !document.getElementById('wordDetailModal').hidden) closeWordDetail();
+  const detailOpen = !document.getElementById('wordDetailModal').hidden;
+  if (event.key === 'Escape' && detailOpen) closeWordDetail();
+  else if (event.key === 'ArrowLeft' && detailOpen) moveWordDetail(-1);
+  else if (event.key === 'ArrowRight' && detailOpen) moveWordDetail(1);
 });
 document.querySelector('[data-close-day]').addEventListener('click', closeDayDetails);
 document.getElementById('dayDetailModal').addEventListener('click', event => { if (event.target.id === 'dayDetailModal') closeDayDetails(); });
@@ -2630,5 +2667,5 @@ document.addEventListener('visibilitychange', () => {
   }
 });
 if ('serviceWorker' in navigator && location.protocol !== 'file:') {
-  window.addEventListener('load', () => navigator.serviceWorker.register('./sw.js?v=39').catch(error => console.warn('Service Worker 注册失败', error)));
+  window.addEventListener('load', () => navigator.serviceWorker.register('./sw.js?v=40').catch(error => console.warn('Service Worker 注册失败', error)));
 }
