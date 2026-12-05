@@ -346,6 +346,8 @@ svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width:
 .source-tab { flex: 1; min-height: 36px; border: 1px solid hsl(var(--paper-200)); border-radius: 10px; color: hsl(var(--ink-500)); background: hsl(var(--paper-100)); font-size: 12px; font-weight: 700; }
 .source-tab.active { border-color: hsl(var(--teal-600)); color: hsl(var(--teal-700)); background: hsl(var(--white)); }
 .dictation-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; color: hsl(var(--ink-600)); font-size: 13px; }
+.dictation-lang-tabs { flex: 0 0 auto; width: 150px; }
+.dictation-lang-tabs .source-tab { flex: 1; min-width: 0; }
 .stepper { display: flex; align-items: center; gap: 2px; padding: 2px; border: 1px solid hsl(var(--paper-200)); border-radius: 10px; background: hsl(var(--paper-100)); }
 .stepper button { width: 32px; min-height: 30px; border: 0; border-radius: 8px; color: hsl(var(--ink-700)); background: hsl(var(--white)); font-size: 15px; box-shadow: var(--shadow-sm); }
 .stepper b { min-width: 52px; text-align: center; font-size: 13px; }
@@ -5542,6 +5544,7 @@ const state = {
   dictationDays: new Set(),
   dictationWords: new Set(),
   dictationInterval: 5,
+  dictationLang: 'en',
   dictationTimer: null,
 };
 const enrichmentQueue = [];
@@ -5744,8 +5747,10 @@ function loadDictationSettings() {
   try {
     const raw = localStorage.getItem(DICTATION_KEY);
     if (!raw) return;
-    const interval = Number(JSON.parse(raw).interval);
+    const settings = JSON.parse(raw);
+    const interval = Number(settings.interval);
     if (Number.isFinite(interval) && interval >= 3 && interval <= 15) state.dictationInterval = Math.round(interval);
+    if (settings.lang === 'zh') state.dictationLang = 'zh';
   } catch (error) {
     console.warn('读取听写设置失败', error);
   }
@@ -5753,7 +5758,10 @@ function loadDictationSettings() {
 
 function saveDictationSettings() {
   try {
-    localStorage.setItem(DICTATION_KEY, JSON.stringify({ interval: state.dictationInterval }));
+    localStorage.setItem(DICTATION_KEY, JSON.stringify({
+      interval: state.dictationInterval,
+      lang: state.dictationLang,
+    }));
   } catch (error) {
     console.warn('保存听写设置失败', error);
   }
@@ -6188,6 +6196,7 @@ function startDictationSession() {
     ids: words.map(word => word.id),
     index: 0,
     interval: Math.round(state.dictationInterval) * 1000,
+    lang: state.dictationLang === 'zh' ? 'zh' : 'en',
     playing: true,
     done: false,
   };
@@ -6204,8 +6213,14 @@ function dictateCurrentWord() {
 }
 
 function dictateSpeakCurrent() {
+  const session = state.reviewSession;
   const word = dictateCurrentWord();
-  if (word) speak(word.word);
+  if (!word) return;
+  if (session?.lang === 'zh' && hasChineseText(word.meaning)) {
+    speakChinese(word.meaning);
+    return;
+  }
+  speak(word.word);
 }
 
 function dictateSchedule() {
@@ -6609,6 +6624,7 @@ function dictationSetupCard() {
   const wordRows = state.words.slice().sort((a, b) => Number(b.learnedAt) - Number(a.learnedAt)).map(word => `<button class="word-check ${state.dictationWords.has(word.id) ? 'active' : ''}" type="button" data-action="dictation-word" data-id="${escapeHtml(word.id)}" aria-pressed="${state.dictationWords.has(word.id)}"><span class="word-check-mark"></span><span class="word-check-text"><b>${escapeHtml(word.word)}</b><small>${escapeHtml(word.meaning || '')}</small></span></button>`).join('');
   return `<div class="setup-card">
     <div class="dictation-row"><span>间隔时间</span><div class="stepper"><button type="button" data-action="dictation-interval" data-delta="-1" aria-label="减少间隔">−</button><b>${interval} 秒</b><button type="button" data-action="dictation-interval" data-delta="1" aria-label="增加间隔">＋</button></div></div>
+    <div class="dictation-row dictation-lang-row"><span>报词语言</span><div class="source-tabs dictation-lang-tabs" role="group" aria-label="听写报词语言"><button class="source-tab ${state.dictationLang === 'en' ? 'active' : ''}" type="button" data-action="dictation-lang" data-lang="en" aria-pressed="${state.dictationLang === 'en'}">英文</button><button class="source-tab ${state.dictationLang === 'zh' ? 'active' : ''}" type="button" data-action="dictation-lang" data-lang="zh" aria-pressed="${state.dictationLang === 'zh'}">中文</button></div></div>
     <div class="source-tabs" role="group" aria-label="听写选词方式"><button class="source-tab ${source === 'day' ? 'active' : ''}" type="button" data-action="dictation-source" data-source="day" aria-pressed="${source === 'day'}">按学习日期</button><button class="source-tab ${source === 'free' ? 'active' : ''}" type="button" data-action="dictation-source" data-source="free" aria-pressed="${source === 'free'}">自由选择</button></div>
     ${source === 'day'
       ? `<div class="day-grid">${dayChips || '<p class="setup-empty">词库里还没有单词。</p>'}</div>`
@@ -6625,20 +6641,22 @@ function dictationView() {
     const rows = words.slice(0, session.index + 1).map((word, index) => `<li class="dictation-answer"><span>${index + 1}</span><div><b>${escapeHtml(word.word)}</b><small>${escapeHtml(word.meaning || '')}</small></div><button class="icon-button" type="button" data-action="speak" data-word="${escapeHtml(word.word)}" aria-label="朗读单词"><svg><use href="#i-volume"/></svg></button></li>`).join('');
     return `<section class="view review-view review-dictation">
       <div class="section-heading"><div><p class="eyebrow">DICTATION</p><h2>听写答案</h2></div><span class="review-counter">${words.length} 词</span></div>
-      <p class="dictation-done-tip">对照本子检查拼写，错词可以点喇叭再听一遍。</p>
+      <p class="dictation-done-tip">${session.lang === 'zh' ? '对照中文提示检查英文拼写，错词可点喇叭再听一遍。' : '对照本子检查拼写，错词可以点喇叭再听一遍。'}</p>
       <ol class="dictation-done-list">${rows}</ol>
       <div class="review-nav review-nav-single"><button class="primary-button" type="button" data-action="dictation-finish">完成<svg><use href="#i-chevron-right"/></svg></button></div>
     </section>`;
   }
   const total = session.ids.length;
+  const chineseMode = session.lang === 'zh';
+  const modeLabel = chineseMode ? '中文报词' : '英文报词';
   return `<section class="view review-view review-dictation">
-    <div class="section-heading"><div><p class="eyebrow">DICTATION · 听写</p><h2>纸上听写</h2></div><span class="review-counter">${session.index + 1} / ${total}</span></div>
+    <div class="section-heading"><div><p class="eyebrow">DICTATION · 听写</p><h2>纸上听写</h2></div><span class="review-counter">${modeLabel} · ${session.index + 1} / ${total}</span></div>
     <div class="progress-track"><span style="width:${Math.round((session.index + 1) / total * 100)}%"></span></div>
     <article class="flashcard dictation-card">
       <div class="flashcard-top"><span>${session.playing ? '自动播放中' : '已暂停'}</span><span class="dictation-speaker ${session.playing ? 'is-playing' : ''}"><svg><use href="#i-volume"/></svg></span></div>
       <div class="flashcard-body dictation-body">
         <p class="dictation-index">${session.index + 1}<small> / ${total}</small></p>
-        <p class="dictation-hint">认真听，写在本子上</p>
+        <p class="dictation-hint">${chineseMode ? '听中文释义，写出英文单词' : '认真听，写在本子上'}</p>
       </div>
     </article>
     <div class="dictation-row dictation-interval-row"><span>间隔时间</span><div class="stepper"><button type="button" data-action="dictation-interval" data-delta="-1" aria-label="减少间隔">−</button><b>${Math.round(session.interval / 1000)} 秒</b><button type="button" data-action="dictation-interval" data-delta="1" aria-label="增加间隔">＋</button></div></div>
@@ -7399,20 +7417,31 @@ function stopPronunciation() {
   if ('speechSynthesis' in window) speechSynthesis.cancel();
 }
 
-function speakWithBrowser(word) {
+function speakWithBrowser(text, lang = 'en-US') {
   if (!('speechSynthesis' in window)) {
     showToast('当前浏览器不支持语音朗读');
     return;
   }
+  const chinese = /^zh/i.test(lang);
   speechSynthesis.cancel();
-  const utterance = new SpeechSynthesisUtterance(word);
-  utterance.lang = 'en-US';
-  utterance.rate = 0.85;
+  const utterance = new SpeechSynthesisUtterance(text);
+  utterance.lang = lang;
+  utterance.rate = chinese ? 0.95 : 0.85;
   const voices = speechSynthesis.getVoices();
-  const voice = voices.find(item => /^en-US$/i.test(item.lang) && /Google|Microsoft|Samantha|Aria|Jenny/i.test(item.name))
-    || voices.find(item => /^en-US$/i.test(item.lang));
+  const voice = chinese
+    ? voices.find(item => /^zh(-|_)/i.test(item.lang) && /Xiaoxiao|Huihui|Tingting|Google 普通话|普通话|Chinese|Mandarin|Yu-?Ting|Mei-?Jia/i.test(item.name))
+      || voices.find(item => /^zh(-|_)/i.test(item.lang))
+    : voices.find(item => /^en-US$/i.test(item.lang) && /Google|Microsoft|Samantha|Aria|Jenny/i.test(item.name))
+      || voices.find(item => /^en-US$/i.test(item.lang));
   if (voice) utterance.voice = voice;
   speechSynthesis.speak(utterance);
+}
+
+function speakChinese(text) {
+  const value = String(text || '').trim();
+  if (!value) return;
+  stopPronunciation();
+  speakWithBrowser(value, 'zh-CN');
 }
 
 function speak(word) {
@@ -8076,6 +8105,10 @@ main.addEventListener('click', event => {
       }
     }
     render();
+  } else if (action === 'dictation-lang') {
+    state.dictationLang = button.dataset.lang === 'zh' ? 'zh' : 'en';
+    saveDictationSettings();
+    render();
   } else if (action === 'dictation-start') {
     startDictationSession();
   } else if (action === 'dictation-toggle') {
@@ -8275,7 +8308,7 @@ document.addEventListener('visibilitychange', () => {
   }
 });
 if ('serviceWorker' in navigator && location.protocol !== 'file:') {
-  window.addEventListener('load', () => navigator.serviceWorker.register('./sw.js?v=41').catch(error => console.warn('Service Worker 注册失败', error)));
+  window.addEventListener('load', () => navigator.serviceWorker.register('./sw.js?v=42').catch(error => console.warn('Service Worker 注册失败', error)));
 }
 
 </script>

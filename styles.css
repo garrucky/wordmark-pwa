@@ -338,6 +338,8 @@ svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width:
 .source-tab { flex: 1; min-height: 36px; border: 1px solid hsl(var(--paper-200)); border-radius: 10px; color: hsl(var(--ink-500)); background: hsl(var(--paper-100)); font-size: 12px; font-weight: 700; }
 .source-tab.active { border-color: hsl(var(--teal-600)); color: hsl(var(--teal-700)); background: hsl(var(--white)); }
 .dictation-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; color: hsl(var(--ink-600)); font-size: 13px; }
+.dictation-lang-tabs { flex: 0 0 auto; width: 150px; }
+.dictation-lang-tabs .source-tab { flex: 1; min-width: 0; }
 .stepper { display: flex; align-items: center; gap: 2px; padding: 2px; border: 1px solid hsl(var(--paper-200)); border-radius: 10px; background: hsl(var(--paper-100)); }
 .stepper button { width: 32px; min-height: 30px; border: 0; border-radius: 8px; color: hsl(var(--ink-700)); background: hsl(var(--white)); font-size: 15px; box-shadow: var(--shadow-sm); }
 .stepper b { min-width: 52px; text-align: center; font-size: 13px; }
