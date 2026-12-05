@@ -1220,7 +1220,7 @@ function libraryView() {
   const due = dueWords().length;
   const filters = [['all', '全部'], ['due', `待复习 ${due}`], ['learning', '学习中'], ['familiar', '熟悉'], ['mastered', '熟练']];
   return `<section class="view">
-    <div class="section-heading"><div><p class="eyebrow">YOUR COLLECTION</p><h2>我的词库</h2></div><button class="text-button" data-action="add">添加单词</button></div>
+    <div class="section-heading"><div><p class="eyebrow">YOUR COLLECTION</p><h2>我的词库</h2></div><div class="section-actions"><button class="text-button" data-action="open-paste">粘贴导入</button><button class="text-button" data-action="add">添加单词</button></div></div>
     <button class="textbook-entry" type="button" data-action="open-textbook"><span class="textbook-entry-icon"><svg><use href="#i-book"/></svg></span><span><strong>人教版英语 · 一年级起点</strong><small>一至六年级 · 按单元浏览与导入</small></span><svg class="row-arrow"><use href="#i-chevron-right"/></svg></button>
     <label class="search-box"><svg><use href="#i-search"/></svg><input id="librarySearch" type="search" placeholder="搜索单词、释义或笔记" value="${escapeHtml(state.search)}" autocomplete="off"></label>
     <div class="filter-row">${filters.map(([key, label]) => `<button class="filter-chip ${state.libraryFilter === key ? 'active' : ''}" data-action="filter" data-filter="${key}">${label}</button>`).join('')}</div>
@@ -2074,6 +2074,79 @@ function addSelectedWords() {
   showToast(`已添加 ${added.length} 个单词，释义已补充或正在获取`);
 }
 
+const PASTE_IMPORT_LIMIT = 100;
+
+function parsePasteWords(text) {
+  const existing = new Set(state.words.map(word => word.word.toLowerCase()));
+  const seen = new Set();
+  const words = [];
+  let skipped = 0;
+  String(text || '').split(/[\s,，、;；]+/).forEach(token => {
+    const raw = token.trim().replace(/[’]/g, "'").replace(/^[']+|[']+$/g, '');
+    if (!raw) return;
+    const word = raw.toLowerCase();
+    if (!/^[a-z][a-z'-]*$/.test(word) || word.length > 24) {
+      skipped += 1;
+      return;
+    }
+    if (seen.has(word) || existing.has(word)) {
+      skipped += 1;
+      return;
+    }
+    seen.add(word);
+    words.push(word);
+  });
+  return { words, skipped };
+}
+
+function openPasteModal() {
+  document.getElementById('pasteInput').value = '';
+  updatePastePreview();
+  document.getElementById('pasteModal').hidden = false;
+  document.body.style.overflow = 'hidden';
+  setTimeout(() => document.getElementById('pasteInput').focus(), 80);
+}
+
+function closePasteModal() {
+  document.getElementById('pasteModal').hidden = true;
+  document.body.style.overflow = '';
+}
+
+function updatePastePreview() {
+  const input = document.getElementById('pasteInput');
+  const confirm = document.getElementById('pasteConfirm');
+  const preview = document.getElementById('pastePreview');
+  if (!input || !confirm || !preview) return;
+  const { words, skipped } = parsePasteWords(input.value);
+  const targets = words.slice(0, PASTE_IMPORT_LIMIT);
+  confirm.disabled = !targets.length;
+  confirm.textContent = targets.length ? `导入 ${targets.length} 个单词` : '导入';
+  if (!input.value.trim()) {
+    preview.textContent = '输入后自动统计可导入数量';
+    return;
+  }
+  const overflow = words.length > PASTE_IMPORT_LIMIT ? `；超出 ${PASTE_IMPORT_LIMIT} 个的部分已截断` : '';
+  preview.textContent = `可导入 ${targets.length} 个，跳过 ${skipped} 个重复或无法识别的词${overflow}`;
+}
+
+function confirmPasteImport() {
+  const input = document.getElementById('pasteInput');
+  const { words } = parsePasteWords(input?.value || '');
+  const targets = words.slice(0, PASTE_IMPORT_LIMIT);
+  if (!targets.length) return;
+  const now = Date.now();
+  const added = targets.map(word => ({ id: uid(), word, phonetic: '', pos: '', meaning: '', exampleEn: '', exampleZh: '', learnedAt: now, status: 'learning', reviewStep: 0, nextReview: now + INTERVALS[0], source: 'paste', notes: '', history: [] }));
+  state.words.push(...added);
+  saveWords();
+  closePasteModal();
+  queueMeaningMaintenance(added);
+  state.route = 'library';
+  state.libraryFilter = 'all';
+  state.search = '';
+  render();
+  showToast(`已导入 ${added.length} 个单词，释义已补充或正在获取`);
+}
+
 function enqueueMeaning(id, options = {}) {
   const force = options === true || Boolean(options.force);
   const overrideLock = options === true ? false : Boolean(options.overrideLock);
@@ -2311,6 +2384,7 @@ main.addEventListener('click', event => {
   const action = button.dataset.action;
   if (action === 'route') navigate(button.dataset.route);
   else if (action === 'add') openWordModal();
+  else if (action === 'open-paste') openPasteModal();
   else if (action === 'detail') openWordDetail(button.dataset.id);
   else if (action === 'edit-detail') editWordDetail(button.dataset.id);
   else if (action === 'edit') openWordModal(button.dataset.id);
@@ -2450,6 +2524,10 @@ document.getElementById('wordForm').addEventListener('submit', submitWord);
 document.getElementById('fetchMeaningButton').addEventListener('click', () => retryWordMeaning(document.getElementById('wordId').value));
 document.getElementById('deleteWordButton').addEventListener('click', deleteWord);
 document.querySelector('[data-close-modal]').addEventListener('click', closeWordModal);
+document.getElementById('pasteInput').addEventListener('input', updatePastePreview);
+document.querySelector('[data-close-paste]').addEventListener('click', closePasteModal);
+document.querySelector('[data-action="confirm-paste"]').addEventListener('click', confirmPasteImport);
+document.getElementById('pasteModal').addEventListener('click', event => { if (event.target.id === 'pasteModal') closePasteModal(); });
 document.getElementById('wordModal').addEventListener('click', event => { if (event.target.id === 'wordModal') closeWordModal(); });
 document.querySelector('[data-close-word-detail]').addEventListener('click', closeWordDetail);
 document.getElementById('wordDetailModal').addEventListener('click', event => { if (event.target.id === 'wordDetailModal') closeWordDetail(); });
@@ -2552,5 +2630,5 @@ document.addEventListener('visibilitychange', () => {
   }
 });
 if ('serviceWorker' in navigator && location.protocol !== 'file:') {
-  window.addEventListener('load', () => navigator.serviceWorker.register('./sw.js?v=38').catch(error => console.warn('Service Worker 注册失败', error)));
+  window.addEventListener('load', () => navigator.serviceWorker.register('./sw.js?v=39').catch(error => console.warn('Service Worker 注册失败', error)));
 }
