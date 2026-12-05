@@ -596,6 +596,7 @@ svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width:
 .word-detail-example { padding: 13px 14px; border-left: 3px solid hsl(var(--gold-500)); border-radius: 0 12px 12px 0; background: hsl(var(--paper-50)); }
 .word-detail-example-en { margin: 0; color: hsl(var(--ink-800)); font-family: var(--font-serif); font-size: 15px; line-height: 1.65; white-space: pre-wrap; overflow-wrap: anywhere; }
 .word-detail-example-zh { margin: 7px 0 0; color: hsl(var(--ink-500)); font-size: 12px; line-height: 1.6; white-space: pre-wrap; }
+.word-detail-example-hint { margin: 7px 0 0; color: hsl(var(--ink-400)); font-size: 10px; line-height: 1.5; }
 .word-detail-empty { color: hsl(var(--ink-400)); font-size: 12px; font-weight: 450; line-height: 1.6; }
 .word-detail-meta { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px 16px; padding: 13px 19px; color: hsl(var(--ink-400)); background: hsl(var(--paper-50)); font-size: 10px; }
 .word-detail-loading { display: flex; align-items: center; gap: 9px; margin: 0; padding: 12px 19px; color: hsl(var(--ink-500)); font-size: 11px; }
@@ -5530,6 +5531,7 @@ const state = {
   deferredInstall: null,
   meaningPending: new Set(),
   meaningErrors: new Map(),
+  examplePending: new Set(),
   activeDetailId: null,
   detailList: [],
   detailPending: new Set(),
@@ -6882,7 +6884,13 @@ function wordDetailContent(word) {
     : word.meaning ? escapeHtml(word.meaning) : '<span class="word-detail-empty">暂未记录中文释义，可点击下方“编辑单词”补充。</span>';
   const meaningSource = !meaningPending && word.meaning ? meaningSourceLabel(word.meaningSource) : '';
   const definition = word.definitionEn ? escapeHtml(word.definitionEn) : '<span class="word-detail-empty">暂无英文详细释义。</span>';
-  const example = word.exampleEn ? `<p class="word-detail-example-en">${escapeHtml(word.exampleEn)}</p>${word.exampleZh ? `<p class="word-detail-example-zh">${escapeHtml(word.exampleZh)}</p>` : ''}` : '<span class="word-detail-empty">暂无例句。</span>';
+  const examplePending = state.examplePending.has(word.id);
+  const exampleZhPending = examplePending && word.exampleEn && !word.exampleZh;
+  const example = word.exampleEn
+    ? `<p class="word-detail-example-en">${escapeHtml(word.exampleEn)}</p>${word.exampleZh ? `<p class="word-detail-example-zh">${escapeHtml(word.exampleZh)}</p>` : ''}${exampleZhPending ? '<p class="word-detail-example-hint">中文例句翻译中…</p>' : ''}${word.exampleSource === 'template' ? '<p class="word-detail-example-hint">例句为自动生成，仅供参考。</p>' : ''}`
+    : examplePending
+      ? '<span class="word-detail-empty">正在补充例句…</span>'
+      : '<span class="word-detail-empty">暂无例句。</span>';
   const nextReview = new Intl.DateTimeFormat('zh-CN', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false }).format(new Date(word.nextReview || word.learnedAt || Date.now()));
   return `${wordDetailNav(word)}<article class="word-detail-card">
     <div class="word-detail-hero">
@@ -6975,6 +6983,8 @@ async function enrichWordDetails(id) {
     const response = await fetch(`https://api.dictionaryapi.dev/api/v2/entries/en/${encodeURIComponent(word.word)}`, { signal: AbortSignal.timeout(7000) });
     if (response.status === 404) {
       word.detailCheckedAt = Date.now();
+      word.exampleCheckedAt = word.exampleCheckedAt || Date.now();
+      applyExampleTemplate(word);
       saveWords();
       return;
     }
@@ -6984,9 +6994,16 @@ async function enrichWordDetails(id) {
     if (!word.phonetic && fields.phonetic) { word.phonetic = fields.phonetic; }
     if (!word.pos && fields.pos) { word.pos = fields.pos; }
     if (!word.definitionEn && fields.definition) { word.definitionEn = fields.definition; }
-    if (!word.exampleEn && fields.example) { word.exampleEn = fields.example; }
+    if ((!word.exampleEn || word.exampleSource === 'template') && fields.example) {
+      word.exampleEn = fields.example;
+      word.exampleSource = 'dictionaryapi';
+      word.exampleZh = '';
+      word.exampleZhSource = '';
+    }
     word.detailCheckedAt = Date.now();
+    word.exampleCheckedAt = Date.now();
     saveWords();
+    if (needsExampleWork(word)) enqueueMeaning(word.id, { ensureExample: true });
   } catch (error) {
     console.warn('补充单词详情失败', error.code || 'unavailable');
   } finally {
@@ -7118,14 +7135,28 @@ function submitWord(event) {
   if (id) {
     const word = state.words.find(item => item.id === id);
     const previousMeaning = word.meaning;
+    const previousExampleEn = word.exampleEn;
+    const previousExampleZh = word.exampleZh;
     Object.assign(word, values);
     if (values.meaning && values.meaning !== previousMeaning) {
       word.meaningEdited = true;
       word.meaningSource = 'manual';
       word.meaningVersion = MEANING_PIPELINE_VERSION;
     }
+    if (values.exampleEn && (values.exampleEn !== previousExampleEn || word.exampleSource === 'template')) {
+      word.exampleSource = 'manual';
+    }
+    if (!values.exampleEn) {
+      word.exampleSource = '';
+      word.exampleCheckedAt = 0;
+    }
+    if (values.exampleZh && (values.exampleZh !== previousExampleZh || word.exampleZhSource === 'template')) {
+      word.exampleZhSource = 'manual';
+    }
+    if (!values.exampleZh) word.exampleZhSource = '';
     state.meaningErrors.delete(word.id);
     if (!word.meaning && canAutoFetchMeaning(word)) enqueueMeaning(word.id);
+    else if (needsExampleWork(word)) enqueueMeaning(word.id, { ensureExample: true });
     showToast('单词已更新');
   } else {
     const word = { id: uid(), ...values, learnedAt: now, status: 'learning', reviewStep: 0, nextReview: now + INTERVALS[0], source: 'manual', history: [] };
@@ -7134,8 +7165,11 @@ function submitWord(event) {
       word.meaningSource = 'manual';
       word.meaningVersion = MEANING_PIPELINE_VERSION;
     }
+    if (word.exampleEn) word.exampleSource = 'manual';
+    if (word.exampleZh) word.exampleZhSource = 'manual';
     state.words.push(word);
     if (!word.meaning) enqueueMeaning(word.id);
+    else if (needsExampleWork(word)) enqueueMeaning(word.id, { ensureExample: true });
     showToast('已加入词库，20 分钟后首次复习');
   }
   saveWords();
@@ -7664,22 +7698,26 @@ function confirmPasteImport() {
 function enqueueMeaning(id, options = {}) {
   const force = options === true || Boolean(options.force);
   const overrideLock = options === true ? false : Boolean(options.overrideLock);
+  const ensureExample = options !== true && Boolean(options.ensureExample);
   const word = state.words.find(item => item.id === id);
-  if (!word || state.meaningPending.has(id)) return;
-  if (word.meaning && !force) return;
-  if (!word.meaning && !overrideLock && !canAutoFetchMeaning(word)) return;
-  if (word.meaning && force && !overrideLock && !canAutoRefreshMeaning(word)) return;
-  state.meaningErrors.delete(id);
-  if (applyKnownDictionary(word, { force, overrideLock })) {
-    saveWords();
-    return;
+  if (!word || state.meaningPending.has(id) || state.examplePending.has(id)) return;
+  if (ensureExample && word.meaning && !force) {
+    if (!needsExampleWork(word)) return;
+  } else {
+    if (word.meaning && !force) return;
+    if (!word.meaning && !overrideLock && !canAutoFetchMeaning(word)) return;
+    if (word.meaning && force && !overrideLock && !canAutoRefreshMeaning(word)) return;
   }
+  state.meaningErrors.delete(id);
+  if (applyKnownDictionary(word, { force, overrideLock })) saveWords();
   if (!navigator.onLine) {
     if (!word.meaning) state.meaningErrors.set(id, 'offline');
+    if (applyExampleTemplate(word)) { saveWords(); render(); }
     return;
   }
-  state.meaningPending.add(id);
-  enrichmentQueue.push({ id, force, overrideLock });
+  const pendingSet = ensureExample && word.meaning && !force ? state.examplePending : state.meaningPending;
+  pendingSet.add(id);
+  enrichmentQueue.push({ id, force, overrideLock, ensureExample });
   runMeaningQueue();
 }
 
@@ -7699,6 +7737,7 @@ async function runMeaningQueue() {
         console.warn('补充中文释义失败', code);
       }
       state.meaningPending.delete(task.id);
+      state.examplePending.delete(task.id);
       render();
       if (state.activeDetailId === task.id) renderWordDetail();
       await new Promise(resolve => setTimeout(resolve, 200));
@@ -7776,9 +7815,76 @@ function parseDictionaryApiEntry(entry, preferredPos = '') {
     pos: normalizePartOfSpeech(selectedMeaning?.partOfSpeech || ''),
     definition: definitions.find(item => item.definition)?.definition
       || allDefinitions.find(item => item.definition)?.definition || '',
-    example: definitions.find(item => item.example)?.example
-      || allDefinitions.find(item => item.example)?.example || '',
+    example: pickDefinitionExample(definitions) || pickDefinitionExample(allDefinitions),
   };
+}
+
+function exampleSentenceScore(text) {
+  const value = String(text || '').trim();
+  const wordCount = value.split(/\s+/).length;
+  let score = wordCount >= 4 ? 2 : 0;
+  if (wordCount >= 6) score += 1;
+  if (/[.!?]$/.test(value)) score += 3;
+  if (value.length >= 12 && value.length <= 90) score += 1;
+  if (value.length > 120) score -= 2;
+  return score;
+}
+
+function pickDefinitionExample(definitions) {
+  const examples = definitions
+    .map(item => item?.example)
+    .filter(item => typeof item === 'string' && item.trim());
+  if (!examples.length) return '';
+  return examples.sort((a, b) => exampleSentenceScore(b) - exampleSentenceScore(a))[0].trim();
+}
+
+const EXAMPLE_TEMPLATES = {
+  'n.': { en: word => `I can see the ${word} in the picture.`, zh: (word, meaning) => `我能在这幅图里看见${meaning}。` },
+  'v.': { en: word => `I like to ${word} with my friends.`, zh: (word, meaning) => `我喜欢和朋友们一起${meaning}。` },
+  'adj.': { en: word => `The story is very ${word}.`, zh: (word, meaning) => `这个故事非常${meaning}。` },
+  'adv.': { en: word => `Please say it ${word}.`, zh: (word, meaning) => `请${meaning}说出来。` },
+  'other': { en: word => `We can use "${word}" in this sentence.`, zh: word => `我们可以在句子里用到“${word}”。` },
+};
+
+function templatePosKey(word) {
+  const pos = String(word.pos || '').trim().toLowerCase();
+  if (pos.startsWith('n')) return 'n.';
+  if (pos.startsWith('v')) return 'v.';
+  if (pos.startsWith('adj')) return 'adj.';
+  if (pos.startsWith('adv')) return 'adv.';
+  return 'other';
+}
+
+function meaningFragment(word) {
+  const first = String(word.meaning || '')
+    .split(/[，,；;、/]/)[0]
+    .trim()
+    .replace(/[。.!！?？]+$/, '')
+    .replace(/[的地]$/, '');
+  return first.slice(0, 12) || word.word;
+}
+
+function applyExampleTemplate(word) {
+  if (!word || word.exampleEn) return false;
+  const template = EXAMPLE_TEMPLATES[templatePosKey(word)];
+  const meaning = meaningFragment(word);
+  word.exampleEn = template.en(word.word);
+  word.exampleZh = template.zh(word.word, meaning);
+  word.exampleSource = 'template';
+  word.exampleZhSource = 'template';
+  return true;
+}
+
+function needsExampleWork(word) {
+  if (!word.exampleZh) return true;
+  if (!word.exampleEn) {
+    const retryWindow = word.exampleSource === 'template' ? DAY : 30 * DAY;
+    return !word.exampleCheckedAt || Date.now() - Number(word.exampleCheckedAt) > retryWindow;
+  }
+  if (word.exampleSource === 'template') {
+    return !word.exampleCheckedAt || Date.now() - Number(word.exampleCheckedAt) > DAY;
+  }
+  return false;
 }
 
 function contextualMeaningSource(word) {
@@ -7791,24 +7897,43 @@ function contextualMeaningSource(word) {
 async function enrichWord(id, wordText, { force = false, overrideLock = false } = {}) {
   const target = state.words.find(item => item.id === id);
   if (!target) return;
-  if (applyKnownDictionary(target, { force, overrideLock })) {
-    saveWords();
-    return;
-  }
-  let changed = false;
-  if (navigator.onLine) {
+  let changed = applyKnownDictionary(target, { force, overrideLock });
+  if (changed) saveWords();
+  if (navigator.onLine && (!target.meaning || force || !target.exampleEn || target.exampleSource === 'template')) {
+    let dictChecked = false;
     try {
       const response = await fetch(`https://api.dictionaryapi.dev/api/v2/entries/en/${encodeURIComponent(wordText)}`, { signal: AbortSignal.timeout(7000) });
+      if (response.ok || response.status === 404) dictChecked = true;
       if (response.ok) {
         const data = await response.json();
         const fields = parseDictionaryApiEntry(Array.isArray(data) ? data[0] : null, target.pos);
         if (!target.phonetic && fields.phonetic) { target.phonetic = fields.phonetic; changed = true; }
         if (!target.pos && fields.pos) { target.pos = fields.pos; changed = true; }
         if (!target.definitionEn && fields.definition) { target.definitionEn = fields.definition; changed = true; }
-        if (!target.exampleEn && fields.example) { target.exampleEn = fields.example; changed = true; }
+        if ((!target.exampleEn || target.exampleSource === 'template') && fields.example) {
+          target.exampleEn = fields.example;
+          target.exampleSource = 'dictionaryapi';
+          target.exampleZh = '';
+          target.exampleZhSource = '';
+          changed = true;
+        }
       }
     } catch (error) {
       console.warn('英文词典补充失败', error.code || 'unavailable');
+    }
+    if (dictChecked) {
+      target.exampleCheckedAt = Date.now();
+      changed = true;
+    }
+  }
+  if (!target.exampleEn && applyExampleTemplate(target)) changed = true;
+  if (target.exampleEn && !target.exampleZh && navigator.onLine) {
+    try {
+      target.exampleZh = await translateToChinese(target.exampleEn);
+      target.exampleZhSource = 'translated';
+      changed = true;
+    } catch (error) {
+      console.warn('中文例句翻译失败', error.code || 'unavailable');
     }
   }
 
@@ -8118,6 +8243,7 @@ function queueMeaningMaintenance(words = state.words) {
   words.forEach(word => {
     if (!word.meaning && canAutoFetchMeaning(word)) enqueueMeaning(word.id);
     else if (shouldAutoRefreshMeaning(word)) enqueueMeaning(word.id, { force: true });
+    else if (needsExampleWork(word)) enqueueMeaning(word.id, { ensureExample: true });
   });
 }
 
@@ -8149,7 +8275,7 @@ document.addEventListener('visibilitychange', () => {
   }
 });
 if ('serviceWorker' in navigator && location.protocol !== 'file:') {
-  window.addEventListener('load', () => navigator.serviceWorker.register('./sw.js?v=40').catch(error => console.warn('Service Worker 注册失败', error)));
+  window.addEventListener('load', () => navigator.serviceWorker.register('./sw.js?v=41').catch(error => console.warn('Service Worker 注册失败', error)));
 }
 
 </script>

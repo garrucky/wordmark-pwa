@@ -588,6 +588,7 @@ svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width:
 .word-detail-example { padding: 13px 14px; border-left: 3px solid hsl(var(--gold-500)); border-radius: 0 12px 12px 0; background: hsl(var(--paper-50)); }
 .word-detail-example-en { margin: 0; color: hsl(var(--ink-800)); font-family: var(--font-serif); font-size: 15px; line-height: 1.65; white-space: pre-wrap; overflow-wrap: anywhere; }
 .word-detail-example-zh { margin: 7px 0 0; color: hsl(var(--ink-500)); font-size: 12px; line-height: 1.6; white-space: pre-wrap; }
+.word-detail-example-hint { margin: 7px 0 0; color: hsl(var(--ink-400)); font-size: 10px; line-height: 1.5; }
 .word-detail-empty { color: hsl(var(--ink-400)); font-size: 12px; font-weight: 450; line-height: 1.6; }
 .word-detail-meta { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px 16px; padding: 13px 19px; color: hsl(var(--ink-400)); background: hsl(var(--paper-50)); font-size: 10px; }
 .word-detail-loading { display: flex; align-items: center; gap: 9px; margin: 0; padding: 12px 19px; color: hsl(var(--ink-500)); font-size: 11px; }
