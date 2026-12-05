@@ -398,15 +398,17 @@ svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width:
 .review-active .toast { bottom: calc(176px + env(safe-area-inset-bottom)); }
 .review-active .phone-shell { height: 100vh; height: 100dvh; min-height: 0; overflow: hidden; }
 .review-active .app-main { height: 100vh; height: 100dvh; min-height: 0; padding-bottom: calc(82px + env(safe-area-inset-bottom)); overflow: hidden; }
-.review-view { display: flex; flex-direction: column; gap: 12px; height: 100%; min-height: 0; overflow: hidden; touch-action: none; overscroll-behavior: none; }
+.review-view { --flashcard-pad: clamp(14px, 2.4vh, 20px); --flashcard-body-pad: 4px; display: flex; flex-direction: column; gap: 12px; height: 100%; min-height: 0; overflow: hidden; touch-action: none; overscroll-behavior: none; }
 .review-view .section-heading { flex: 0 0 auto; align-items: center; }
 .review-empty { justify-content: center; }
 .review-empty .empty-state { width: 100%; padding: 30px 22px; }
 .review-view .review-summary { flex: 0 0 auto; padding: 12px 16px; }
 .review-view .review-summary strong { font-size: 26px; }
 .review-view .progress-track { flex: 0 0 6px; }
-.review-view .flashcard { flex: 1 1 auto; min-height: 0; padding: clamp(14px, 2.4vh, 20px); }
-.review-view .flashcard-body { min-height: 0; padding: clamp(8px, 1.8vh, 18px) 4px; overflow: hidden; }
+.review-view .flashcard { flex: 1 1 auto; min-height: 0; padding: var(--flashcard-pad); }
+.review-view .flashcard-body { min-height: 0; padding: clamp(8px, 1.8vh, 18px) var(--flashcard-body-pad); overflow: hidden; }
+.review-view .letter-card .flashcard-body { overflow: visible; }
+.review-view .letter-card::before { display: none; }
 .review-view .flashcard-word { font-size: clamp(34px, 9vw, 48px); }
 .review-view .answer-panel { margin-top: 18px; padding-top: 16px; }
 .review-view .answer-meaning { display: -webkit-box; overflow: hidden; font-size: clamp(20px, 5vw, 28px); line-height: 1.45; -webkit-box-orient: vertical; -webkit-line-clamp: 4; }
@@ -484,10 +486,10 @@ svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width:
 .letter-answer { margin: 0; color: hsl(153 72% 52%); font-size: 13px; font-weight: 700; line-height: 1.4; text-align: center; }
 .letter-answer-word { font-family: var(--font-serif); letter-spacing: -.02em; text-transform: lowercase; }
 .letter-answer-gap { color: hsl(var(--gold-500)); text-decoration: underline; text-underline-offset: 3px; }
-.virtual-keyboard { display: grid; gap: 6px; width: 100%; margin-top: 2px; }
-.keyboard-row { display: flex; gap: 5px; }
-.virtual-keyboard .key { flex: 1 1 0; min-width: 0; min-height: 44px; padding: 0; border: 2px solid hsl(var(--paper-100)); border-radius: 9px; color: hsl(var(--ink-800)); background: hsl(var(--white)); font-family: var(--font-serif); font-size: 16px; font-weight: 700; text-transform: lowercase; touch-action: manipulation; user-select: none; -webkit-touch-callout: none; }
-.virtual-keyboard .key-delete { flex: 1.6 1 0; font-family: inherit; font-size: 12px; text-transform: none; }
+.virtual-keyboard { display: grid; gap: 5px; width: calc(100% + 2 * (var(--flashcard-pad, 20px) + var(--flashcard-body-pad, 4px))); margin-top: 2px; margin-left: calc(-1 * (var(--flashcard-pad, 20px) + var(--flashcard-body-pad, 4px))); }
+.keyboard-row { display: flex; gap: 4px; }
+.virtual-keyboard .key { flex: 1 1 0; min-width: 0; min-height: 46px; padding: 0; border: 2px solid hsl(var(--paper-100)); border-radius: 9px; color: hsl(var(--ink-800)); background: hsl(var(--white)); font-family: var(--font-serif); font-size: 17px; font-weight: 700; text-transform: lowercase; touch-action: manipulation; user-select: none; -webkit-touch-callout: none; }
+.virtual-keyboard .key-delete { flex: 1.5 1 0; font-family: inherit; font-size: 12px; text-transform: none; }
 .virtual-keyboard .key:active:not(:disabled) { background: hsl(var(--teal-50)); }
 .virtual-keyboard .key:disabled { opacity: .45; cursor: default; }
 .word-detail-nav { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 12px; }
@@ -742,15 +744,18 @@ svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width:
   .calendar-card { padding: 11px; }
   .calendar-weekdays, .calendar-grid { gap: 4px; }
   .calendar-day { min-height: 52px; }
-  .virtual-keyboard .key { min-height: 42px; font-size: 15px; border-radius: 8px; }
+  .review-view { --flashcard-pad: 16px; }
+  .virtual-keyboard { gap: 4px; }
+  .keyboard-row { gap: 3px; }
+  .virtual-keyboard .key { min-height: 44px; font-size: 16px; border-radius: 8px; }
   .virtual-keyboard .key-delete { font-size: 11px; }
 }
 @media (max-height: 700px) {
   .review-view { gap: 8px; }
   .review-view .review-summary { padding: 8px 14px; }
   .review-view .review-summary strong { font-size: 23px; }
-  .review-view .flashcard { padding: 15px; }
-  .review-view .flashcard-body { padding: 10px 2px; }
+  .review-view { --flashcard-pad: 15px; --flashcard-body-pad: 2px; }
+  .review-view .flashcard-body { padding-block: 10px; }
   .review-view .flashcard-word { font-size: clamp(30px, 8vw, 42px); }
   .review-view .flashcard-phonetic { margin-top: 8px; }
   .review-view .answer-panel { margin-top: 10px; padding-top: 10px; }
@@ -760,19 +765,20 @@ svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width:
   .review-view .meaning-actions { margin-top: 8px; }
   .review-view .meaning-error { margin-top: 5px; font-size: 10px; }
   .review-view .rating-button { min-height: 48px; }
-  .virtual-keyboard { gap: 5px; }
-  .virtual-keyboard .key { min-height: 38px; }
+  .virtual-keyboard { gap: 4px; }
+  .virtual-keyboard .key { min-height: 40px; }
   .dictation-index { font-size: clamp(48px, 14vw, 72px); }
   .dictation-controls .secondary-button { min-height: 38px; }
   .setup-card { padding: 12px; gap: 9px; }
   .mode-card { padding: 8px 4px; }
 }
 @media (max-height: 520px) {
-  .review-view { gap: 7px; }
+  .review-view { --flashcard-pad: 12px; gap: 7px; }
   .review-view .section-heading .eyebrow, .review-view .review-summary, .review-view .progress-track { display: none; }
   .review-view .section-heading h2 { font-size: 19px; }
-  .review-view .flashcard { padding: 12px; }
-  .review-view .flashcard-body { padding: 6px 2px; }
+
+  .review-view { --flashcard-body-pad: 2px; }
+  .review-view .flashcard-body { padding-block: 6px; }
   .review-view .flashcard-word { font-size: clamp(28px, 7vw, 38px); }
   .review-view .flashcard-phonetic { margin-top: 6px; }
   .review-view .answer-panel { margin-top: 8px; padding-top: 8px; }
@@ -782,9 +788,9 @@ svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width:
   .letter-card .flashcard-body { gap: 6px; }
   .choice-missing-word { font-size: clamp(24px, 6vw, 32px); }
   .letter-answer { font-size: 11px; }
-  .virtual-keyboard { gap: 4px; }
+  .virtual-keyboard { gap: 3px; }
   .keyboard-row { gap: 3px; }
-  .virtual-keyboard .key { min-height: 32px; font-size: 14px; }
+  .virtual-keyboard .key { min-height: 34px; font-size: 15px; }
   .dictation-index { font-size: 44px; }
   .dictation-hint { display: none; }
   .dictation-controls .secondary-button { min-height: 34px; font-size: 12px; }
@@ -8697,7 +8703,7 @@ document.addEventListener('visibilitychange', () => {
   }
 });
 if ('serviceWorker' in navigator && location.protocol !== 'file:') {
-  window.addEventListener('load', () => navigator.serviceWorker.register('./sw.js?v=46').catch(error => console.warn('Service Worker 注册失败', error)));
+  window.addEventListener('load', () => navigator.serviceWorker.register('./sw.js?v=47').catch(error => console.warn('Service Worker 注册失败', error)));
 }
 
 </script>

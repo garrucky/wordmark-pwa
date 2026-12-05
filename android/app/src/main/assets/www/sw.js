@@ -1,10 +1,10 @@
-const CACHE_NAME = 'wordmark-shell-v46';
+const CACHE_NAME = 'wordmark-shell-v47';
 const AUDIO_CACHE_NAME = 'wordmark-pronunciation-v1';
 const APP_SHELL = [
   './',
   './index.html',
-  './styles.css?v=34',
-  './app.js?v=44',
+  './styles.css?v=35',
+  './app.js?v=45',
   './vendor/html2pdf.bundle.min.js?v=1',
   './vendor/dictionary-zh.js?v=4',
   './vendor/syllables.js',
