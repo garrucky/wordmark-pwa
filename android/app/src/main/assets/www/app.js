@@ -1211,12 +1211,16 @@ function reviewCard(word) {
 const QWERTY_ROWS = ['qwertyuiop', 'asdfghjkl', 'zxcvbnm'];
 
 function letterGapPrompt(choices, typed, answered, isCorrect) {
-  const display = String(choices.display || '');
+  const display = Array.from(String(choices.display || ''));
   const gapStart = Number(choices.gapStart || 0);
   const gapLength = Number(choices.gapLength || 0);
-  const before = display.slice(0, gapStart);
-  const after = display.slice(gapStart + gapLength);
-  const slots = Array.from({ length: gapLength }, (_, position) => {
+  const cells = display.map((char, index) => {
+    if (index < gapStart || index >= gapStart + gapLength) {
+      return char.trim()
+        ? `<span class="letter-fixed">${escapeHtml(char)}</span>`
+        : '<span class="letter-space" aria-hidden="true"></span>';
+    }
+    const position = index - gapStart;
     const letter = answered && isCorrect ? choices.answer[position] : String(typed[position] || '');
     const classes = ['letter-slot'];
     classes.push(letter ? 'is-filled' : 'is-empty');
@@ -1227,7 +1231,7 @@ function letterGapPrompt(choices, typed, answered, isCorrect) {
     }
     return `<span class="${classes.join(' ')}">${escapeHtml(letter)}</span>`;
   }).join('');
-  return `<h3 class="choice-missing-word"><span class="letter-static">${escapeHtml(before)}</span>${slots}<span class="letter-static">${escapeHtml(after)}</span></h3>`;
+  return `<h3 class="choice-missing-word letter-slots" role="group" aria-label="单词填空，${gapLength} 个字母待填">${cells}</h3>`;
 }
 
 function letterCorrectAnswerLine(choices) {
@@ -3172,5 +3176,5 @@ document.addEventListener('visibilitychange', () => {
   }
 });
 if ('serviceWorker' in navigator && location.protocol !== 'file:') {
-  window.addEventListener('load', () => navigator.serviceWorker.register('./sw.js?v=48').catch(error => console.warn('Service Worker 注册失败', error)));
+  window.addEventListener('load', () => navigator.serviceWorker.register('./sw.js?v=49').catch(error => console.warn('Service Worker 注册失败', error)));
 }

@@ -479,19 +479,22 @@ svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width:
 .choice-option.is-correct.is-wrong { border-color: hsl(var(--coral-500)); background: hsl(var(--coral-500)); box-shadow: 0 0 0 3px hsl(var(--coral-500) / .2); }
 .choice-hint, .choice-unready { margin: 6px 0 0; color: hsl(var(--paper-200) / .58); font-size: 11px; line-height: 1.55; text-align: center; }
 .letter-card .flashcard-body { align-content: space-between; justify-content: stretch; justify-items: stretch; gap: 10px; }
-.letter-static { letter-spacing: .02em; }
-.letter-slot { display: inline-block; min-width: .62em; margin: 0 1px; border-bottom: 2px solid hsl(var(--paper-200)); border-radius: 4px; color: hsl(var(--white)); text-align: center; }
+.letter-slots { display: flex; flex-wrap: nowrap; align-items: center; justify-content: center; gap: clamp(4px, 1.3vw, 8px); letter-spacing: 0; }
+.letter-fixed { display: grid; flex: 0 1 auto; min-width: 0; place-items: center; padding: 0 .02em; color: hsl(var(--white)); }
+.letter-space { flex: 0 0 auto; width: .45em; }
+.letter-slot { display: grid; flex: 0 1 auto; place-items: center; width: clamp(24px, 7.4vw, 42px); min-width: 0; height: clamp(38px, 11.6vw, 54px); border: 1px dashed hsl(var(--white) / .26); border-radius: 12px; background: hsl(var(--white) / .06); color: hsl(var(--gold-500)); }
 .letter-slot.is-empty { color: transparent; }
-.letter-slot.is-correct { border-bottom-color: hsl(153 72% 36%); background: hsl(153 72% 36%); }
-.letter-slot.is-wrong { border-bottom-color: hsl(var(--coral-500)); background: hsl(var(--coral-500)); }
+.letter-slot.is-filled:not(.is-correct):not(.is-wrong) { border: 1px solid hsl(var(--teal-600)); background: hsl(var(--teal-600) / .24); color: hsl(var(--white)); }
+.letter-slot.is-correct { border: 1px solid hsl(153 72% 36%); background: hsl(153 72% 36%); color: hsl(var(--white)); }
+.letter-slot.is-wrong { border: 1px solid hsl(var(--coral-500)); background: hsl(var(--coral-500)); color: hsl(var(--white)); }
 .letter-answer { margin: 0; color: hsl(153 72% 52%); font-size: 13px; font-weight: 700; line-height: 1.4; text-align: center; }
 .letter-answer-word { font-family: var(--font-serif); letter-spacing: -.02em; text-transform: lowercase; }
 .letter-answer-gap { color: hsl(var(--gold-500)); text-decoration: underline; text-underline-offset: 3px; }
-.virtual-keyboard { display: grid; gap: 5px; width: calc(100% + 2 * (var(--flashcard-pad, 20px) + var(--flashcard-body-pad, 4px))); margin-top: 2px; margin-left: calc(-1 * (var(--flashcard-pad, 20px) + var(--flashcard-body-pad, 4px))); }
-.keyboard-row { display: flex; gap: 4px; }
-.virtual-keyboard .key { flex: 1 1 0; min-width: 0; min-height: 46px; padding: 0; border: 2px solid hsl(var(--paper-100)); border-radius: 9px; color: hsl(var(--ink-800)); background: hsl(var(--white)); font-family: var(--font-serif); font-size: 17px; font-weight: 700; text-transform: lowercase; touch-action: manipulation; user-select: none; -webkit-touch-callout: none; }
-.virtual-keyboard .key-delete { flex: 1.5 1 0; font-family: inherit; font-size: 12px; text-transform: none; }
-.virtual-keyboard .key:active:not(:disabled) { background: hsl(var(--teal-50)); }
+.virtual-keyboard { display: grid; gap: 7px; width: calc(100% + 2 * (var(--flashcard-pad, 20px) + var(--flashcard-body-pad, 4px))); margin-top: 2px; margin-left: calc(-1 * (var(--flashcard-pad, 20px) + var(--flashcard-body-pad, 4px))); }
+.keyboard-row { display: flex; gap: 7px; }
+.virtual-keyboard .key { flex: 1 1 0; min-width: 0; min-height: 54px; padding: 0; border: 0; border-radius: 12px; color: hsl(var(--ink-900)); background: linear-gradient(180deg, hsl(var(--white)), hsl(var(--paper-100))); box-shadow: 0 2px 0 hsl(var(--ink-900) / .34); font-family: var(--font-serif); font-size: 21px; font-weight: 700; text-transform: lowercase; touch-action: manipulation; user-select: none; -webkit-touch-callout: none; }
+.virtual-keyboard .key-delete { flex: 1.5 1 0; background: hsl(var(--gold-100)); color: hsl(var(--ink-800)); font-family: inherit; font-size: 13px; font-weight: 750; text-transform: none; }
+.virtual-keyboard .key:active:not(:disabled) { transform: translateY(2px); background: linear-gradient(180deg, hsl(var(--teal-50)), hsl(var(--teal-100))); box-shadow: 0 0 0 hsl(var(--ink-900) / .34); }
 .virtual-keyboard .key:disabled { opacity: .45; cursor: default; }
 .word-detail-nav { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 12px; }
 .detail-nav-button { min-height: 40px; padding: 0 13px; font-size: 12px; }
@@ -746,9 +749,9 @@ svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width:
   .calendar-weekdays, .calendar-grid { gap: 4px; }
   .calendar-day { min-height: 52px; }
   .review-view { --flashcard-pad: 16px; --page-pad: 15px; }
-  .virtual-keyboard { gap: 4px; }
-  .keyboard-row { gap: 3px; }
-  .virtual-keyboard .key { min-height: 44px; font-size: 16px; border-radius: 8px; }
+  .virtual-keyboard { gap: 5px; }
+  .keyboard-row { gap: 4px; }
+  .virtual-keyboard .key { min-height: 46px; font-size: 18px; border-radius: 10px; }
   .virtual-keyboard .key-delete { font-size: 11px; }
 }
 @media (max-height: 700px) {
@@ -766,8 +769,9 @@ svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width:
   .review-view .meaning-actions { margin-top: 8px; }
   .review-view .meaning-error { margin-top: 5px; font-size: 10px; }
   .review-view .rating-button { min-height: 48px; }
-  .virtual-keyboard { gap: 4px; }
-  .virtual-keyboard .key { min-height: 40px; }
+  .virtual-keyboard { gap: 5px; }
+  .virtual-keyboard .key { min-height: 44px; }
+  .keyboard-row { gap: 4px; }
   .dictation-index { font-size: clamp(48px, 14vw, 72px); }
   .dictation-controls .secondary-button { min-height: 38px; }
   .setup-card { padding: 12px; gap: 9px; }
@@ -787,11 +791,12 @@ svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width:
   .review-view .answer-definition, .review-view .answer-example, .review-view .answer-example-zh { -webkit-line-clamp: 2; }
   .review-view .meaning-actions { margin-top: 6px; }
   .letter-card .flashcard-body { gap: 6px; }
+  .letter-slot { height: 34px; border-radius: 9px; }
   .choice-missing-word { font-size: clamp(24px, 6vw, 32px); }
   .letter-answer { font-size: 11px; }
   .virtual-keyboard { gap: 3px; }
   .keyboard-row { gap: 3px; }
-  .virtual-keyboard .key { min-height: 34px; font-size: 15px; }
+  .virtual-keyboard .key { min-height: 34px; font-size: 16px; border-radius: 9px; }
   .dictation-index { font-size: 44px; }
   .dictation-hint { display: none; }
   .dictation-controls .secondary-button { min-height: 34px; font-size: 12px; }
@@ -6743,12 +6748,16 @@ function reviewCard(word) {
 const QWERTY_ROWS = ['qwertyuiop', 'asdfghjkl', 'zxcvbnm'];
 
 function letterGapPrompt(choices, typed, answered, isCorrect) {
-  const display = String(choices.display || '');
+  const display = Array.from(String(choices.display || ''));
   const gapStart = Number(choices.gapStart || 0);
   const gapLength = Number(choices.gapLength || 0);
-  const before = display.slice(0, gapStart);
-  const after = display.slice(gapStart + gapLength);
-  const slots = Array.from({ length: gapLength }, (_, position) => {
+  const cells = display.map((char, index) => {
+    if (index < gapStart || index >= gapStart + gapLength) {
+      return char.trim()
+        ? `<span class="letter-fixed">${escapeHtml(char)}</span>`
+        : '<span class="letter-space" aria-hidden="true"></span>';
+    }
+    const position = index - gapStart;
     const letter = answered && isCorrect ? choices.answer[position] : String(typed[position] || '');
     const classes = ['letter-slot'];
     classes.push(letter ? 'is-filled' : 'is-empty');
@@ -6759,7 +6768,7 @@ function letterGapPrompt(choices, typed, answered, isCorrect) {
     }
     return `<span class="${classes.join(' ')}">${escapeHtml(letter)}</span>`;
   }).join('');
-  return `<h3 class="choice-missing-word"><span class="letter-static">${escapeHtml(before)}</span>${slots}<span class="letter-static">${escapeHtml(after)}</span></h3>`;
+  return `<h3 class="choice-missing-word letter-slots" role="group" aria-label="单词填空，${gapLength} 个字母待填">${cells}</h3>`;
 }
 
 function letterCorrectAnswerLine(choices) {
@@ -8704,7 +8713,7 @@ document.addEventListener('visibilitychange', () => {
   }
 });
 if ('serviceWorker' in navigator && location.protocol !== 'file:') {
-  window.addEventListener('load', () => navigator.serviceWorker.register('./sw.js?v=48').catch(error => console.warn('Service Worker 注册失败', error)));
+  window.addEventListener('load', () => navigator.serviceWorker.register('./sw.js?v=49').catch(error => console.warn('Service Worker 注册失败', error)));
 }
 
 </script>
