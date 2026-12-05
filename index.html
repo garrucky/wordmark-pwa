@@ -8,7 +8,7 @@
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" href="icons/icon-192.png">
   <link rel="apple-touch-icon" href="icons/icon-192.png">
-  <link rel="stylesheet" href="styles.css?v=33">
+  <link rel="stylesheet" href="styles.css?v=34">
   <title>词刻 WordMark</title>
 </head>
 <body>
@@ -31,6 +31,7 @@
     <symbol id="i-download" viewBox="0 0 24 24"><path d="M12 3v12M7 10l5 5 5-5M4 20h16"/></symbol>
     <symbol id="i-print" viewBox="0 0 24 24"><path d="M7 8V3h10v5M7 17H4V9h16v8h-3M7 14h10v7H7z"/><path d="M17 11h.01"/></symbol>
     <symbol id="i-trash" viewBox="0 0 24 24"><path d="M4 7h16M9 7V4h6v3M6 7l1 14h10l1-14"/></symbol>
+    <symbol id="i-user" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4.4 3.6-7 8-7s8 2.6 8 7"/></symbol>
   </svg>
 
   <div class="phone-shell">
@@ -156,6 +157,22 @@
     </section>
   </div>
 
+  <div class="modal-backdrop" id="accountModal" hidden>
+    <section class="sheet-modal account-modal" role="dialog" aria-modal="true" aria-labelledby="accountTitle">
+      <div class="modal-handle"></div>
+      <div class="modal-head">
+        <div><p class="eyebrow">LEARNERS</p><h2 id="accountTitle">学习账号</h2></div>
+        <button class="icon-button" type="button" data-close-account aria-label="关闭"><svg><use href="#i-close"/></svg></button>
+      </div>
+      <p class="textbook-intro">每个账号有独立的单词、复习进度和统计；导出与导入 JSON 在每个账号间通用。</p>
+      <div id="accountList" class="account-list"></div>
+      <div class="word-form account-create">
+        <label>新建账号<input id="accountNameInput" maxlength="12" autocomplete="off" placeholder="例如：哥哥、妹妹"></label>
+        <button class="primary-button full-width" type="button" data-action="create-account">新建并切换</button>
+      </div>
+    </section>
+  </div>
+
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
   <input type="file" id="imageInput" accept="image/*" hidden>
   <input type="file" id="importInput" accept="application/json,.json" hidden>
@@ -163,6 +180,6 @@
   <script src="vendor/dictionary-zh.js?v=4"></script>
   <script src="vendor/syllables.js"></script>
   <script src="vendor/textbooks.js?v=1"></script>
-  <script src="app.js?v=41"></script>
+  <script src="app.js?v=44"></script>
 </body>
 </html>

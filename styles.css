@@ -523,6 +523,23 @@ svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width:
 .backup-card h3 { margin: 0 0 6px; font-size: 14px; }
 .backup-card p { margin: 0 0 16px; color: hsl(var(--ink-500)); font-size: 11px; line-height: 1.6; }
 .backup-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 9px; }
+.backup-links { display: flex; flex-wrap: wrap; gap: 18px; margin-top: 14px; }
+.backup-clear { color: hsl(var(--coral-500)); }
+.account-chip { display: inline-flex; align-items: center; gap: 5px; margin-top: 8px; padding: 5px 9px 5px 7px; border: 1px solid hsl(var(--paper-200)); border-radius: 999px; color: hsl(var(--ink-600, var(--ink-700))); background: hsl(var(--white)); font-size: 11px; font-weight: 700; }
+.account-chip svg { width: 13px; height: 13px; color: hsl(var(--ink-500)); }
+.account-chip .account-chip-arrow { width: 11px; height: 11px; color: hsl(var(--ink-400)); }
+.account-list { display: grid; gap: 2px; margin-bottom: 18px; }
+.account-row { display: flex; align-items: center; gap: 4px; border-bottom: 1px solid hsl(var(--paper-100)); }
+.account-row.is-current { background: hsl(var(--teal-50)); border-radius: 12px; }
+.account-select { display: flex; flex: 1; align-items: center; gap: 11px; min-width: 0; padding: 10px 8px; border: 0; background: transparent; text-align: left; }
+.account-avatar { display: grid; flex: 0 0 36px; width: 36px; height: 36px; place-items: center; border-radius: 50%; color: hsl(var(--white)); background: hsl(var(--teal-600)); font-size: 15px; font-weight: 750; }
+.account-meta { flex: 1; min-width: 0; }
+.account-meta strong { display: block; overflow: hidden; color: hsl(var(--ink-800)); font-size: 13px; text-overflow: ellipsis; white-space: nowrap; }
+.account-meta small { display: block; margin-top: 2px; color: hsl(var(--ink-500)); font-size: 10px; }
+.account-badge { padding: 2px 8px; border-radius: 999px; color: hsl(var(--white)); background: hsl(153 72% 36%); font-size: 9px; font-weight: 700; }
+.account-icon-button { padding: 5px 6px; border: 0; background: none; color: hsl(var(--ink-500)); font-size: 10px; font-weight: 650; }
+.account-icon-button.account-delete { color: hsl(var(--coral-500)); }
+.account-create { margin-top: 2px; }
 .install-banner { display: flex; align-items: center; gap: 13px; padding: 15px; border: 1px solid hsl(var(--teal-100)); border-radius: var(--radius-md); background: hsl(var(--teal-50)); }
 .install-banner .quick-icon { flex: 0 0 38px; margin: 0; }
 .install-banner div { flex: 1; }
