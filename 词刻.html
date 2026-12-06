@@ -398,6 +398,8 @@ svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width:
 .review-active .toast { bottom: calc(176px + env(safe-area-inset-bottom)); }
 .review-active .phone-shell { height: 100vh; height: 100dvh; min-height: 0; overflow: hidden; }
 .review-active .app-main { height: 100vh; height: 100dvh; min-height: 0; padding-bottom: calc(82px + env(safe-area-inset-bottom)); overflow: hidden; }
+.review-summary-active .phone-shell { height: auto; }
+.review-summary-active .app-main { height: auto; min-height: 100vh; overflow: visible; padding-bottom: calc(108px + env(safe-area-inset-bottom)); }
 .review-view { --flashcard-pad: clamp(14px, 2.4vh, 20px); --flashcard-body-pad: 4px; --page-pad: 20px; display: flex; flex-direction: column; gap: 12px; height: 100%; min-height: 0; overflow: visible; touch-action: none; overscroll-behavior: none; }
 .review-view .section-heading { flex: 0 0 auto; align-items: center; }
 .review-empty { justify-content: center; }
@@ -477,6 +479,8 @@ svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width:
 .letter-card .flashcard-body { align-content: center; justify-content: stretch; justify-items: center; gap: 24px; }
 .review-result-card { padding: 16px 18px; }
 .review-result-card h3 { margin: 0 0 8px; font-size: 14px; }
+.review-result-group { margin: 14px 0 2px; color: hsl(var(--ink-500)); font-size: 10px; font-weight: 700; letter-spacing: .08em; }
+.review-result-group:first-of-type { margin-top: 2px; }
 .review-result-row { display: flex; align-items: center; gap: 10px; padding: 9px 0; border-bottom: 1px solid hsl(var(--paper-100)); }
 .review-result-row:last-child { border-bottom: 0; }
 .review-result-word { flex: 1; min-width: 0; overflow: hidden; font-family: var(--font-serif); font-size: 15px; font-weight: 700; text-overflow: ellipsis; white-space: nowrap; }
@@ -756,6 +760,8 @@ svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width:
   .fab { right: 40px; bottom: 36px; }
   .review-active .phone-shell { height: 100vh; height: 100dvh; }
   .review-active .app-main { height: 100vh; height: 100dvh; padding: 24px 40px 28px; }
+  body.review-summary-active .phone-shell { height: auto; }
+  body.review-summary-active .app-main { height: auto; min-height: 100vh; padding: 30px 24px 56px; }
   .review-view { width: 100%; max-width: 860px; margin: 0 auto; }
   .virtual-keyboard .key { min-height: 62px; font-size: 24px; border-radius: 12px; }
   .virtual-keyboard { gap: 6px; }
@@ -6353,6 +6359,7 @@ function reviewSpeechKey(word) {
 function render() {
   const due = dueWords();
   document.body.classList.toggle('review-active', state.route === 'review');
+  document.body.classList.toggle('review-summary-active', state.route === 'review' && Boolean(state.reviewSummary));
   const badge = document.getElementById('navDueBadge');
   badge.textContent = due.length;
   badge.hidden = due.length === 0;
@@ -7674,10 +7681,17 @@ function reviewSummaryView(summary) {
   const minutes = Math.floor(summary.duration / 60000);
   const seconds = Math.round((summary.duration % 60000) / 1000);
   const durationText = minutes ? `${minutes} 分 ${seconds} 秒` : `${Math.max(1, seconds)} 秒`;
-  const rows = summary.words.map(item => {
+  const isChoice = summary.choiceTotal > 0;
+  const rowOf = item => {
     const tag = item.correct === true ? '答对' : item.correct === false ? '答错' : item.rating === 'good' ? '熟悉' : '模糊';
     return `<div class="review-result-row"><span class="review-result-word">${escapeHtml(item.word)}</span><span class="review-result-meaning">${escapeHtml(item.meaning)}</span><span class="review-result-tag ${item.rating === 'good' ? 'is-good' : 'is-again'}">${tag}</span></div>`;
-  }).join('');
+  };
+  const goodItems = summary.words.filter(item => item.rating === 'good');
+  const againItems = summary.words.filter(item => item.rating !== 'good');
+  const groupOf = (label, items) => items.length
+    ? `<p class="review-result-group">${label} · ${items.length}</p><div class="review-result-list">${items.map(rowOf).join('')}</div>`
+    : '';
+  const groups = groupOf(isChoice ? '答对' : '熟悉', goodItems) + groupOf(isChoice ? '答错' : '模糊', againItems);
   return `<section class="view review-summary-view">
     <div class="section-heading"><div><p class="eyebrow">REVIEW COMPLETE</p><h2>本轮复习完成</h2></div><span class="review-counter">${modeLabel}</span></div>
     <div class="review-summary"><div><strong>${summary.total}</strong><span> 个单词</span></div><div style="text-align:right"><strong>${durationText}</strong><span> 用时</span></div></div>
@@ -7686,7 +7700,7 @@ function reviewSummaryView(summary) {
       <article class="stat-card"><span>模糊</span><strong>${summary.again}</strong><small>10 分钟后复习</small></article>
       ${summary.choiceTotal ? `<article class="stat-card"><span>正确率</span><strong>${Math.round(summary.choiceCorrect / summary.choiceTotal * 100)}<span style="display:inline;font-family:var(--font-sans);font-size:12px">%</span></strong><small>${summary.choiceCorrect} / ${summary.choiceTotal} 题答对</small></article>` : ''}
     </div>
-    <article class="card review-result-card"><h3>本轮单词</h3><div class="review-result-list">${rows}</div></article>
+    <article class="card review-result-card"><h3>本轮单词</h3>${groups}</article>
     <div class="review-nav"><button class="secondary-button" type="button" data-action="route" data-route="today">回到今日</button><button class="primary-button" type="button" data-action="route" data-route="stats">查看学习统计</button></div>
   </section>`;
 }
@@ -8848,7 +8862,7 @@ document.addEventListener('visibilitychange', () => {
   }
 });
 if ('serviceWorker' in navigator && location.protocol !== 'file:') {
-  window.addEventListener('load', () => navigator.serviceWorker.register('./sw.js?v=57').catch(error => console.warn('Service Worker 注册失败', error)));
+  window.addEventListener('load', () => navigator.serviceWorker.register('./sw.js?v=58').catch(error => console.warn('Service Worker 注册失败', error)));
 }
 
 </script>

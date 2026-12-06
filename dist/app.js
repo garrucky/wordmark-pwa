@@ -768,6 +768,7 @@ function reviewSpeechKey(word) {
 function render() {
   const due = dueWords();
   document.body.classList.toggle('review-active', state.route === 'review');
+  document.body.classList.toggle('review-summary-active', state.route === 'review' && Boolean(state.reviewSummary));
   const badge = document.getElementById('navDueBadge');
   badge.textContent = due.length;
   badge.hidden = due.length === 0;
@@ -2089,10 +2090,17 @@ function reviewSummaryView(summary) {
   const minutes = Math.floor(summary.duration / 60000);
   const seconds = Math.round((summary.duration % 60000) / 1000);
   const durationText = minutes ? `${minutes} 分 ${seconds} 秒` : `${Math.max(1, seconds)} 秒`;
-  const rows = summary.words.map(item => {
+  const isChoice = summary.choiceTotal > 0;
+  const rowOf = item => {
     const tag = item.correct === true ? '答对' : item.correct === false ? '答错' : item.rating === 'good' ? '熟悉' : '模糊';
     return `<div class="review-result-row"><span class="review-result-word">${escapeHtml(item.word)}</span><span class="review-result-meaning">${escapeHtml(item.meaning)}</span><span class="review-result-tag ${item.rating === 'good' ? 'is-good' : 'is-again'}">${tag}</span></div>`;
-  }).join('');
+  };
+  const goodItems = summary.words.filter(item => item.rating === 'good');
+  const againItems = summary.words.filter(item => item.rating !== 'good');
+  const groupOf = (label, items) => items.length
+    ? `<p class="review-result-group">${label} · ${items.length}</p><div class="review-result-list">${items.map(rowOf).join('')}</div>`
+    : '';
+  const groups = groupOf(isChoice ? '答对' : '熟悉', goodItems) + groupOf(isChoice ? '答错' : '模糊', againItems);
   return `<section class="view review-summary-view">
     <div class="section-heading"><div><p class="eyebrow">REVIEW COMPLETE</p><h2>本轮复习完成</h2></div><span class="review-counter">${modeLabel}</span></div>
     <div class="review-summary"><div><strong>${summary.total}</strong><span> 个单词</span></div><div style="text-align:right"><strong>${durationText}</strong><span> 用时</span></div></div>
@@ -2101,7 +2109,7 @@ function reviewSummaryView(summary) {
       <article class="stat-card"><span>模糊</span><strong>${summary.again}</strong><small>10 分钟后复习</small></article>
       ${summary.choiceTotal ? `<article class="stat-card"><span>正确率</span><strong>${Math.round(summary.choiceCorrect / summary.choiceTotal * 100)}<span style="display:inline;font-family:var(--font-sans);font-size:12px">%</span></strong><small>${summary.choiceCorrect} / ${summary.choiceTotal} 题答对</small></article>` : ''}
     </div>
-    <article class="card review-result-card"><h3>本轮单词</h3><div class="review-result-list">${rows}</div></article>
+    <article class="card review-result-card"><h3>本轮单词</h3>${groups}</article>
     <div class="review-nav"><button class="secondary-button" type="button" data-action="route" data-route="today">回到今日</button><button class="primary-button" type="button" data-action="route" data-route="stats">查看学习统计</button></div>
   </section>`;
 }
@@ -3263,5 +3271,5 @@ document.addEventListener('visibilitychange', () => {
   }
 });
 if ('serviceWorker' in navigator && location.protocol !== 'file:') {
-  window.addEventListener('load', () => navigator.serviceWorker.register('./sw.js?v=57').catch(error => console.warn('Service Worker 注册失败', error)));
+  window.addEventListener('load', () => navigator.serviceWorker.register('./sw.js?v=58').catch(error => console.warn('Service Worker 注册失败', error)));
 }

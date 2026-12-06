@@ -390,6 +390,8 @@ svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width:
 .review-active .toast { bottom: calc(176px + env(safe-area-inset-bottom)); }
 .review-active .phone-shell { height: 100vh; height: 100dvh; min-height: 0; overflow: hidden; }
 .review-active .app-main { height: 100vh; height: 100dvh; min-height: 0; padding-bottom: calc(82px + env(safe-area-inset-bottom)); overflow: hidden; }
+.review-summary-active .phone-shell { height: auto; }
+.review-summary-active .app-main { height: auto; min-height: 100vh; overflow: visible; padding-bottom: calc(108px + env(safe-area-inset-bottom)); }
 .review-view { --flashcard-pad: clamp(14px, 2.4vh, 20px); --flashcard-body-pad: 4px; --page-pad: 20px; display: flex; flex-direction: column; gap: 12px; height: 100%; min-height: 0; overflow: visible; touch-action: none; overscroll-behavior: none; }
 .review-view .section-heading { flex: 0 0 auto; align-items: center; }
 .review-empty { justify-content: center; }
@@ -469,6 +471,8 @@ svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width:
 .letter-card .flashcard-body { align-content: center; justify-content: stretch; justify-items: center; gap: 24px; }
 .review-result-card { padding: 16px 18px; }
 .review-result-card h3 { margin: 0 0 8px; font-size: 14px; }
+.review-result-group { margin: 14px 0 2px; color: hsl(var(--ink-500)); font-size: 10px; font-weight: 700; letter-spacing: .08em; }
+.review-result-group:first-of-type { margin-top: 2px; }
 .review-result-row { display: flex; align-items: center; gap: 10px; padding: 9px 0; border-bottom: 1px solid hsl(var(--paper-100)); }
 .review-result-row:last-child { border-bottom: 0; }
 .review-result-word { flex: 1; min-width: 0; overflow: hidden; font-family: var(--font-serif); font-size: 15px; font-weight: 700; text-overflow: ellipsis; white-space: nowrap; }
@@ -748,6 +752,8 @@ svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width:
   .fab { right: 40px; bottom: 36px; }
   .review-active .phone-shell { height: 100vh; height: 100dvh; }
   .review-active .app-main { height: 100vh; height: 100dvh; padding: 24px 40px 28px; }
+  body.review-summary-active .phone-shell { height: auto; }
+  body.review-summary-active .app-main { height: auto; min-height: 100vh; padding: 30px 24px 56px; }
   .review-view { width: 100%; max-width: 860px; margin: 0 auto; }
   .virtual-keyboard .key { min-height: 62px; font-size: 24px; border-radius: 12px; }
   .virtual-keyboard { gap: 6px; }
