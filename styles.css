@@ -729,18 +729,51 @@ svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width:
 .print-col-schedule strong { color: hsl(var(--teal-700)); }
 .print-col-status strong { color: hsl(var(--teal-700)); }
 .print-footer { margin-top: 1mm; color: hsl(var(--ink-400)); font-size: 6pt; text-align: center; letter-spacing: .04em; }
-}
 
 @media (min-width: 700px) {
-  body { padding: 28px 0; }
-  .phone-shell { min-height: calc(100vh - 56px); border-radius: 34px; }
-  .app-main { min-height: calc(100vh - 56px); }
-  .review-active .phone-shell { height: calc(100vh - 56px); height: calc(100dvh - 56px); }
-  .review-active .app-main { height: calc(100vh - 56px); height: calc(100dvh - 56px); padding-bottom: calc(82px + env(safe-area-inset-bottom)); }
-  .app-header { border-radius: 34px 34px 0 0; }
-  .bottom-nav { bottom: 28px; border-radius: 0 0 34px 34px; }
-  .fab { bottom: calc(116px); }
+  body { padding: 0; }
+  .phone-shell { display: flex; width: 100%; max-width: none; min-height: 100vh; overflow: visible; border-radius: 0; box-shadow: none; }
+  .app-main { flex: 1; min-width: 0; min-height: 100vh; padding: 30px 24px 56px; }
+  .view { width: 100%; max-width: 980px; margin: 0 auto; }
+  .bottom-nav { position: sticky; top: 0; left: auto; bottom: auto; order: -1; display: flex; flex-direction: column; align-items: stretch; justify-content: flex-start; gap: 6px; width: 200px; height: 100vh; padding: 26px 12px; transform: none; border-top: 0; border-right: 1px solid hsl(var(--paper-200)); background: hsl(var(--white)); box-shadow: none; backdrop-filter: none; }
+  .bottom-nav::before { content: "词刻 WordMark"; display: block; margin: 2px 8px 20px; color: hsl(var(--ink-900)); font-family: var(--font-serif); font-size: 19px; font-weight: 700; letter-spacing: -.02em; }
+  .nav-item { display: flex; align-items: center; justify-content: flex-start; gap: 12px; min-height: 0; padding: 13px 14px; border-radius: 12px; color: hsl(var(--ink-500)); font-size: 13px; font-weight: 650; }
+  .nav-item svg { width: 20px; height: 20px; }
+  .nav-item.active { color: hsl(var(--teal-700)); background: hsl(var(--teal-50)); }
+  .nav-item.active::before { display: none; }
+  .scan-nav { margin-top: 0; color: hsl(var(--ink-500)); }
+  .scan-nav-icon { width: 34px; height: 34px; border: 0; border-radius: 10px; }
+  .scan-nav-icon svg { width: 19px; height: 19px; }
+  .due-badge { position: static; margin-left: auto; border: 0; }
+  .fab { right: 40px; bottom: 36px; }
+  .review-active .phone-shell { height: 100vh; height: 100dvh; }
+  .review-active .app-main { height: 100vh; height: 100dvh; padding: 24px 40px 28px; }
+  .review-view { width: 100%; max-width: 860px; margin: 0 auto; }
+  .virtual-keyboard .key { min-height: 62px; font-size: 24px; border-radius: 12px; }
+  .virtual-keyboard { gap: 6px; }
+  .keyboard-row { gap: 6px; }
+  .keyboard-tray { padding: 14px 0 16px; }
+  .modal-backdrop { align-items: center; padding: 32px; }
+  .sheet-modal { border-radius: 26px; max-height: 84vh; padding-bottom: 26px; }
+  .review-summary-view { max-width: 860px; margin: 0 auto; }
 }
+
+@media (min-width: 1000px) {
+  .view:has(.hero-card) { grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); column-gap: 24px; align-items: start; }
+  .view:has(.hero-card) > .section-heading { grid-column: 1 / -1; }
+  .view:has(.hero-card) > .hero-card { grid-column: 1; }
+  .view:has(.hero-card) > .quick-grid { grid-column: 1; }
+  .view:has(.hero-card) > section { grid-column: 2; }
+  .view:has(.hero-card) > .fab { display: none; }
+  .word-card-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .stat-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+}
+
+@media (min-width: 1180px) {
+  .bottom-nav { width: 240px; padding: 30px 16px; }
+  .app-main { padding: 44px 56px 72px; }
+}
+
 @media (max-width: 360px) {
   .app-main { padding-inline: 15px; }
   .hero-card { padding: 20px; }
