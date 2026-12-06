@@ -1201,22 +1201,30 @@ function getChoiceOptions(word, session, mode = state.reviewMode) {
 function reviewCard(word) {
   const englishMode = state.reviewMode === 'en';
   const revealed = Boolean(state.reviewSession?.rated?.has(word.id));
+  const meaningText = word.meaning || (state.meaningPending.has(word.id) ? '正在补充中文释义…' : '暂未记录中文释义');
+  const errorText = !word.meaning && state.meaningErrors.has(word.id) && !state.meaningPending.has(word.id)
+    ? `<p class="meaning-error" role="status">${escapeHtml(MEANING_ERROR_LABELS[state.meaningErrors.get(word.id)] || MEANING_ERROR_LABELS.unavailable)}</p>`
+    : '';
+  const actions = !word.meaning
+    ? `<div class="meaning-actions"><button class="meaning-retry" type="button" data-action="retry-meaning" data-id="${escapeHtml(word.id)}" ${state.meaningPending.has(word.id) ? 'disabled' : ''}>${state.meaningPending.has(word.id) ? '正在获取…' : state.meaningErrors.has(word.id) ? '重试获取' : '获取中文释义'}</button><button class="meaning-edit" type="button" data-action="edit" data-id="${escapeHtml(word.id)}">手动补充</button></div>`
+    : '';
+  const wordBlock = `<h3 class="flashcard-word">${escapeHtml(word.word)}</h3><p class="flashcard-phonetic">${escapeHtml(word.phonetic || '')}</p>`;
   let body;
-  if (englishMode) {
-    const details = revealed && (word.definitionEn || word.exampleEn)
-      ? `<div class="answer-panel english-answer">${word.definitionEn ? `<p class="answer-definition">${escapeHtml(word.definitionEn)}</p>` : ''}${word.exampleEn ? `<p class="answer-example">${escapeHtml(word.exampleEn)}</p>` : ''}</div>`
-      : '';
-    body = `<h3 class="flashcard-word">${escapeHtml(word.word)}</h3><p class="flashcard-phonetic">${escapeHtml(word.phonetic || '')}</p>${details}`;
+  if (revealed) {
+    body = `${wordBlock}<div class="answer-panel revealed-answer">
+      <p class="answer-label">中文释义</p>
+      <p class="answer-meaning">${escapeHtml(meaningText)}</p>
+      ${errorText}
+      ${word.definitionEn ? `<p class="answer-definition">${escapeHtml(word.definitionEn)}</p>` : ''}
+      ${word.exampleEn || word.exampleZh ? '<p class="answer-label">例句</p>' : ''}
+      ${word.exampleEn ? `<p class="answer-example">${escapeHtml(word.exampleEn)}</p>` : ''}
+      ${word.exampleZh ? `<p class="answer-example-zh">${escapeHtml(word.exampleZh)}</p>` : ''}
+      ${actions}
+    </div>`;
+  } else if (englishMode) {
+    body = wordBlock;
   } else {
-    const meaningText = word.meaning || (state.meaningPending.has(word.id) ? '正在补充中文释义…' : '暂未记录中文释义');
-    const errorText = !word.meaning && state.meaningErrors.has(word.id) && !state.meaningPending.has(word.id)
-      ? `<p class="meaning-error" role="status">${escapeHtml(MEANING_ERROR_LABELS[state.meaningErrors.get(word.id)] || MEANING_ERROR_LABELS.unavailable)}</p>`
-      : '';
-    const example = revealed && word.exampleZh ? `<p class="answer-example-zh">${escapeHtml(word.exampleZh)}</p>` : '';
-    const actions = !word.meaning
-      ? `<div class="meaning-actions"><button class="meaning-retry" type="button" data-action="retry-meaning" data-id="${escapeHtml(word.id)}" ${state.meaningPending.has(word.id) ? 'disabled' : ''}>${state.meaningPending.has(word.id) ? '正在获取…' : state.meaningErrors.has(word.id) ? '重试获取' : '获取中文释义'}</button><button class="meaning-edit" type="button" data-action="edit" data-id="${escapeHtml(word.id)}">手动补充</button></div>`
-      : '';
-    body = `<div class="answer-panel chinese-answer"><p class="answer-meaning">${escapeHtml(meaningText)}</p>${errorText}${example}${actions}</div>`;
+    body = `<div class="answer-panel chinese-answer"><p class="answer-meaning">${escapeHtml(meaningText)}</p>${errorText}${actions}</div>`;
   }
   return `<article class="flashcard ${englishMode ? 'english-mode' : 'chinese-mode'} ${word.definitionEn ? 'has-definition' : ''}">
     <div class="flashcard-top"><span>${englishMode ? `ENGLISH · ${escapeHtml(word.pos || 'WORD')}` : '中文释义'}</span>${englishMode ? `<button class="icon-button" data-action="speak" data-word="${escapeHtml(word.word)}" aria-label="朗读单词"><svg><use href="#i-volume"/></svg></button>` : ''}</div>
@@ -2918,9 +2926,7 @@ main.addEventListener('click', event => {
   else if (action === 'edit') openWordModal(button.dataset.id);
   else if (action === 'retry-meaning') retryWordMeaning(button.dataset.id);
   else if (action === 'review-prev') {
-    if (isChoiceMode()) return;
-    if (rateCurrent('again')) showToast('已记录为“模糊”，10 分钟后再次复习');
-    else showToast('当前单词已完成本次评价');
+    if (!isChoiceMode()) rateCurrent('again');
   } else if (action === 'review-next') moveReview(1);
   else if (action === 'setup-mode') {
     state.reviewMode = button.dataset.mode === 'dictation' ? 'dictation' : normalizeReviewMode(button.dataset.mode);
@@ -3196,5 +3202,5 @@ document.addEventListener('visibilitychange', () => {
   }
 });
 if ('serviceWorker' in navigator && location.protocol !== 'file:') {
-  window.addEventListener('load', () => navigator.serviceWorker.register('./sw.js?v=52').catch(error => console.warn('Service Worker 注册失败', error)));
+  window.addEventListener('load', () => navigator.serviceWorker.register('./sw.js?v=54').catch(error => console.warn('Service Worker 注册失败', error)));
 }
