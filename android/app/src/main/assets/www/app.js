@@ -40,6 +40,7 @@ const state = {
   search: '',
   libraryFilter: 'all',
   reviewSession: null,
+  reviewSummary: null,
   reviewMode: 'en',
   calendarMonth: new Date(new Date().getFullYear(), new Date().getMonth(), 1),
   textbookGrade: 'g1',
@@ -885,10 +886,13 @@ function startReviewSession(mode = state.reviewMode) {
     ids: dueWords().map(word => word.id),
     index: 0,
     rated: new Set(),
+    startedAt: Date.now(),
+    results: new Map(),
     choiceQuestions: new Map(),
     choiceAnswers: new Map(),
     letterTyped: new Map(),
   };
+  state.reviewSummary = null;
   state.lastSpokenReviewKey = null;
 }
 
@@ -1458,6 +1462,7 @@ function dictationView() {
 }
 
 function reviewView() {
+  if (state.reviewSummary) return reviewSummaryView(state.reviewSummary);
   const activeSession = state.reviewSession;
   if (!activeSession) return reviewSetupView();
   if (activeSession.dictation) return dictationView();
@@ -1605,6 +1610,7 @@ function navigate(route) {
   if (route === 'review') {
     window.scrollTo({ top: 0, behavior: 'instant' });
     state.reviewSession = null;
+    state.reviewSummary = null;
   }
   render();
   if (route !== 'review') window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -2044,8 +2050,60 @@ function scheduleReviewFinish() {
   if (session.rated.size < session.ids.length || state.reviewFinishTimer) return;
   state.reviewFinishTimer = setTimeout(() => {
     state.reviewFinishTimer = null;
-    if (state.route === 'review') navigate('stats');
+    if (state.route === 'review') finishReviewSession();
   }, 3000);
+}
+
+function finishReviewSession() {
+  const session = state.reviewSession;
+  if (!session || session.dictation) return;
+  const entries = session.ids.map(id => {
+    const word = state.words.find(item => item.id === id);
+    const result = session.results?.get(id) || {};
+    const history = Array.isArray(word?.history) ? word.history : [];
+    const lastRating = history.length ? history[history.length - 1].rating : '';
+    return {
+      id,
+      word: word?.word || '',
+      meaning: word?.meaning || '',
+      rating: result.rating || (lastRating === 'again' ? 'again' : lastRating ? 'good' : ''),
+      correct: result.correct,
+    };
+  });
+  state.reviewSummary = {
+    mode: state.reviewMode,
+    total: session.ids.length,
+    good: entries.filter(item => item.rating === 'good').length,
+    again: entries.filter(item => item.rating === 'again').length,
+    choiceCorrect: entries.filter(item => item.correct === true).length,
+    choiceTotal: entries.filter(item => item.correct !== undefined).length,
+    duration: Math.max(0, Date.now() - Number(session.startedAt || Date.now())),
+    words: entries,
+  };
+  state.reviewSession = null;
+  render();
+}
+
+function reviewSummaryView(summary) {
+  const modeLabel = (SETUP_MODES.find(([mode]) => mode === summary.mode) || [])[1] || '复习';
+  const minutes = Math.floor(summary.duration / 60000);
+  const seconds = Math.round((summary.duration % 60000) / 1000);
+  const durationText = minutes ? `${minutes} 分 ${seconds} 秒` : `${Math.max(1, seconds)} 秒`;
+  const rows = summary.words.map(item => {
+    const tag = item.correct === true ? '答对' : item.correct === false ? '答错' : item.rating === 'good' ? '熟悉' : '模糊';
+    return `<div class="review-result-row"><span class="review-result-word">${escapeHtml(item.word)}</span><span class="review-result-meaning">${escapeHtml(item.meaning)}</span><span class="review-result-tag ${item.rating === 'good' ? 'is-good' : 'is-again'}">${tag}</span></div>`;
+  }).join('');
+  return `<section class="view review-summary-view">
+    <div class="section-heading"><div><p class="eyebrow">REVIEW COMPLETE</p><h2>本轮复习完成</h2></div><span class="review-counter">${modeLabel}</span></div>
+    <div class="review-summary"><div><strong>${summary.total}</strong><span> 个单词</span></div><div style="text-align:right"><strong>${durationText}</strong><span> 用时</span></div></div>
+    <div class="stat-grid">
+      <article class="stat-card"><span>熟悉</span><strong>${summary.good}</strong><small>记忆更稳了</small></article>
+      <article class="stat-card"><span>模糊</span><strong>${summary.again}</strong><small>10 分钟后复习</small></article>
+      ${summary.choiceTotal ? `<article class="stat-card"><span>正确率</span><strong>${Math.round(summary.choiceCorrect / summary.choiceTotal * 100)}<span style="display:inline;font-family:var(--font-sans);font-size:12px">%</span></strong><small>${summary.choiceCorrect} / ${summary.choiceTotal} 题答对</small></article>` : ''}
+    </div>
+    <article class="card review-result-card"><h3>本轮单词</h3><div class="review-result-list">${rows}</div></article>
+    <div class="review-nav"><button class="secondary-button" type="button" data-action="route" data-route="today">回到今日</button><button class="primary-button" type="button" data-action="route" data-route="stats">查看学习统计</button></div>
+  </section>`;
 }
 
 function advanceAfterCorrectChoice(wordId) {
@@ -2063,6 +2121,7 @@ function commitChoiceAnswer(word, key, payload) {
   if (!session.rated.has(word.id)) {
     applyReviewRating(word, payload.correct ? 'good' : 'again');
     session.rated.add(word.id);
+    session.results?.set(word.id, { rating: payload.correct ? 'good' : 'again', correct: payload.correct });
     saveWords();
     scheduleReviewFinish();
   }
@@ -2157,6 +2216,7 @@ function moveReview(delta) {
     const word = state.words.find(item => item.id === id);
     if (word && applyReviewRating(word, delta < 0 ? 'again' : 'good')) {
       session.rated.add(id);
+      session.results?.set(id, { rating: delta < 0 ? 'again' : 'good' });
       saveWords();
       scheduleReviewFinish();
     }
@@ -2182,6 +2242,7 @@ function rateCurrent(rating) {
   if (!word || session.rated.has(word.id)) return false;
   const changed = applyReviewRating(word, rating);
   session.rated.add(word.id);
+  session.results?.set(word.id, { rating });
   saveWords();
   if (rating !== 'again') scheduleReviewFinish();
   render();
@@ -3202,5 +3263,5 @@ document.addEventListener('visibilitychange', () => {
   }
 });
 if ('serviceWorker' in navigator && location.protocol !== 'file:') {
-  window.addEventListener('load', () => navigator.serviceWorker.register('./sw.js?v=54').catch(error => console.warn('Service Worker 注册失败', error)));
+  window.addEventListener('load', () => navigator.serviceWorker.register('./sw.js?v=55').catch(error => console.warn('Service Worker 注册失败', error)));
 }
