@@ -415,7 +415,7 @@ svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width:
 .review-view .answer-example { display: -webkit-box; margin-top: 10px; overflow: hidden; font-size: 13px; -webkit-box-orient: vertical; -webkit-line-clamp: 3; }
 .review-view .answer-example-zh { display: -webkit-box; margin-top: 10px; overflow: hidden; font-size: 13px; line-height: 1.6; -webkit-box-orient: vertical; -webkit-line-clamp: 4; }
 .review-view .chinese-answer { margin-top: 0; padding-top: 0; border-top: 0; }
-.review-view .review-nav, .review-view .rating-grid, .review-view .review-rated { flex: 0 0 auto; margin-top: 0; }
+.review-view .review-nav, .review-view .rating-grid { flex: 0 0 auto; margin-top: 0; }
 .review-view .rating-button { min-height: 54px; }
 .progress-track { height: 6px; overflow: hidden; border-radius: 999px; background: hsl(var(--paper-200)); }
 .progress-track span { display: block; height: 100%; border-radius: inherit; background: hsl(var(--teal-600)); transition: width .3s var(--ease-out); }
@@ -445,8 +445,6 @@ svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width:
 .review-nav .secondary-button { justify-content: center; color: hsl(var(--teal-700)); border-color: hsl(var(--paper-200)); background: hsl(var(--white)); box-shadow: var(--shadow-sm); }
 .review-nav .secondary-button:hover { background: hsl(var(--teal-50)); }
 .review-nav .secondary-button:disabled { color: hsl(var(--ink-400)); background: hsl(var(--paper-100)); box-shadow: none; }
-.review-rated { display: flex; align-items: center; justify-content: center; gap: 7px; min-height: 48px; border: 1px solid hsl(var(--teal-100)); border-radius: 15px; color: hsl(var(--teal-700)); background: hsl(var(--teal-50)); font-size: 12px; font-weight: 700; }
-.review-rated svg { width: 17px; height: 17px; }
 .review-nav-single { grid-template-columns: 1fr; }
 .review-nav-single .primary-button, .review-nav-single .secondary-button { justify-content: center; }
 .review-nav-single .primary-button { color: hsl(var(--ink-900)); background: hsl(var(--gold-500)); }

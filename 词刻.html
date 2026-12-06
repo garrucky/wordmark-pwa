@@ -423,7 +423,7 @@ svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width:
 .review-view .answer-example { display: -webkit-box; margin-top: 10px; overflow: hidden; font-size: 13px; -webkit-box-orient: vertical; -webkit-line-clamp: 3; }
 .review-view .answer-example-zh { display: -webkit-box; margin-top: 10px; overflow: hidden; font-size: 13px; line-height: 1.6; -webkit-box-orient: vertical; -webkit-line-clamp: 4; }
 .review-view .chinese-answer { margin-top: 0; padding-top: 0; border-top: 0; }
-.review-view .review-nav, .review-view .rating-grid, .review-view .review-rated { flex: 0 0 auto; margin-top: 0; }
+.review-view .review-nav, .review-view .rating-grid { flex: 0 0 auto; margin-top: 0; }
 .review-view .rating-button { min-height: 54px; }
 .progress-track { height: 6px; overflow: hidden; border-radius: 999px; background: hsl(var(--paper-200)); }
 .progress-track span { display: block; height: 100%; border-radius: inherit; background: hsl(var(--teal-600)); transition: width .3s var(--ease-out); }
@@ -453,8 +453,6 @@ svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width:
 .review-nav .secondary-button { justify-content: center; color: hsl(var(--teal-700)); border-color: hsl(var(--paper-200)); background: hsl(var(--white)); box-shadow: var(--shadow-sm); }
 .review-nav .secondary-button:hover { background: hsl(var(--teal-50)); }
 .review-nav .secondary-button:disabled { color: hsl(var(--ink-400)); background: hsl(var(--paper-100)); box-shadow: none; }
-.review-rated { display: flex; align-items: center; justify-content: center; gap: 7px; min-height: 48px; border: 1px solid hsl(var(--teal-100)); border-radius: 15px; color: hsl(var(--teal-700)); background: hsl(var(--teal-50)); font-size: 12px; font-weight: 700; }
-.review-rated svg { width: 17px; height: 17px; }
 .review-nav-single { grid-template-columns: 1fr; }
 .review-nav-single .primary-button, .review-nav-single .secondary-button { justify-content: center; }
 .review-nav-single .primary-button { color: hsl(var(--ink-900)); background: hsl(var(--gold-500)); }
@@ -6735,11 +6733,27 @@ function getChoiceOptions(word, session, mode = state.reviewMode) {
 
 function reviewCard(word) {
   const englishMode = state.reviewMode === 'en';
+  const revealed = Boolean(state.reviewSession?.rated?.has(word.id));
+  let body;
+  if (englishMode) {
+    const details = revealed && (word.definitionEn || word.exampleEn)
+      ? `<div class="answer-panel english-answer">${word.definitionEn ? `<p class="answer-definition">${escapeHtml(word.definitionEn)}</p>` : ''}${word.exampleEn ? `<p class="answer-example">${escapeHtml(word.exampleEn)}</p>` : ''}</div>`
+      : '';
+    body = `<h3 class="flashcard-word">${escapeHtml(word.word)}</h3><p class="flashcard-phonetic">${escapeHtml(word.phonetic || '')}</p>${details}`;
+  } else {
+    const meaningText = word.meaning || (state.meaningPending.has(word.id) ? '正在补充中文释义…' : '暂未记录中文释义');
+    const errorText = !word.meaning && state.meaningErrors.has(word.id) && !state.meaningPending.has(word.id)
+      ? `<p class="meaning-error" role="status">${escapeHtml(MEANING_ERROR_LABELS[state.meaningErrors.get(word.id)] || MEANING_ERROR_LABELS.unavailable)}</p>`
+      : '';
+    const example = revealed && word.exampleZh ? `<p class="answer-example-zh">${escapeHtml(word.exampleZh)}</p>` : '';
+    const actions = !word.meaning
+      ? `<div class="meaning-actions"><button class="meaning-retry" type="button" data-action="retry-meaning" data-id="${escapeHtml(word.id)}" ${state.meaningPending.has(word.id) ? 'disabled' : ''}>${state.meaningPending.has(word.id) ? '正在获取…' : state.meaningErrors.has(word.id) ? '重试获取' : '获取中文释义'}</button><button class="meaning-edit" type="button" data-action="edit" data-id="${escapeHtml(word.id)}">手动补充</button></div>`
+      : '';
+    body = `<div class="answer-panel chinese-answer"><p class="answer-meaning">${escapeHtml(meaningText)}</p>${errorText}${example}${actions}</div>`;
+  }
   return `<article class="flashcard ${englishMode ? 'english-mode' : 'chinese-mode'} ${word.definitionEn ? 'has-definition' : ''}">
     <div class="flashcard-top"><span>${englishMode ? `ENGLISH · ${escapeHtml(word.pos || 'WORD')}` : '中文释义'}</span>${englishMode ? `<button class="icon-button" data-action="speak" data-word="${escapeHtml(word.word)}" aria-label="朗读单词"><svg><use href="#i-volume"/></svg></button>` : ''}</div>
-    <div class="flashcard-body">
-      ${englishMode ? `<h3 class="flashcard-word">${escapeHtml(word.word)}</h3><p class="flashcard-phonetic">${escapeHtml(word.phonetic || '')}</p>${word.definitionEn || word.exampleEn ? `<div class="answer-panel english-answer">${word.definitionEn ? `<p class="answer-definition">${escapeHtml(word.definitionEn)}</p>` : ''}${word.exampleEn ? `<p class="answer-example">${escapeHtml(word.exampleEn)}</p>` : ''}</div>` : ''}` : `<div class="answer-panel chinese-answer"><p class="answer-meaning">${escapeHtml(word.meaning || (state.meaningPending.has(word.id) ? '正在补充中文释义…' : '暂未记录中文释义'))}</p>${!word.meaning && state.meaningErrors.has(word.id) && !state.meaningPending.has(word.id) ? `<p class="meaning-error" role="status">${escapeHtml(MEANING_ERROR_LABELS[state.meaningErrors.get(word.id)] || MEANING_ERROR_LABELS.unavailable)}</p>` : ''}${word.exampleZh ? `<p class="answer-example-zh">${escapeHtml(word.exampleZh)}</p>` : ''}${!word.meaning ? `<div class="meaning-actions"><button class="meaning-retry" type="button" data-action="retry-meaning" data-id="${escapeHtml(word.id)}" ${state.meaningPending.has(word.id) ? 'disabled' : ''}>${state.meaningPending.has(word.id) ? '正在获取…' : state.meaningErrors.has(word.id) ? '重试获取' : '获取中文释义'}</button><button class="meaning-edit" type="button" data-action="edit" data-id="${escapeHtml(word.id)}">手动补充</button></div>` : ''}</div>`}
-    </div>
+    <div class="flashcard-body">${body}</div>
   </article>`;
 }
 
@@ -6999,8 +7013,11 @@ function reviewView() {
     <div class="review-summary"><div><strong>${completed}</strong><span> 已完成</span></div><div style="text-align:right"><strong>${total - completed}</strong><span> 待复习</span></div></div>
     <div class="progress-track"><span style="width:${progress}%"></span></div>
     ${choiceMode ? choiceReviewCard(word) : reviewCard(word)}
-    ${choiceMode ? `<div class="review-nav review-nav-single"><button class="${canAdvance ? 'primary-button' : 'secondary-button'}" type="button" data-action="review-next" ${canAdvance ? '' : 'disabled'}>下一题<svg><use href="#i-chevron-right"/></svg></button></div>` : `<div class="review-nav"><button class="secondary-button" type="button" data-action="review-prev"><svg><use href="#i-chevron-left"/></svg>模糊</button><button class="secondary-button" type="button" data-action="review-next">熟悉<svg><use href="#i-chevron-right"/></svg></button></div>`}
-    ${rated && !choiceMode && completed < total ? '<div class="review-rated"><svg><use href="#i-check"/></svg>已完成本次评价，可继续切换单词</div>' : ''}
+    ${choiceMode
+      ? `<div class="review-nav review-nav-single"><button class="${canAdvance ? 'primary-button' : 'secondary-button'}" type="button" data-action="review-next" ${canAdvance ? '' : 'disabled'}>下一题<svg><use href="#i-chevron-right"/></svg></button></div>`
+      : rated
+        ? `<div class="review-nav"><button class="secondary-button" type="button" data-action="review-prev" disabled><svg><use href="#i-chevron-left"/></svg>模糊</button><button class="primary-button" type="button" data-action="review-next">下一个<svg><use href="#i-chevron-right"/></svg></button></div>`
+        : `<div class="review-nav"><button class="secondary-button" type="button" data-action="review-prev"><svg><use href="#i-chevron-left"/></svg>模糊</button><button class="secondary-button" type="button" data-action="review-next">熟悉<svg><use href="#i-chevron-right"/></svg></button></div>`}
   </section>`;
 }
 
@@ -7670,6 +7687,7 @@ function moveReview(delta) {
     }
   }
   session.index = Math.max(0, Math.min(session.ids.length - 1, session.index + delta));
+  if (delta > 0 && !isChoiceMode() && session.rated.size >= session.ids.length) scheduleReviewFinish();
   render();
 }
 
@@ -7690,7 +7708,7 @@ function rateCurrent(rating) {
   const changed = applyReviewRating(word, rating);
   session.rated.add(word.id);
   saveWords();
-  scheduleReviewFinish();
+  if (rating !== 'again') scheduleReviewFinish();
   render();
   return changed;
 }
@@ -8711,7 +8729,7 @@ document.addEventListener('visibilitychange', () => {
   }
 });
 if ('serviceWorker' in navigator && location.protocol !== 'file:') {
-  window.addEventListener('load', () => navigator.serviceWorker.register('./sw.js?v=51').catch(error => console.warn('Service Worker 注册失败', error)));
+  window.addEventListener('load', () => navigator.serviceWorker.register('./sw.js?v=52').catch(error => console.warn('Service Worker 注册失败', error)));
 }
 
 </script>
