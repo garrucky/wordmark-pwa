@@ -7,7 +7,7 @@ const TRANSLATION_CACHE_KEY = 'wordmark.translations.v1';
 const DICTATION_KEY = 'wordmark.dictation.v1';
 const MEANING_PIPELINE_VERSION = 2;
 const DAY = 24 * 60 * 60 * 1000;
-const INTERVALS = [20 * 60 * 1000, 60 * 60 * 1000, 0, 2 * DAY, 4 * DAY, 7 * DAY, 15 * DAY, 30 * DAY];
+const INTERVALS = [20 * 60 * 1000, 60 * 60 * 1000, 8 * 60 * 60 * 1000, 2 * DAY, 4 * DAY, 7 * DAY, 15 * DAY, 30 * DAY];
 const STATUS_LABELS = { learning: '学习中', familiar: '熟悉', mastered: '熟练' };
 const MEANING_ERROR_LABELS = {
   offline: '当前离线，恢复网络后可重试',
@@ -3263,5 +3263,5 @@ document.addEventListener('visibilitychange', () => {
   }
 });
 if ('serviceWorker' in navigator && location.protocol !== 'file:') {
-  window.addEventListener('load', () => navigator.serviceWorker.register('./sw.js?v=55').catch(error => console.warn('Service Worker 注册失败', error)));
+  window.addEventListener('load', () => navigator.serviceWorker.register('./sw.js?v=57').catch(error => console.warn('Service Worker 注册失败', error)));
 }
