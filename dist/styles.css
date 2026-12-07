@@ -54,6 +54,7 @@ body {
   -webkit-font-smoothing: antialiased;
 }
 button, input, select, textarea { font: inherit; }
+input, textarea, select { -webkit-user-select: text; user-select: text; }
 button { color: inherit; cursor: pointer; }
 button, a, input, select, textarea { -webkit-tap-highlight-color: transparent; }
 button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible {
@@ -245,6 +246,11 @@ svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width:
 
 .card { border: 1px solid hsl(var(--paper-200)); border-radius: var(--radius-md); background: hsl(var(--white)); box-shadow: var(--shadow-sm); }
 .word-list { overflow: hidden; }
+.word-row-wrap { display: flex; align-items: stretch; border-bottom: 1px solid hsl(var(--paper-100)); }
+.word-row-wrap .word-row { flex: 1; min-width: 0; border-bottom: 0; }
+.word-row-delete { flex: 0 0 46px; display: grid; place-items: center; border: 0; background: transparent; color: hsl(var(--ink-400)); }
+.word-row-delete svg { width: 17px; height: 17px; }
+.word-row-delete:active { color: hsl(var(--coral-500)); background: hsl(var(--coral-100)); }
 .word-row { display: flex; align-items: center; gap: 13px; width: 100%; padding: 15px 16px; text-align: left; border: 0; border-bottom: 1px solid hsl(var(--paper-100)); background: transparent; }
 .word-row:last-child { border-bottom: 0; }
 .word-row:active { background: hsl(var(--paper-100)); }
@@ -785,6 +791,10 @@ body.review-summary-active { height: auto; min-height: 100vh; overflow: visible;
 @media (min-width: 1180px) {
   .bottom-nav { width: 240px; padding: 30px 16px; }
   .app-main { padding: 44px 56px 72px; }
+}
+
+@media (max-width: 699px) {
+  .word-form input, .word-form select, .word-form textarea, .search-box input { font-size: 16px; }
 }
 
 @media (max-width: 360px) {

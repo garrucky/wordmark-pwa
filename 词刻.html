@@ -62,6 +62,7 @@ body {
   -webkit-font-smoothing: antialiased;
 }
 button, input, select, textarea { font: inherit; }
+input, textarea, select { -webkit-user-select: text; user-select: text; }
 button { color: inherit; cursor: pointer; }
 button, a, input, select, textarea { -webkit-tap-highlight-color: transparent; }
 button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible {
@@ -253,6 +254,11 @@ svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width:
 
 .card { border: 1px solid hsl(var(--paper-200)); border-radius: var(--radius-md); background: hsl(var(--white)); box-shadow: var(--shadow-sm); }
 .word-list { overflow: hidden; }
+.word-row-wrap { display: flex; align-items: stretch; border-bottom: 1px solid hsl(var(--paper-100)); }
+.word-row-wrap .word-row { flex: 1; min-width: 0; border-bottom: 0; }
+.word-row-delete { flex: 0 0 46px; display: grid; place-items: center; border: 0; background: transparent; color: hsl(var(--ink-400)); }
+.word-row-delete svg { width: 17px; height: 17px; }
+.word-row-delete:active { color: hsl(var(--coral-500)); background: hsl(var(--coral-100)); }
 .word-row { display: flex; align-items: center; gap: 13px; width: 100%; padding: 15px 16px; text-align: left; border: 0; border-bottom: 1px solid hsl(var(--paper-100)); background: transparent; }
 .word-row:last-child { border-bottom: 0; }
 .word-row:active { background: hsl(var(--paper-100)); }
@@ -795,6 +801,10 @@ body.review-summary-active { height: auto; min-height: 100vh; overflow: visible;
   .app-main { padding: 44px 56px 72px; }
 }
 
+@media (max-width: 699px) {
+  .word-form input, .word-form select, .word-form textarea, .search-box input { font-size: 16px; }
+}
+
 @media (max-width: 360px) {
   .app-main { padding-inline: 15px; }
   .hero-card { padding: 20px; }
@@ -980,8 +990,8 @@ body.review-summary-active { height: auto; min-height: 100vh; overflow: visible;
         <button class="icon-button" type="button" data-close-paste aria-label="关闭"><svg><use href="#i-close"/></svg></button>
       </div>
       <div class="word-form paste-form">
-        <label>单词列表<textarea id="pasteInput" rows="6" placeholder="apple, banana cat dog" autocomplete="off"></textarea></label>
-        <p class="field-hint">按空格或逗号分隔；重复的词、词库已有的词会自动跳过，一次最多导入 100 个。</p>
+        <label>单词列表<textarea id="pasteInput" rows="6" placeholder="apple, banana, cat, dog" autocomplete="off"></textarea></label>
+        <p class="field-hint">用逗号分隔多个单词（中文逗号也可以）；重复的词、词库已有的词会自动跳过，一次最多导入 100 个。</p>
         <p class="paste-preview" id="pastePreview">输入后自动统计可导入数量</p>
         <button class="primary-button full-width" type="button" data-action="confirm-paste" id="pasteConfirm" disabled>导入</button>
       </div>
@@ -6148,14 +6158,17 @@ function wordCard(word) {
 }
 
 function wordRow(word) {
-  return `<button class="word-row" type="button" data-action="detail" data-id="${escapeHtml(word.id)}" aria-label="查看单词 ${escapeHtml(word.word)} 的详情">
-    <span class="word-main">
-      <span class="word-line"><span class="word-en">${escapeHtml(word.word)}</span><span class="word-phonetic">${escapeHtml(word.phonetic || '')}</span></span>
-      <span class="word-meaning">${escapeHtml(meaningStatus(word))}</span>
-    </span>
-    ${statusPill(word)}
-    <svg class="row-arrow"><use href="#i-arrow"/></svg>
-  </button>`;
+  return `<div class="word-row-wrap">
+    <button class="word-row" type="button" data-action="detail" data-id="${escapeHtml(word.id)}" aria-label="查看单词 ${escapeHtml(word.word)} 的详情">
+      <span class="word-main">
+        <span class="word-line"><span class="word-en">${escapeHtml(word.word)}</span><span class="word-phonetic">${escapeHtml(word.phonetic || '')}</span></span>
+        <span class="word-meaning">${escapeHtml(meaningStatus(word))}</span>
+      </span>
+      ${statusPill(word)}
+      <svg class="row-arrow"><use href="#i-arrow"/></svg>
+    </button>
+    <button class="word-row-delete" type="button" data-action="delete-word" data-id="${escapeHtml(word.id)}" aria-label="删除单词 ${escapeHtml(word.word)}"><svg><use href="#i-trash"/></svg></button>
+  </div>`;
 }
 
 const EXPORT_MODES = {
@@ -7259,7 +7272,11 @@ function openWordModal(id = null) {
   fetchMeaningButton.disabled = !!word && state.meaningPending.has(word.id);
   document.getElementById('wordModal').hidden = false;
   document.body.style.overflow = 'hidden';
-  setTimeout(() => document.getElementById('inputWord').focus(), 80);
+  const inputWord = document.getElementById('inputWord');
+  inputWord.focus({ preventScroll: true });
+  setTimeout(() => {
+    if (document.activeElement !== inputWord) inputWord.focus({ preventScroll: true });
+  }, 120);
 }
 
 function closeWordModal() {
@@ -8146,11 +8163,12 @@ function parsePasteWords(text) {
   const seen = new Set();
   const words = [];
   let skipped = 0;
-  String(text || '').split(/[\s,，、;；]+/).forEach(token => {
-    const raw = token.trim().replace(/[’]/g, "'").replace(/^[']+|[']+$/g, '');
+  String(text || '').split(/[,，]/).forEach(token => {
+    const raw = token.trim().replace(/[’]/g, "'").replace(/^['"]+|['"]+$/g, '').replace(/\s+/g, ' ');
     if (!raw) return;
     const word = raw.toLowerCase();
-    if (!/^[a-z][a-z'-]*$/.test(word) || word.length > 24) {
+    const parts = word.split(' ');
+    if (word.length > 24 || parts.length > 3 || !parts.every(part => /^[a-z][a-z'-]*$/.test(part))) {
       skipped += 1;
       return;
     }
@@ -8613,6 +8631,16 @@ main.addEventListener('click', event => {
   else if (action === 'add') openWordModal();
   else if (action === 'open-paste') openPasteModal();
   else if (action === 'detail') openWordDetail(button.dataset.id);
+  else if (action === 'delete-word') {
+    const target = state.words.find(item => item.id === button.dataset.id);
+    if (!target) return;
+    if (!confirm(`删除单词「${target.word}」？此操作无法撤销。`)) return;
+    state.words = state.words.filter(item => item.id !== target.id);
+    state.detailList = state.detailList.filter(item => item !== target.id);
+    saveWords();
+    render();
+    showToast(`已删除「${target.word}」`);
+  }
   else if (action === 'edit-detail') editWordDetail(button.dataset.id);
   else if (action === 'edit') openWordModal(button.dataset.id);
   else if (action === 'retry-meaning') retryWordMeaning(button.dataset.id);
@@ -8894,7 +8922,7 @@ document.addEventListener('visibilitychange', () => {
   }
 });
 if ('serviceWorker' in navigator && location.protocol !== 'file:') {
-  window.addEventListener('load', () => navigator.serviceWorker.register('./sw.js?v=62').catch(error => console.warn('Service Worker 注册失败', error)));
+  window.addEventListener('load', () => navigator.serviceWorker.register('./sw.js?v=63').catch(error => console.warn('Service Worker 注册失败', error)));
 }
 
 </script>

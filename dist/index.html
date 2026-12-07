@@ -8,7 +8,7 @@
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" href="icons/icon-192.png">
   <link rel="apple-touch-icon" href="icons/icon-192.png">
-  <link rel="stylesheet" href="styles.css?v=48">
+  <link rel="stylesheet" href="styles.css?v=49">
   <title>词刻 WordMark</title>
 </head>
 <body>
@@ -121,8 +121,8 @@
         <button class="icon-button" type="button" data-close-paste aria-label="关闭"><svg><use href="#i-close"/></svg></button>
       </div>
       <div class="word-form paste-form">
-        <label>单词列表<textarea id="pasteInput" rows="6" placeholder="apple, banana cat dog" autocomplete="off"></textarea></label>
-        <p class="field-hint">按空格或逗号分隔；重复的词、词库已有的词会自动跳过，一次最多导入 100 个。</p>
+        <label>单词列表<textarea id="pasteInput" rows="6" placeholder="apple, banana, cat, dog" autocomplete="off"></textarea></label>
+        <p class="field-hint">用逗号分隔多个单词（中文逗号也可以）；重复的词、词库已有的词会自动跳过，一次最多导入 100 个。</p>
         <p class="paste-preview" id="pastePreview">输入后自动统计可导入数量</p>
         <button class="primary-button full-width" type="button" data-action="confirm-paste" id="pasteConfirm" disabled>导入</button>
       </div>
@@ -183,6 +183,6 @@
   <script src="vendor/dictionary-zh.js?v=4"></script>
   <script src="vendor/syllables.js"></script>
   <script src="vendor/textbooks.js?v=1"></script>
-  <script src="app.js?v=56"></script>
+  <script src="app.js?v=57"></script>
 </body>
 </html>

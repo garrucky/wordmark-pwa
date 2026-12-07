@@ -547,14 +547,17 @@ function wordCard(word) {
 }
 
 function wordRow(word) {
-  return `<button class="word-row" type="button" data-action="detail" data-id="${escapeHtml(word.id)}" aria-label="查看单词 ${escapeHtml(word.word)} 的详情">
-    <span class="word-main">
-      <span class="word-line"><span class="word-en">${escapeHtml(word.word)}</span><span class="word-phonetic">${escapeHtml(word.phonetic || '')}</span></span>
-      <span class="word-meaning">${escapeHtml(meaningStatus(word))}</span>
-    </span>
-    ${statusPill(word)}
-    <svg class="row-arrow"><use href="#i-arrow"/></svg>
-  </button>`;
+  return `<div class="word-row-wrap">
+    <button class="word-row" type="button" data-action="detail" data-id="${escapeHtml(word.id)}" aria-label="查看单词 ${escapeHtml(word.word)} 的详情">
+      <span class="word-main">
+        <span class="word-line"><span class="word-en">${escapeHtml(word.word)}</span><span class="word-phonetic">${escapeHtml(word.phonetic || '')}</span></span>
+        <span class="word-meaning">${escapeHtml(meaningStatus(word))}</span>
+      </span>
+      ${statusPill(word)}
+      <svg class="row-arrow"><use href="#i-arrow"/></svg>
+    </button>
+    <button class="word-row-delete" type="button" data-action="delete-word" data-id="${escapeHtml(word.id)}" aria-label="删除单词 ${escapeHtml(word.word)}"><svg><use href="#i-trash"/></svg></button>
+  </div>`;
 }
 
 const EXPORT_MODES = {
@@ -1658,7 +1661,11 @@ function openWordModal(id = null) {
   fetchMeaningButton.disabled = !!word && state.meaningPending.has(word.id);
   document.getElementById('wordModal').hidden = false;
   document.body.style.overflow = 'hidden';
-  setTimeout(() => document.getElementById('inputWord').focus(), 80);
+  const inputWord = document.getElementById('inputWord');
+  inputWord.focus({ preventScroll: true });
+  setTimeout(() => {
+    if (document.activeElement !== inputWord) inputWord.focus({ preventScroll: true });
+  }, 120);
 }
 
 function closeWordModal() {
@@ -2545,11 +2552,12 @@ function parsePasteWords(text) {
   const seen = new Set();
   const words = [];
   let skipped = 0;
-  String(text || '').split(/[\s,，、;；]+/).forEach(token => {
-    const raw = token.trim().replace(/[’]/g, "'").replace(/^[']+|[']+$/g, '');
+  String(text || '').split(/[,，]/).forEach(token => {
+    const raw = token.trim().replace(/[’]/g, "'").replace(/^['"]+|['"]+$/g, '').replace(/\s+/g, ' ');
     if (!raw) return;
     const word = raw.toLowerCase();
-    if (!/^[a-z][a-z'-]*$/.test(word) || word.length > 24) {
+    const parts = word.split(' ');
+    if (word.length > 24 || parts.length > 3 || !parts.every(part => /^[a-z][a-z'-]*$/.test(part))) {
       skipped += 1;
       return;
     }
@@ -3012,6 +3020,16 @@ main.addEventListener('click', event => {
   else if (action === 'add') openWordModal();
   else if (action === 'open-paste') openPasteModal();
   else if (action === 'detail') openWordDetail(button.dataset.id);
+  else if (action === 'delete-word') {
+    const target = state.words.find(item => item.id === button.dataset.id);
+    if (!target) return;
+    if (!confirm(`删除单词「${target.word}」？此操作无法撤销。`)) return;
+    state.words = state.words.filter(item => item.id !== target.id);
+    state.detailList = state.detailList.filter(item => item !== target.id);
+    saveWords();
+    render();
+    showToast(`已删除「${target.word}」`);
+  }
   else if (action === 'edit-detail') editWordDetail(button.dataset.id);
   else if (action === 'edit') openWordModal(button.dataset.id);
   else if (action === 'retry-meaning') retryWordMeaning(button.dataset.id);
@@ -3293,5 +3311,5 @@ document.addEventListener('visibilitychange', () => {
   }
 });
 if ('serviceWorker' in navigator && location.protocol !== 'file:') {
-  window.addEventListener('load', () => navigator.serviceWorker.register('./sw.js?v=62').catch(error => console.warn('Service Worker 注册失败', error)));
+  window.addEventListener('load', () => navigator.serviceWorker.register('./sw.js?v=63').catch(error => console.warn('Service Worker 注册失败', error)));
 }
