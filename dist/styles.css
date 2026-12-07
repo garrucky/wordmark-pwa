@@ -412,6 +412,7 @@ body.review-summary-active { height: auto; min-height: 100vh; overflow: visible;
 .review-view .flashcard-body { min-height: 0; padding: clamp(8px, 1.8vh, 18px) var(--flashcard-body-pad); overflow: hidden; }
 .review-view .keyboard-tray { flex: 0 0 auto; width: calc(100% + 2 * var(--page-pad)); margin-left: calc(-1 * var(--page-pad)); padding: 10px 0 12px; background: hsl(var(--paper-100)); border-top: 1px solid hsl(var(--paper-200)); box-shadow: 0 -10px 24px -18px hsl(var(--ink-900) / .35); }
 .review-view .flashcard-word { font-size: clamp(34px, 9vw, 48px); }
+.review-view .flashcard-word.is-long { font-size: clamp(18px, 5vw, 26px); line-height: 1.32; letter-spacing: -.02em; }
 .review-view .answer-panel { margin-top: 18px; padding-top: 16px; }
 .review-view .answer-meaning { display: -webkit-box; overflow: hidden; font-size: clamp(20px, 5vw, 28px); line-height: 1.45; -webkit-box-orient: vertical; -webkit-line-clamp: 4; }
 .answer-definition { display: -webkit-box; margin: 0; overflow: hidden; color: hsl(var(--paper-200) / .82); font-family: var(--font-serif); font-size: 14px; line-height: 1.5; -webkit-box-orient: vertical; -webkit-line-clamp: 3; }

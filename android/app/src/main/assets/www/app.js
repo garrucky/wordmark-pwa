@@ -1227,7 +1227,8 @@ function reviewCard(word) {
   const actions = !word.meaning
     ? `<div class="meaning-actions"><button class="meaning-retry" type="button" data-action="retry-meaning" data-id="${escapeHtml(word.id)}" ${state.meaningPending.has(word.id) ? 'disabled' : ''}>${state.meaningPending.has(word.id) ? '正在获取…' : state.meaningErrors.has(word.id) ? '重试获取' : '获取中文释义'}</button><button class="meaning-edit" type="button" data-action="edit" data-id="${escapeHtml(word.id)}">手动补充</button></div>`
     : '';
-  const wordBlock = `<h3 class="flashcard-word">${escapeHtml(word.word)}</h3><p class="flashcard-phonetic">${escapeHtml(word.phonetic || '')}</p>`;
+  const wordClass = String(word.word).length > 18 ? 'flashcard-word is-long' : 'flashcard-word';
+  const wordBlock = `<h3 class="${wordClass}">${escapeHtml(word.word)}</h3><p class="flashcard-phonetic">${escapeHtml(word.phonetic || '')}</p>`;
   let body;
   if (revealed) {
     body = `${wordBlock}<div class="answer-panel revealed-answer">
@@ -2553,20 +2554,24 @@ function parsePasteWords(text) {
   const words = [];
   let skipped = 0;
   String(text || '').split(/[,，]/).forEach(token => {
-    const raw = token.trim().replace(/[’]/g, "'").replace(/^['"]+|['"]+$/g, '').replace(/\s+/g, ' ');
+    const raw = token
+      .trim()
+      .replace(/[’‘]/g, "'")
+      .replace(/[“”]/g, '"')
+      .replace(/^["']+|["']+$/g, '')
+      .replace(/\s+/g, ' ');
     if (!raw) return;
-    const word = raw.toLowerCase();
-    const parts = word.split(' ');
-    if (word.length > 24 || parts.length > 3 || !parts.every(part => /^[a-z][a-z'-]*$/.test(part))) {
+    const key = raw.toLowerCase();
+    if (raw.length > 60 || !/[a-z]/i.test(raw) || !/^[a-z][a-z' .!?-]*$/i.test(raw)) {
       skipped += 1;
       return;
     }
-    if (seen.has(word) || existing.has(word)) {
+    if (seen.has(key) || existing.has(key)) {
       skipped += 1;
       return;
     }
-    seen.add(word);
-    words.push(word);
+    seen.add(key);
+    words.push(raw);
   });
   return { words, skipped };
 }
@@ -3311,5 +3316,5 @@ document.addEventListener('visibilitychange', () => {
   }
 });
 if ('serviceWorker' in navigator && location.protocol !== 'file:') {
-  window.addEventListener('load', () => navigator.serviceWorker.register('./sw.js?v=63').catch(error => console.warn('Service Worker 注册失败', error)));
+  window.addEventListener('load', () => navigator.serviceWorker.register('./sw.js?v=64').catch(error => console.warn('Service Worker 注册失败', error)));
 }
