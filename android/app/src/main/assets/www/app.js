@@ -41,6 +41,8 @@ const state = {
   libraryFilter: 'all',
   reviewSession: null,
   reviewSummary: null,
+  lastRenderedRoute: null,
+  viewEnterTimer: null,
   reviewMode: 'en',
   calendarMonth: new Date(new Date().getFullYear(), new Date().getMonth(), 1),
   textbookGrade: 'g1',
@@ -767,6 +769,15 @@ function reviewSpeechKey(word) {
 
 function render() {
   const due = dueWords();
+  const routeChanged = state.route !== state.lastRenderedRoute;
+  state.lastRenderedRoute = state.route;
+  if (routeChanged) {
+    main.classList.remove('route-enter');
+    void main.offsetWidth;
+    main.classList.add('route-enter');
+    clearTimeout(state.viewEnterTimer);
+    state.viewEnterTimer = setTimeout(() => main.classList.remove('route-enter'), 400);
+  }
   document.body.classList.toggle('review-active', state.route === 'review');
   document.body.classList.toggle('review-summary-active', state.route === 'review' && Boolean(state.reviewSummary));
   const badge = document.getElementById('navDueBadge');
@@ -1614,7 +1625,7 @@ function navigate(route) {
     state.reviewSummary = null;
   }
   render();
-  if (route !== 'review') window.scrollTo({ top: 0, behavior: 'smooth' });
+  if (route !== 'review') window.scrollTo(0, 0);
 }
 
 function openWordModal(id = null) {
@@ -3271,5 +3282,5 @@ document.addEventListener('visibilitychange', () => {
   }
 });
 if ('serviceWorker' in navigator && location.protocol !== 'file:') {
-  window.addEventListener('load', () => navigator.serviceWorker.register('./sw.js?v=58').catch(error => console.warn('Service Worker 注册失败', error)));
+  window.addEventListener('load', () => navigator.serviceWorker.register('./sw.js?v=61').catch(error => console.warn('Service Worker 注册失败', error)));
 }

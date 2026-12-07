@@ -131,7 +131,8 @@ svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width:
   box-shadow: inset 0 1px hsl(var(--white) / .35);
 }
 .app-main { min-height: 100vh; padding: calc(22px + env(safe-area-inset-top)) 20px calc(108px + env(safe-area-inset-bottom)); }
-.view { display: grid; gap: 20px; animation: view-in .32s var(--ease-out); }
+.view { display: grid; gap: 20px; }
+.route-enter .view { animation: view-in .32s var(--ease-out); }
 @keyframes view-in { from { opacity: 0; transform: translateY(7px); } to { opacity: 1; transform: none; } }
 
 .section-heading { display: flex; align-items: end; justify-content: space-between; gap: 16px; }
@@ -746,6 +747,7 @@ body.review-summary-active { height: auto; min-height: 100vh; overflow: visible;
 .print-footer { margin-top: 1mm; color: hsl(var(--ink-400)); font-size: 6pt; text-align: center; letter-spacing: .04em; }
 
 @media (min-width: 700px) {
+  html { scrollbar-gutter: stable; background: hsl(var(--paper-50)); }
   body { padding: 0; }
   .phone-shell { display: flex; width: 100%; max-width: none; min-height: 100vh; overflow: visible; border-radius: 0; box-shadow: none; }
   .app-main { flex: 1; min-width: 0; min-height: 100vh; padding: 30px 24px 56px; }
@@ -5635,6 +5637,8 @@ const state = {
   libraryFilter: 'all',
   reviewSession: null,
   reviewSummary: null,
+  lastRenderedRoute: null,
+  viewEnterTimer: null,
   reviewMode: 'en',
   calendarMonth: new Date(new Date().getFullYear(), new Date().getMonth(), 1),
   textbookGrade: 'g1',
@@ -6361,6 +6365,15 @@ function reviewSpeechKey(word) {
 
 function render() {
   const due = dueWords();
+  const routeChanged = state.route !== state.lastRenderedRoute;
+  state.lastRenderedRoute = state.route;
+  if (routeChanged) {
+    main.classList.remove('route-enter');
+    void main.offsetWidth;
+    main.classList.add('route-enter');
+    clearTimeout(state.viewEnterTimer);
+    state.viewEnterTimer = setTimeout(() => main.classList.remove('route-enter'), 400);
+  }
   document.body.classList.toggle('review-active', state.route === 'review');
   document.body.classList.toggle('review-summary-active', state.route === 'review' && Boolean(state.reviewSummary));
   const badge = document.getElementById('navDueBadge');
@@ -7208,7 +7221,7 @@ function navigate(route) {
     state.reviewSummary = null;
   }
   render();
-  if (route !== 'review') window.scrollTo({ top: 0, behavior: 'smooth' });
+  if (route !== 'review') window.scrollTo(0, 0);
 }
 
 function openWordModal(id = null) {
@@ -8865,7 +8878,7 @@ document.addEventListener('visibilitychange', () => {
   }
 });
 if ('serviceWorker' in navigator && location.protocol !== 'file:') {
-  window.addEventListener('load', () => navigator.serviceWorker.register('./sw.js?v=58').catch(error => console.warn('Service Worker 注册失败', error)));
+  window.addEventListener('load', () => navigator.serviceWorker.register('./sw.js?v=61').catch(error => console.warn('Service Worker 注册失败', error)));
 }
 
 </script>
