@@ -1628,6 +1628,15 @@ function navigate(route) {
   if (route !== 'review') window.scrollTo(0, 0);
 }
 
+function setWordExtrasExpanded(expanded) {
+  const extras = document.getElementById('wordExtras');
+  const toggle = document.getElementById('toggleWordExtras');
+  if (!extras || !toggle) return;
+  extras.hidden = !expanded;
+  toggle.setAttribute('aria-expanded', String(expanded));
+  toggle.textContent = expanded ? '收起更多选项' : '更多选项（音标、释义、例句等）';
+}
+
 function openWordModal(id = null) {
   const word = id ? state.words.find(item => item.id === id) : null;
   document.getElementById('wordForm').reset();
@@ -1643,6 +1652,7 @@ function openWordModal(id = null) {
   document.getElementById('inputNotes').value = word?.notes || '';
   document.getElementById('modalTitle').textContent = word ? '编辑单词' : '添加单词';
   document.getElementById('deleteWordButton').hidden = !word;
+  setWordExtrasExpanded(Boolean(word));
   const fetchMeaningButton = document.getElementById('fetchMeaningButton');
   fetchMeaningButton.hidden = !word || !!word.meaning;
   fetchMeaningButton.disabled = !!word && state.meaningPending.has(word.id);
@@ -3146,11 +3156,12 @@ document.getElementById('wordForm').addEventListener('submit', submitWord);
 document.getElementById('fetchMeaningButton').addEventListener('click', () => retryWordMeaning(document.getElementById('wordId').value));
 document.getElementById('deleteWordButton').addEventListener('click', deleteWord);
 document.querySelector('[data-close-modal]').addEventListener('click', closeWordModal);
+document.getElementById('toggleWordExtras').addEventListener('click', () => setWordExtrasExpanded(document.getElementById('wordExtras').hidden));
 document.getElementById('pasteInput').addEventListener('input', updatePastePreview);
 document.querySelector('[data-close-paste]').addEventListener('click', closePasteModal);
 document.querySelector('[data-action="confirm-paste"]').addEventListener('click', confirmPasteImport);
 document.getElementById('pasteModal').addEventListener('click', event => { if (event.target.id === 'pasteModal') closePasteModal(); });
-document.getElementById('wordModal').addEventListener('click', event => { if (event.target.id === 'wordModal') closeWordModal(); });
+
 document.querySelector('[data-close-word-detail]').addEventListener('click', closeWordDetail);
 document.getElementById('wordDetailModal').addEventListener('click', event => { if (event.target.id === 'wordDetailModal') closeWordDetail(); });
 document.getElementById('wordDetailBody').addEventListener('click', event => {
@@ -3282,5 +3293,5 @@ document.addEventListener('visibilitychange', () => {
   }
 });
 if ('serviceWorker' in navigator && location.protocol !== 'file:') {
-  window.addEventListener('load', () => navigator.serviceWorker.register('./sw.js?v=61').catch(error => console.warn('Service Worker 注册失败', error)));
+  window.addEventListener('load', () => navigator.serviceWorker.register('./sw.js?v=62').catch(error => console.warn('Service Worker 注册失败', error)));
 }

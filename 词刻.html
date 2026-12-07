@@ -622,6 +622,8 @@ body.review-summary-active { height: auto; min-height: 100vh; overflow: visible;
 .modal-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 18px; }
 .modal-head h2 { margin: 0; font-size: 23px; letter-spacing: -.04em; }
 .word-form { display: grid; gap: 13px; }
+.word-extras { display: grid; gap: 13px; }
+.word-more { font-size: 12px; }
 .word-form label { display: grid; gap: 6px; color: hsl(var(--ink-500)); font-size: 10px; font-weight: 650; }
 .word-form input, .word-form select, .word-form textarea { width: 100%; padding: 11px 12px; border: 1px solid hsl(var(--paper-200)); border-radius: 12px; outline: 0; color: hsl(var(--ink-800)); background: hsl(var(--white)); font-size: 13px; font-weight: 450; resize: vertical; }
 .word-form input:focus, .word-form select:focus, .word-form textarea:focus { border-color: hsl(var(--teal-600)); box-shadow: 0 0 0 3px hsl(var(--teal-100)); }
@@ -915,17 +917,20 @@ body.review-summary-active { height: auto; min-height: 100vh; overflow: visible;
       <form id="wordForm" class="word-form">
         <input type="hidden" id="wordId">
         <label>单词<input id="inputWord" required autocomplete="off" placeholder="例如：resilient"></label>
-        <div class="form-row">
-          <label>音标<input id="inputPhonetic" placeholder="/rɪˈzɪliənt/"></label>
-          <label>词性<select id="inputPos"><option value="">选择</option><option>n.</option><option>v.</option><option>adj.</option><option>adv.</option><option>prep.</option><option>conj.</option><option>pron.</option><option>phrase</option><option>n./v.</option><option>其他</option></select></label>
-        </div>
-        <label>音节划分（可选）<input id="inputSyllables" autocomplete="off" placeholder="例如：re·sil·ient"><small class="field-hint">留空时自动划分，仅供参考；也可手动修正。</small></label>
-        <label>中文释义<textarea id="inputMeaning" rows="2" placeholder="有韧性的；能复原的"></textarea></label>
-        <label>英文释义（可选）<textarea id="inputDefinitionEn" rows="2" placeholder="Covered with clouds; overcast."></textarea></label>
-        <label>英文例句<input id="inputExampleEn" placeholder="She remained resilient through difficulty."></label>
-        <label>中文例句<input id="inputExampleZh" placeholder="她在困境中依然坚韧。"></label>
-        <label>备注<textarea id="inputNotes" rows="2" placeholder="来源、联想记忆、易错点……"></textarea></label>
         <button class="primary-button full-width" type="submit">保存单词</button>
+        <button class="ghost-button full-width word-more" type="button" id="toggleWordExtras" aria-expanded="false" aria-controls="wordExtras">更多选项（音标、释义、例句等）</button>
+        <div class="word-extras" id="wordExtras" hidden>
+          <div class="form-row">
+            <label>音标<input id="inputPhonetic" placeholder="/rɪˈzɪliənt/"></label>
+            <label>词性<select id="inputPos"><option value="">选择</option><option>n.</option><option>v.</option><option>adj.</option><option>adv.</option><option>prep.</option><option>conj.</option><option>pron.</option><option>phrase</option><option>n./v.</option><option>其他</option></select></label>
+          </div>
+          <label>音节划分（可选）<input id="inputSyllables" autocomplete="off" placeholder="例如：re·sil·ient"><small class="field-hint">留空时自动划分，仅供参考；也可手动修正。</small></label>
+          <label>中文释义<textarea id="inputMeaning" rows="2" placeholder="有韧性的；能复原的"></textarea></label>
+          <label>英文释义（可选）<textarea id="inputDefinitionEn" rows="2" placeholder="Covered with clouds; overcast."></textarea></label>
+          <label>英文例句<input id="inputExampleEn" placeholder="She remained resilient through difficulty."></label>
+          <label>中文例句<input id="inputExampleZh" placeholder="她在困境中依然坚韧。"></label>
+          <label>备注<textarea id="inputNotes" rows="2" placeholder="来源、联想记忆、易错点……"></textarea></label>
+        </div>
         <button class="ghost-button full-width" type="button" id="fetchMeaningButton" hidden>重试获取中文释义</button>
         <button class="danger-button full-width modal-delete" type="button" id="deleteWordButton" hidden>删除单词</button>
       </form>
@@ -7224,6 +7229,15 @@ function navigate(route) {
   if (route !== 'review') window.scrollTo(0, 0);
 }
 
+function setWordExtrasExpanded(expanded) {
+  const extras = document.getElementById('wordExtras');
+  const toggle = document.getElementById('toggleWordExtras');
+  if (!extras || !toggle) return;
+  extras.hidden = !expanded;
+  toggle.setAttribute('aria-expanded', String(expanded));
+  toggle.textContent = expanded ? '收起更多选项' : '更多选项（音标、释义、例句等）';
+}
+
 function openWordModal(id = null) {
   const word = id ? state.words.find(item => item.id === id) : null;
   document.getElementById('wordForm').reset();
@@ -7239,6 +7253,7 @@ function openWordModal(id = null) {
   document.getElementById('inputNotes').value = word?.notes || '';
   document.getElementById('modalTitle').textContent = word ? '编辑单词' : '添加单词';
   document.getElementById('deleteWordButton').hidden = !word;
+  setWordExtrasExpanded(Boolean(word));
   const fetchMeaningButton = document.getElementById('fetchMeaningButton');
   fetchMeaningButton.hidden = !word || !!word.meaning;
   fetchMeaningButton.disabled = !!word && state.meaningPending.has(word.id);
@@ -8742,11 +8757,12 @@ document.getElementById('wordForm').addEventListener('submit', submitWord);
 document.getElementById('fetchMeaningButton').addEventListener('click', () => retryWordMeaning(document.getElementById('wordId').value));
 document.getElementById('deleteWordButton').addEventListener('click', deleteWord);
 document.querySelector('[data-close-modal]').addEventListener('click', closeWordModal);
+document.getElementById('toggleWordExtras').addEventListener('click', () => setWordExtrasExpanded(document.getElementById('wordExtras').hidden));
 document.getElementById('pasteInput').addEventListener('input', updatePastePreview);
 document.querySelector('[data-close-paste]').addEventListener('click', closePasteModal);
 document.querySelector('[data-action="confirm-paste"]').addEventListener('click', confirmPasteImport);
 document.getElementById('pasteModal').addEventListener('click', event => { if (event.target.id === 'pasteModal') closePasteModal(); });
-document.getElementById('wordModal').addEventListener('click', event => { if (event.target.id === 'wordModal') closeWordModal(); });
+
 document.querySelector('[data-close-word-detail]').addEventListener('click', closeWordDetail);
 document.getElementById('wordDetailModal').addEventListener('click', event => { if (event.target.id === 'wordDetailModal') closeWordDetail(); });
 document.getElementById('wordDetailBody').addEventListener('click', event => {
@@ -8878,7 +8894,7 @@ document.addEventListener('visibilitychange', () => {
   }
 });
 if ('serviceWorker' in navigator && location.protocol !== 'file:') {
-  window.addEventListener('load', () => navigator.serviceWorker.register('./sw.js?v=61').catch(error => console.warn('Service Worker 注册失败', error)));
+  window.addEventListener('load', () => navigator.serviceWorker.register('./sw.js?v=62').catch(error => console.warn('Service Worker 注册失败', error)));
 }
 
 </script>
