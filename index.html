@@ -8,7 +8,7 @@
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" href="icons/icon-192.png">
   <link rel="apple-touch-icon" href="icons/icon-192.png">
-  <link rel="stylesheet" href="styles.css?v=50">
+  <link rel="stylesheet" href="styles.css?v=51">
   <title>词刻 WordMark</title>
 </head>
 <body>
@@ -160,6 +160,38 @@
     </section>
   </div>
 
+  <div class="modal-backdrop" id="aiModal" hidden>
+    <section class="sheet-modal ai-modal" role="dialog" aria-modal="true" aria-labelledby="aiTitle">
+      <div class="modal-handle"></div>
+      <div class="modal-head">
+        <div><p class="eyebrow">ALIYUN AI</p><h2 id="aiTitle">AI 设置</h2></div>
+        <button class="icon-button" type="button" data-close-ai aria-label="关闭"><svg><use href="#i-close"/></svg></button>
+      </div>
+      <p class="textbook-intro">API Key 只保存在本机浏览器，不会上传服务器，也不会写入导出的备份 JSON。</p>
+      <div class="word-form ai-form">
+        <label>API Key<input id="aiKeyInput" type="password" autocomplete="off" placeholder="sk-..."></label>
+        <p class="field-hint" id="aiKeyMask">未配置</p>
+        <div class="form-row">
+          <label>OCR 模型<input id="aiOcrModel" autocomplete="off"></label>
+          <label>文本模型<input id="aiTextModel" autocomplete="off"></label>
+        </div>
+        <div class="form-row">
+          <label>TTS 模型<input id="aiTtsModel" autocomplete="off"></label>
+          <label>音色<input id="aiVoice" autocomplete="off"></label>
+        </div>
+        <label>接口地址<input id="aiBaseUrl" autocomplete="off"></label>
+        <label class="ai-toggle"><input id="aiOcrToggle" type="checkbox" checked><span>AI 识图（扫描单词表）</span></label>
+        <label class="ai-toggle"><input id="aiExamplesToggle" type="checkbox"><span>AI 例句（详情页手动生成）</span></label>
+        <label class="ai-toggle"><input id="aiTtsToggle" type="checkbox"><span>AI 朗读（单词发音）</span></label>
+        <div class="ai-actions">
+          <button class="ghost-button" type="button" id="aiTest">测试连接</button>
+          <button class="primary-button" type="button" id="aiSave">保存</button>
+        </div>
+        <button class="text-button ai-clear" type="button" id="aiClear">清除 API Key</button>
+      </div>
+    </section>
+  </div>
+
   <div class="modal-backdrop" id="accountModal" hidden>
     <section class="sheet-modal account-modal" role="dialog" aria-modal="true" aria-labelledby="accountTitle">
       <div class="modal-handle"></div>
@@ -183,6 +215,6 @@
   <script src="vendor/dictionary-zh.js?v=4"></script>
   <script src="vendor/syllables.js"></script>
   <script src="vendor/textbooks.js?v=1"></script>
-  <script src="app.js?v=58"></script>
+  <script src="app.js?v=59"></script>
 </body>
 </html>

@@ -4,6 +4,9 @@ const ACTIVE_ACCOUNT_KEY = 'wordmark.activeAccount.v1';
 const LEGACY_ACCOUNT_ID = 'default';
 const MAX_ACCOUNTS = 10;
 const TRANSLATION_CACHE_KEY = 'wordmark.translations.v1';
+const AI_SETTINGS_KEY = 'wordmark.ai.v1';
+const AI_CACHE_KEY = 'wordmark.ai-cache.v1';
+const AI_TTS_CACHE = 'wordmark-tts-v1';
 const DICTATION_KEY = 'wordmark.dictation.v1';
 const MEANING_PIPELINE_VERSION = 2;
 const DAY = 24 * 60 * 60 * 1000;
@@ -42,6 +45,8 @@ const state = {
   reviewSession: null,
   reviewSummary: null,
   lastRenderedRoute: null,
+  ai: null,
+  ocrSource: '',
   viewEnterTimer: null,
   reviewMode: 'en',
   calendarMonth: new Date(new Date().getFullYear(), new Date().getMonth(), 1),
@@ -370,6 +375,79 @@ function switchAccount(id, { save = true } = {}) {
   migrateExamples();
   queueMeaningMaintenance();
   render();
+}
+
+function openAiModal() {
+  const settings = state.ai || defaultAiSettings();
+  document.getElementById('aiKeyInput').value = settings.key;
+  document.getElementById('aiKeyMask').textContent = maskApiKey(settings.key);
+  document.getElementById('aiBaseUrl').value = settings.baseUrl;
+  document.getElementById('aiOcrModel').value = settings.ocrModel;
+  document.getElementById('aiTextModel').value = settings.textModel;
+  document.getElementById('aiTtsModel').value = settings.ttsModel;
+  document.getElementById('aiVoice').value = settings.voice;
+  document.getElementById('aiOcrToggle').checked = Boolean(settings.enabled.ocr);
+  document.getElementById('aiExamplesToggle').checked = Boolean(settings.enabled.examples);
+  document.getElementById('aiTtsToggle').checked = Boolean(settings.enabled.tts);
+  document.getElementById('aiModal').hidden = false;
+  document.body.style.overflow = 'hidden';
+}
+
+function closeAiModal() {
+  document.getElementById('aiModal').hidden = true;
+  document.body.style.overflow = '';
+}
+
+function saveAiFromForm() {
+  const settings = {
+    key: document.getElementById('aiKeyInput').value.trim(),
+    baseUrl: document.getElementById('aiBaseUrl').value.trim() || AI_DEFAULTS.baseUrl,
+    ocrModel: document.getElementById('aiOcrModel').value.trim() || AI_DEFAULTS.ocrModel,
+    textModel: document.getElementById('aiTextModel').value.trim() || AI_DEFAULTS.textModel,
+    ttsModel: document.getElementById('aiTtsModel').value.trim() || AI_DEFAULTS.ttsModel,
+    voice: document.getElementById('aiVoice').value.trim() || AI_DEFAULTS.voice,
+    enabled: {
+      ocr: document.getElementById('aiOcrToggle').checked,
+      examples: document.getElementById('aiExamplesToggle').checked,
+      tts: document.getElementById('aiTtsToggle').checked,
+    },
+  };
+  persistAiSettings(settings);
+  document.getElementById('aiKeyMask').textContent = maskApiKey(settings.key);
+  showToast('AI 设置已保存');
+}
+
+async function testAiConnection() {
+  const key = document.getElementById('aiKeyInput').value.trim();
+  if (!key) {
+    showToast('请先填写 API Key');
+    return;
+  }
+  const base = (document.getElementById('aiBaseUrl').value.trim() || AI_DEFAULTS.baseUrl).replace(/\/+$/, '');
+  const model = document.getElementById('aiTextModel').value.trim() || AI_DEFAULTS.textModel;
+  showToast('正在测试连接…');
+  try {
+    const response = await fetch(base + '/compatible-mode/v1/chat/completions', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + key },
+      body: JSON.stringify({ model, messages: [{ role: 'user', content: '回复 OK' }], max_tokens: 8 }),
+      signal: AbortSignal.timeout(15000),
+    });
+    if (!response.ok) throw new Error('HTTP ' + response.status);
+    showToast('连接成功');
+  } catch (error) {
+    showToast('连接失败：' + String(error?.message || '网络错误').slice(0, 40));
+  }
+}
+
+function clearAiKey() {
+  if (!confirm('清除本机保存的 API Key？AI 功能将停止使用。')) return;
+  const settings = state.ai || defaultAiSettings();
+  settings.key = '';
+  persistAiSettings(settings);
+  document.getElementById('aiKeyInput').value = '';
+  document.getElementById('aiKeyMask').textContent = '未配置';
+  showToast('已清除 API Key');
 }
 
 function openAccountModal() {
@@ -1584,7 +1662,7 @@ function statsView() {
     ${installVisible ? `<div class="install-banner"><span class="quick-icon"><svg><use href="#i-download"/></svg></span><div><strong>添加到手机主屏幕</strong><small>像原生应用一样打开，离线也能使用</small></div><button class="ghost-button" data-action="install">安装</button></div>` : ''}
     <article class="card chart-card"><div class="chart-head"><h3>最近 7 天</h3><span>新学单词</span></div><div class="bar-chart">${bars}</div></article>
     <article class="card chart-card"><div class="chart-head"><h3>掌握分布</h3><span>${total} 个单词</span></div><div class="distribution">${distribution.map(([label, count, color]) => `<div class="distribution-row"><span>${label}</span><div class="progress-track"><span style="width:${total ? count / total * 100 : 0}%;background:hsl(${color})"></span></div><b>${count}</b></div>`).join('')}</div></article>
-    <article class="card backup-card"><h3>数据备份</h3><p>单词保存在当前账号「${escapeHtml(currentAccount().name)}」中。清理浏览器数据前，请先导出备份；换手机时可导入恢复。</p><div class="backup-actions"><button class="ghost-button" data-action="export"><svg><use href="#i-download"/></svg>导出 JSON</button><button class="ghost-button" data-action="import"><svg><use href="#i-upload"/></svg>导入备份</button></div><div class="backup-links"><button class="text-button" data-action="switch-account">切换学习账号</button><button class="text-button backup-clear" data-action="clear">清空当前账号词库</button></div></article>
+    <article class="card backup-card"><h3>数据备份</h3><p>单词保存在当前账号「${escapeHtml(currentAccount().name)}」中。清理浏览器数据前，请先导出备份；换手机时可导入恢复。</p><div class="backup-actions"><button class="ghost-button" data-action="export"><svg><use href="#i-download"/></svg>导出 JSON</button><button class="ghost-button" data-action="import"><svg><use href="#i-upload"/></svg>导入备份</button></div><div class="backup-links"><button class="text-button" data-action="open-ai">AI 设置</button><button class="text-button" data-action="switch-account">切换学习账号</button><button class="text-button backup-clear" data-action="clear">清空当前账号词库</button></div></article>
   </section>`;
 }
 
@@ -1606,7 +1684,7 @@ function scanView() {
     </div>
     <button class="text-button" data-action="sample" style="justify-self:center">没有文案？试用识别示例</button>
     ${state.ocrBusy ? `<div class="scan-status"><span class="spinner"></span><span>${escapeHtml(state.ocrStatus || '正在识别英文，请稍候…')}</span></div>` : state.ocrStatus ? `<div class="scan-status">${escapeHtml(state.ocrStatus)}</div>` : ''}
-    ${state.ocrWords.length ? `<section class="card" style="padding:18px"><div class="ocr-result-head"><h3>选择要添加的单词</h3><span>已选 ${state.selectedWords.size} 个</span></div><div class="word-chips">${chips}</div><div class="result-actions"><button class="ghost-button" data-action="select-all">全选新词</button><button class="primary-button" data-action="add-selected" ${state.selectedWords.size ? '' : 'disabled'}>加入词库 (${state.selectedWords.size})</button></div></section>` : ''}
+    ${state.ocrWords.length ? `<section class="card scan-result-card"><div class="ocr-result-head"><h3>识别结果 · ${state.ocrSource === 'ai' ? 'AI 识图' : '本地识别'}</h3><span>已选 ${state.selectedWords.size} 个</span></div><label class="ocr-edit"><span>可修改识别结果（逗号分隔）</span><textarea id="ocrText" rows="3">${escapeHtml(state.ocrWords.join(', '))}</textarea></label><div class="word-chips">${chips}</div><div class="result-actions"><button class="ghost-button" data-action="select-all">全选新词</button><button class="primary-button" data-action="add-selected" ${state.selectedWords.size ? '' : 'disabled'}>加入词库 (${state.selectedWords.size})</button></div></section>` : ''}
   </section>`;
 }
 
@@ -1732,7 +1810,7 @@ function wordDetailContent(word) {
   const examplePending = state.examplePending.has(word.id);
   const exampleZhPending = examplePending && word.exampleEn && !word.exampleZh;
   const example = word.exampleEn
-    ? `<p class="word-detail-example-en">${escapeHtml(word.exampleEn)}</p>${word.exampleZh ? `<p class="word-detail-example-zh">${escapeHtml(word.exampleZh)}</p>` : ''}${exampleZhPending ? '<p class="word-detail-example-hint">中文例句翻译中…</p>' : ''}${word.exampleSource === 'tatoeba' ? '<p class="word-detail-example-hint">例句来自 Tatoeba 语料（CC BY 2.0 FR）。</p>' : ''}`
+    ? `<p class="word-detail-example-en">${escapeHtml(word.exampleEn)}</p>${word.exampleZh ? `<p class="word-detail-example-zh">${escapeHtml(word.exampleZh)}</p>` : ''}${exampleZhPending ? '<p class="word-detail-example-hint">中文例句翻译中…</p>' : ''}${word.exampleSource === 'tatoeba' ? '<p class="word-detail-example-hint">例句来自 Tatoeba 语料（CC BY 2.0 FR）。</p>' : ''}${word.exampleSource === 'ai' ? '<p class="word-detail-example-hint">例句由 AI 生成。</p>' : ''}`
     : examplePending
       ? '<span class="word-detail-empty">正在补充例句…</span>'
       : '<span class="word-detail-empty">暂无例句。</span>';
@@ -1763,6 +1841,7 @@ function wordDetailContent(word) {
     ${meaningPending ? '<p class="word-detail-loading"><span class="spinner"></span>正在更新中文释义…</p>' : ''}
   </article>
   <div class="word-detail-actions">
+    <button class="ghost-button full-width" type="button" data-action="ai-example" data-id="${escapeHtml(word.id)}">AI 生成例句</button>
     <button class="ghost-button full-width" type="button" data-action="refresh-meaning" data-id="${escapeHtml(word.id)}" ${meaningPending ? 'disabled' : ''}>${meaningPending ? '正在更新释义…' : '更新中文释义'}</button>
     <button class="primary-button full-width" type="button" data-action="edit-detail" data-id="${escapeHtml(word.id)}">编辑单词</button>
   </div>`;
@@ -2339,7 +2418,279 @@ function speakChinese(text) {
   speakWithBrowser(value, 'zh-CN');
 }
 
+const AI_DEFAULTS = {
+  baseUrl: 'https://dashscope.aliyuncs.com',
+  ocrModel: 'qwen-vl-ocr',
+  textModel: 'qwen-flash',
+  ttsModel: 'qwen-audio-3.1-tts-flash',
+  voice: 'longanhuan_v3.1',
+  enabled: { ocr: true, examples: false, tts: false },
+};
+
+function defaultAiSettings() {
+  return { key: '', ...JSON.parse(JSON.stringify(AI_DEFAULTS)) };
+}
+
+function loadAiSettings() {
+  const settings = defaultAiSettings();
+  try {
+    const raw = localStorage.getItem(AI_SETTINGS_KEY);
+    const parsed = raw ? JSON.parse(raw) : null;
+    if (parsed && typeof parsed === 'object') {
+      settings.key = String(parsed.key || '');
+      settings.baseUrl = String(parsed.baseUrl || settings.baseUrl);
+      settings.ocrModel = String(parsed.ocrModel || settings.ocrModel);
+      settings.textModel = String(parsed.textModel || settings.textModel);
+      settings.ttsModel = String(parsed.ttsModel || settings.ttsModel);
+      settings.voice = String(parsed.voice || settings.voice);
+      settings.enabled = { ...settings.enabled, ...(parsed.enabled || {}) };
+    }
+  } catch (error) {
+    console.warn('读取 AI 设置失败');
+  }
+  return settings;
+}
+
+function persistAiSettings(settings) {
+  state.ai = settings;
+  try {
+    localStorage.setItem(AI_SETTINGS_KEY, JSON.stringify(settings));
+  } catch (error) {
+    showToast('AI 设置保存失败，可能是存储空间不足');
+  }
+}
+
+function aiReady(kind) {
+  const settings = state.ai;
+  return Boolean(settings && settings.key && settings.enabled && settings.enabled[kind]);
+}
+
+function maskApiKey(key) {
+  const value = String(key || '');
+  if (!value) return '未配置';
+  if (value.length <= 8) return '已配置（' + value.length + ' 位）';
+  return value.slice(0, 3) + '…' + value.slice(-4);
+}
+
+function aiEndpoint(path) {
+  const base = String(state.ai?.baseUrl || AI_DEFAULTS.baseUrl).replace(/\/+$/, '');
+  return base + path;
+}
+
+function aiFetch(path, body, timeout = 20000) {
+  return fetch(aiEndpoint(path), {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + state.ai.key },
+    body: JSON.stringify(body),
+    signal: AbortSignal.timeout(timeout),
+  });
+}
+
+function readAiCache(key) {
+  try {
+    const cache = JSON.parse(localStorage.getItem(AI_CACHE_KEY) || '{}');
+    return cache && typeof cache === 'object' ? cache[key] || null : null;
+  } catch (error) {
+    return null;
+  }
+}
+
+function writeAiCache(key, value) {
+  try {
+    const cache = JSON.parse(localStorage.getItem(AI_CACHE_KEY) || '{}') || {};
+    cache[key] = { ...value, at: Date.now() };
+    const keys = Object.keys(cache);
+    if (keys.length > 240) {
+      keys.sort((a, b) => Number(cache[a].at || 0) - Number(cache[b].at || 0));
+      keys.slice(0, keys.length - 240).forEach(oldKey => delete cache[oldKey]);
+    }
+    localStorage.setItem(AI_CACHE_KEY, JSON.stringify(cache));
+  } catch (error) {
+    console.warn('AI 缓存写入失败');
+  }
+}
+
+function aiExampleValid(en, zh, wordText) {
+  const text = String(wordText || '').toLowerCase();
+  const sentence = String(en || '').trim();
+  const chinese = String(zh || '').trim();
+  if (sentence.length < 10 || sentence.length > 140 || !/^["'A-Z]/.test(sentence) || !/[.!?]$/.test(sentence)) return false;
+  const lower = sentence.toLowerCase();
+  const stems = [text, text + 's', text + 'es', text + 'ed', text + 'ing', text + 'd'];
+  if (!stems.some(stem => lower.includes(stem))) return false;
+  if (chinese.length < 4 || chinese.length > 70 || !hasChineseText(chinese)) return false;
+  if (EXAMPLE_BANNED_WORDS && lower.split(/[^a-z']+/).some(token => EXAMPLE_BANNED_WORDS.has(token))) return false;
+  return true;
+}
+
+function applyAiExample(word, example) {
+  word.exampleEn = example.en;
+  word.exampleZh = example.zh;
+  word.exampleSource = 'ai';
+  word.exampleZhSource = 'ai';
+  word.exampleCheckedAt = Date.now();
+  saveWords();
+  if (state.activeDetailId === word.id) renderWordDetail();
+  else render();
+  showToast('已生成 AI 例句');
+}
+
+async function generateAiExample(id) {
+  const word = state.words.find(item => item.id === id);
+  if (!word) return;
+  if (!state.ai?.key) {
+    showToast('请先在「AI 设置」中配置 API Key');
+    return;
+  }
+  if (!state.ai.enabled?.examples) {
+    showToast('已关闭 AI 例句，可在「AI 设置」中开启');
+    return;
+  }
+  const cacheKey = 'ex:v1:' + String(word.word).toLowerCase();
+  const cached = readAiCache(cacheKey);
+  if (cached && cached.en && cached.zh) {
+    applyAiExample(word, cached);
+    return;
+  }
+  showToast('正在用 AI 生成例句…');
+  try {
+    const response = await aiFetch('/compatible-mode/v1/chat/completions', {
+      model: state.ai.textModel,
+      messages: [
+        { role: 'system', content: 'You write one simple English example sentence for a 9-year-old Chinese learner. Reply with JSON only, no markdown: {"en":"sentence","zh":"Chinese translation"}' },
+        { role: 'user', content: 'Word or phrase: ' + word.word + '\nPOS: ' + (word.pos || '') + '\nMeaning: ' + (word.meaning || '') },
+      ],
+      response_format: { type: 'json_object' },
+      temperature: 0.7,
+      max_tokens: 220,
+    }, 20000);
+    if (!response.ok) throw new Error('http-' + response.status);
+    const data = await response.json();
+    const parsed = JSON.parse(String(data?.choices?.[0]?.message?.content || '{}'));
+    const en = String(parsed.en || '').trim();
+    const zh = String(parsed.zh || '').trim();
+    if (!aiExampleValid(en, zh, word.word)) throw new Error('invalid-example');
+    writeAiCache(cacheKey, { en, zh });
+    applyAiExample(word, { en, zh });
+  } catch (error) {
+    console.warn('AI 例句失败', String(error?.message || error).slice(0, 80));
+    word.aiExampleFailedAt = Date.now();
+    showToast('AI 例句生成失败，已改用其他来源补充');
+    enqueueMeaning(word.id, { ensureExample: true });
+  }
+}
+
+function shrinkForAi(dataUrl) {
+  return new Promise(resolve => {
+    const image = new Image();
+    image.onload = () => {
+      const max = 1400;
+      const scale = Math.min(1, max / Math.max(image.width, image.height));
+      const canvas = document.createElement('canvas');
+      canvas.width = Math.max(1, Math.round(image.width * scale));
+      canvas.height = Math.max(1, Math.round(image.height * scale));
+      const context = canvas.getContext('2d');
+      context.drawImage(image, 0, 0, canvas.width, canvas.height);
+      resolve(canvas.toDataURL('image/jpeg', 0.85));
+    };
+    image.onerror = () => resolve(dataUrl);
+    image.src = dataUrl;
+  });
+}
+
+const AI_OCR_PROMPT = 'This is a photo of a textbook word list. Extract every English word, phrase and short sentence in natural reading order. Ignore Chinese text, page numbers, titles and watermark text. Output ONLY a comma-separated list, one item per comma, no explanations, no bullets, no numbering.';
+
+async function aiOcrExtract(imageData) {
+  const dataUrl = await shrinkForAi(imageData);
+  const response = await aiFetch('/compatible-mode/v1/chat/completions', {
+    model: state.ai.ocrModel,
+    messages: [{
+      role: 'user',
+      content: [
+        { type: 'image_url', image_url: { url: dataUrl } },
+        { type: 'text', text: AI_OCR_PROMPT },
+      ],
+    }],
+    temperature: 0,
+    max_tokens: 1200,
+  }, 25000);
+  if (!response.ok) throw new Error('ocr-http-' + response.status);
+  const data = await response.json();
+  return String(data?.choices?.[0]?.message?.content || '');
+}
+
+let pronunciationBlobUrl = '';
+
+async function speakWithAi(text, sequence) {
+  const settings = state.ai;
+  const cacheKey = 'tts:v1:' + settings.ttsModel + '|' + settings.voice + '|' + text.toLowerCase();
+  const cacheUrl = 'https://ai-tts.wordmark.invalid/v1/' + encodeURIComponent(cacheKey);
+  let cache = null;
+  try { if ('caches' in window) cache = await caches.open(AI_TTS_CACHE); } catch (error) { cache = null; }
+  let blobUrl = '';
+  let directUrl = '';
+  if (cache) {
+    try {
+      const hit = await cache.match(cacheUrl);
+      if (hit) blobUrl = URL.createObjectURL(await hit.blob());
+    } catch (error) { blobUrl = ''; }
+  }
+  if (!blobUrl) {
+    const response = await aiFetch('/api/v1/services/audio/tts/SpeechSynthesizer', {
+      model: settings.ttsModel,
+      input: { text: text.slice(0, 300), voice: settings.voice, format: 'mp3', sample_rate: 24000 },
+    }, 8000);
+    if (!response.ok) return false;
+    const data = await response.json();
+    const audioUrl = String(data?.output?.audio?.url || '');
+    if (!audioUrl) return false;
+    try {
+      const audioResponse = await fetch(audioUrl, { signal: AbortSignal.timeout(8000) });
+      if (!audioResponse.ok) throw new Error('audio-' + audioResponse.status);
+      const blob = await audioResponse.blob();
+      if (cache) {
+        try { await cache.put(cacheUrl, new Response(blob, { headers: { 'Content-Type': blob.type || 'audio/mpeg' } })); } catch (error) {}
+      }
+      blobUrl = URL.createObjectURL(blob);
+    } catch (error) {
+      directUrl = audioUrl;
+    }
+  }
+  if (sequence !== pronunciationSequence) {
+    if (blobUrl) URL.revokeObjectURL(blobUrl);
+    return true;
+  }
+  if (!pronunciationAudio) pronunciationAudio = new Audio();
+  pronunciationAudio.preload = 'auto';
+  pronunciationAudio.src = blobUrl || directUrl;
+  pronunciationAudio.onerror = null;
+  if (blobUrl) {
+    if (pronunciationBlobUrl) URL.revokeObjectURL(pronunciationBlobUrl);
+    pronunciationBlobUrl = blobUrl;
+  }
+  try {
+    await pronunciationAudio.play();
+    return true;
+  } catch (error) {
+    return false;
+  }
+}
+
 function speak(word) {
+  const text = String(word || '').trim();
+  if (!text) return;
+  if (aiReady('tts')) {
+    stopPronunciation();
+    const sequence = pronunciationSequence;
+    speakWithAi(text, sequence)
+      .then(ok => { if (!ok && sequence === pronunciationSequence) speakWithYoudao(text); })
+      .catch(() => { if (sequence === pronunciationSequence) speakWithYoudao(text); });
+    return;
+  }
+  speakWithYoudao(text);
+}
+
+function speakWithYoudao(word) {
   const text = String(word || '').trim();
   if (!text) return;
 
@@ -2457,6 +2808,36 @@ function loadScript(src) {
 
 async function runOCR(image) {
   state.ocrBusy = true;
+  state.ocrWords = [];
+  state.ocrSource = '';
+  state.selectedWords.clear();
+  state.ocrStatus = '正在识别文字…';
+  render();
+  if (aiReady('ocr')) {
+    state.ocrStatus = '正在用 AI 识别文字，请保持页面打开…';
+    render();
+    try {
+      const text = await aiOcrExtract(image);
+      const parsed = parsePasteWords(text, { filterExisting: false });
+      if (parsed.words.length) {
+        state.ocrWords = parsed.words;
+        state.ocrSource = 'ai';
+        state.ocrBusy = false;
+        state.ocrStatus = `AI 识别到 ${parsed.words.length} 个词，可在下方修改后导入。`;
+        render();
+        return;
+      }
+    } catch (error) {
+      console.warn('AI 识图失败', String(error?.message || error).slice(0, 80));
+    }
+    state.ocrStatus = 'AI 识别失败，改用本地引擎…';
+    render();
+  }
+  await runLocalOcr(image);
+}
+
+async function runLocalOcr(image) {
+  state.ocrBusy = true;
   state.ocrStatus = '正在加载识别引擎…';
   state.ocrWords = [];
   state.selectedWords.clear();
@@ -2478,6 +2859,7 @@ async function runOCR(image) {
     await worker.terminate();
     const extracted = extractWords(result.data.text || '');
     state.ocrWords = extracted;
+    state.ocrSource = 'local';
     state.ocrBusy = false;
     state.ocrStatus = extracted.length ? `识别到 ${extracted.length} 个英文单词，点击选择要加入的词。` : '没有识别到英文单词，请换一张更清晰的图片。';
     render();
@@ -2548,7 +2930,7 @@ function addSelectedWords() {
 
 const PASTE_IMPORT_LIMIT = 100;
 
-function parsePasteWords(text) {
+function parsePasteWords(text, options = {}) {
   const existing = new Set(state.words.map(word => word.word.toLowerCase()));
   const seen = new Set();
   const words = [];
@@ -2566,7 +2948,7 @@ function parsePasteWords(text) {
       skipped += 1;
       return;
     }
-    if (seen.has(key) || existing.has(key)) {
+    if (seen.has(key) || (options.filterExisting !== false && existing.has(key))) {
       skipped += 1;
       return;
     }
@@ -3134,6 +3516,7 @@ main.addEventListener('click', event => {
   else if (action === 'close-export') closeExportModal();
   else if (action === 'import') document.getElementById('importInput').click();
   else if (action === 'switch-account') openAccountModal();
+  else if (action === 'open-ai') openAiModal();
   else if (action === 'install') installApp();
   else if (action === 'clear') {
     if (confirm(`确定清空账号「${currentAccount().name}」中的全部单词吗？建议先导出备份。`)) {
@@ -3164,6 +3547,21 @@ main.addEventListener('keydown', event => {
 });
 
 main.addEventListener('input', event => {
+  if (event.target.id === 'ocrText') {
+    const caret = event.target.selectionStart;
+    const parsed = parsePasteWords(event.target.value, { filterExisting: false });
+    const keep = new Set(state.selectedWords);
+    state.ocrWords = parsed.words;
+    state.selectedWords = new Set(parsed.words.filter(word => keep.has(word)));
+    state.ocrStatus = parsed.words.length ? `识别结果已更新：${parsed.words.length} 个词` : '请输入英文单词，用逗号分隔';
+    render();
+    const area = document.getElementById('ocrText');
+    if (area) {
+      area.focus();
+      area.setSelectionRange(caret, caret);
+    }
+    return;
+  }
   if (event.target.id === 'librarySearch') {
     state.search = event.target.value;
     const position = event.target.selectionStart;
@@ -3192,6 +3590,7 @@ document.getElementById('wordDetailBody').addEventListener('click', event => {
   if (!button) return;
   if (button.dataset.action === 'edit-detail') editWordDetail(button.dataset.id);
   else if (button.dataset.action === 'refresh-meaning') refreshWordMeaning(button.dataset.id);
+  else if (button.dataset.action === 'ai-example') generateAiExample(button.dataset.id);
   else if (button.dataset.action === 'speak') speak(button.dataset.word);
   else if (button.dataset.action === 'detail-prev') moveWordDetail(-1);
   else if (button.dataset.action === 'detail-next') moveWordDetail(1);
@@ -3236,6 +3635,12 @@ document.querySelector('[data-action="export-pdf-confirm"]').addEventListener('c
 document.getElementById('exportModal').addEventListener('click', event => { if (event.target.id === 'exportModal') closeExportModal(); });
 document.querySelector('[data-close-pdf-ready]').addEventListener('click', closePdfReadyModal);
 document.getElementById('pdfReadyModal').addEventListener('click', event => { if (event.target.id === 'pdfReadyModal') closePdfReadyModal(); });
+document.querySelector('[data-close-ai]').addEventListener('click', closeAiModal);
+document.getElementById('aiModal').addEventListener('click', event => { if (event.target.id === 'aiModal') closeAiModal(); });
+document.getElementById('aiSave').addEventListener('click', saveAiFromForm);
+document.getElementById('aiTest').addEventListener('click', testAiConnection);
+document.getElementById('aiClear').addEventListener('click', clearAiKey);
+document.getElementById('aiKeyInput').addEventListener('input', () => { document.getElementById('aiKeyMask').textContent = maskApiKey(document.getElementById('aiKeyInput').value.trim()); });
 document.querySelector('[data-close-account]').addEventListener('click', closeAccountModal);
 document.getElementById('accountModal').addEventListener('click', event => { if (event.target.id === 'accountModal') closeAccountModal(); });
 document.getElementById('accountList').addEventListener('click', event => {
@@ -3264,6 +3669,7 @@ document.addEventListener('keydown', event => {
   else if (!document.getElementById('pdfReadyModal').hidden) closePdfReadyModal();
   else if (!document.getElementById('exportModal').hidden) closeExportModal();
   else if (!document.getElementById('accountModal').hidden) closeAccountModal();
+  else if (!document.getElementById('aiModal').hidden) closeAiModal();
   else closeWordModal();
 });
 document.getElementById('imageInput').addEventListener('change', event => readImage(event.target.files[0]));
@@ -3288,6 +3694,7 @@ state.accountId = state.accounts.some(account => account.id === storedAccountId)
 saveAccounts();
 localStorage.setItem(ACTIVE_ACCOUNT_KEY, state.accountId);
 state.words = loadWords();
+state.ai = loadAiSettings();
 loadDictationSettings();
 const bootTodayKey = dayKey(Date.now());
 if (state.words.some(word => dayKey(word.learnedAt) === bootTodayKey)) state.dictationDays.add(bootTodayKey);
@@ -3316,5 +3723,5 @@ document.addEventListener('visibilitychange', () => {
   }
 });
 if ('serviceWorker' in navigator && location.protocol !== 'file:') {
-  window.addEventListener('load', () => navigator.serviceWorker.register('./sw.js?v=64').catch(error => console.warn('Service Worker 注册失败', error)));
+  window.addEventListener('load', () => navigator.serviceWorker.register('./sw.js?v=65').catch(error => console.warn('Service Worker 注册失败', error)));
 }
