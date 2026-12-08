@@ -54,6 +54,8 @@ const state = {
   voiceRecorder: null,
   voiceRecognizer: null,
   voiceChunks: [],
+  voiceStartedAt: 0,
+  voiceTimerId: null,
   viewEnterTimer: null,
   reviewMode: 'en',
   calendarMonth: new Date(new Date().getFullYear(), new Date().getMonth(), 1),
@@ -902,6 +904,7 @@ function render() {
     state.viewEnterTimer = setTimeout(() => main.classList.remove('route-enter'), 400);
   }
   document.body.classList.toggle('review-active', state.route === 'review');
+  renderVoiceModal();
   document.body.classList.toggle('review-summary-active', state.route === 'review' && Boolean(state.reviewSummary));
   const badge = document.getElementById('navDueBadge');
   badge.textContent = due.length;
@@ -1711,30 +1714,47 @@ function statsView() {
 function scanView() {
   const existing = new Set(state.words.map(word => word.word.toLowerCase()));
   const chips = state.ocrWords.map(word => `<button class="word-chip ${state.selectedWords.has(word) ? 'selected' : ''} ${existing.has(word) ? 'existing' : ''}" data-action="toggle-word" data-word="${escapeHtml(word)}" ${existing.has(word) ? 'disabled' : ''}>${escapeHtml(word)}</button>`).join('');
-  return `<section class="view">
-    <div class="section-heading"><div><p class="eyebrow">SCAN TO LEARN</p><h2>扫描添加</h2></div><span class="text-button">英文 OCR</span></div>
-    <article class="scan-intro"><h2>把读到的，变成自己的。</h2><p>拍摄书本、文章或笔记，识别英文单词后批量加入词库。</p></article>
-    <div class="camera-frame">
+  const resultLabel = state.ocrSource === 'ai' ? 'AI 识图' : state.ocrSource === 'voice' ? '语音识别' : '本地识别';
+  return `<section class="view scan-view">
+    <div class="section-heading"><div><p class="eyebrow">SCAN TO LEARN</p><h2>扫描添加</h2></div><span class="scan-ocr-badge">英文 OCR</span></div>
+    <div class="scan-actions">
+      <button class="scan-tile scan-tile-primary" type="button" data-action="camera">
+        <span class="scan-tile-icon"><svg><use href="#i-camera"/></svg></span>
+        <span class="scan-tile-copy"><strong>拍照识别</strong><small>对准单词表拍一张</small></span>
+      </button>
+      <button class="scan-tile" type="button" data-action="upload">
+        <span class="scan-tile-icon"><svg><use href="#i-upload"/></svg></span>
+        <span class="scan-tile-copy"><strong>相册上传</strong><small>从照片里取词</small></span>
+      </button>
+      <button class="scan-tile scan-tile-voice" type="button" data-action="open-voice">
+        <span class="scan-tile-icon"><svg><use href="#i-mic"/></svg></span>
+        <span class="scan-tile-copy"><strong>语音导入</strong><small>读出单词或句子</small></span>
+      </button>
+    </div>
+    ${state.cameraStream || state.imageData ? `<div class="camera-frame">
       <video id="cameraVideo" autoplay playsinline muted ${state.imageData ? 'hidden' : ''}></video>
       ${state.imageData ? `<img src="${state.imageData}" alt="待识别图片">` : ''}
-      ${!state.imageData && !state.cameraStream ? `<div class="camera-placeholder"><span class="scan-large"><svg><use href="#i-scan"/></svg></span><strong>对准一段英文</strong><small>保持文字清晰、光线充足。也可以从相册选择图片。</small></div>` : ''}
       <span class="scan-corner tl"></span><span class="scan-corner tr"></span><span class="scan-corner bl"></span><span class="scan-corner br"></span>
-    </div>
-    <div class="scan-controls">
-      ${state.cameraStream ? `<button class="primary-button" data-action="capture"><svg><use href="#i-camera"/></svg>拍摄识别</button>` : `<button class="primary-button" data-action="camera"><svg><use href="#i-camera"/></svg>开启相机</button>`}
-      <button class="ghost-button" data-action="upload"><svg><use href="#i-upload"/></svg>相册上传</button>
-    </div>
-    <section class="card voice-card">
-      <div class="voice-head"><h3>语音导入</h3><label class="voice-lang">识别语言<select id="voiceLang"><option value="en" ${state.voiceLang === 'en' ? 'selected' : ''}>英文</option><option value="zh" ${state.voiceLang === 'zh' ? 'selected' : ''}>中文</option></select></label></div>
-      <button class="secondary-button full-width${state.voiceRecording ? ' voice-recording' : ''}" type="button" data-action="voice-toggle">${state.voiceRecording ? '停止并识别' : '开始录音识别'}</button>
-      <p class="field-hint">${escapeHtml(state.voiceStatus || '读出单词、短语或句子，识别后自动填入下方校对框。有 Key 时优先 AI 识别，失败自动切换系统语音识别。')}</p>
-    </section>
-    <button class="text-button" data-action="sample" style="justify-self:center">没有文案？试用识别示例</button>
-    ${state.ocrBusy ? `<div class="scan-status"><span class="spinner"></span><span>${escapeHtml(state.ocrStatus || '正在识别英文，请稍候…')}</span></div>` : state.ocrStatus ? `<div class="scan-status">${escapeHtml(state.ocrStatus)}</div>` : ''}
-    ${state.ocrWords.length ? `<section class="card scan-result-card"><div class="ocr-result-head"><h3>识别结果 · ${state.ocrSource === 'ai' ? 'AI 识图' : '本地识别'}</h3><span>已选 ${state.selectedWords.size} 个</span></div><label class="ocr-edit"><span>可修改识别结果（逗号分隔）</span><textarea id="ocrText" rows="3">${escapeHtml(state.ocrWords.join(', '))}</textarea></label><div class="word-chips">${chips}</div><div class="result-actions"><button class="ghost-button" data-action="select-all">全选新词</button><button class="primary-button" data-action="add-selected" ${state.selectedWords.size ? '' : 'disabled'}>加入词库 (${state.selectedWords.size})</button></div></section>` : ''}
+      <div class="camera-overlay">
+        <span class="camera-hint">保持文字清晰、光线充足</span>
+        ${state.cameraStream ? `<button class="primary-button camera-shutter" type="button" data-action="capture"><svg><use href="#i-camera"/></svg>拍摄识别</button>` : ''}
+      </div>
+    </div>` : `<div class="camera-placeholder-card">
+      <span class="scan-large"><svg><use href="#i-scan"/></svg></span>
+      <strong>对准一页英文</strong>
+      <small>拍照或从相册选择，识别结果会先进入下方校对区</small>
+      <button class="primary-button" type="button" data-action="camera"><svg><use href="#i-camera"/></svg>开启相机</button>
+    </div>`}
+    <button class="text-button scan-sample" type="button" data-action="sample">没有文案？试用识别示例</button>
+    ${state.ocrBusy ? `<div class="scan-status"><span class="spinner"></span><span>${escapeHtml(state.ocrStatus || '正在识别英文，请稍候…')}</span></div>` : state.ocrStatus ? `<div class="scan-status"><svg><use href="#i-check"/></svg><span>${escapeHtml(state.ocrStatus)}</span></div>` : ''}
+    ${state.ocrWords.length ? `<section class="card scan-result-card">
+      <div class="ocr-result-head"><div><h3>识别结果</h3><small>${resultLabel} · ${state.ocrWords.length} 个词</small></div><span class="ocr-selected">已选 ${state.selectedWords.size} 个</span></div>
+      <label class="ocr-edit"><span>可修改识别结果（逗号分隔）</span><textarea id="ocrText" rows="3">${escapeHtml(state.ocrWords.join(', '))}</textarea></label>
+      <div class="word-chips">${chips}</div>
+      <div class="result-actions"><button class="ghost-button" data-action="select-all">全选新词</button><button class="primary-button" data-action="add-selected" ${state.selectedWords.size ? '' : 'disabled'}>加入词库 (${state.selectedWords.size})</button></div>
+    </section>` : ''}
   </section>`;
 }
-
 function navigate(route) {
   if (route === state.route) return;
   stopCamera();
@@ -2958,12 +2978,15 @@ function finishVoiceText(text) {
     render();
     return;
   }
+  stopVoiceTimer();
   state.ocrWords = parsed.words;
   state.ocrSource = 'voice';
   state.ocrStatus = `语音识别到 ${parsed.words.length} 个词，可在下方修改后导入。`;
   state.voiceStatus = '';
   state.voiceRecording = false;
+  if (!document.getElementById('voiceModal').hidden) closeVoiceModal();
   render();
+  showToast(`语音识别到 ${parsed.words.length} 个词，请在校对区确认`);
 }
 
 function stopVoiceInput() {
@@ -2975,6 +2998,7 @@ function stopVoiceInput() {
     state.voiceRecognizer = null;
   }
   state.voiceRecording = false;
+  stopVoiceTimer();
   render();
 }
 
@@ -3088,6 +3112,7 @@ function startSystemRecognition(auto) {
     };
     recognizer.onerror = event => {
       state.voiceRecording = false;
+      stopVoiceTimer();
       state.voiceStatus = '语音识别失败：' + (event.error || 'unknown');
       render();
     };
@@ -3098,7 +3123,8 @@ function startSystemRecognition(auto) {
     };
     state.voiceRecognizer = recognizer;
     state.voiceRecording = true;
-    state.voiceStatus = auto ? '没有听到内容或 AI 不可用，系统识别已启动，请再说一次…' : '请说话，说完再点一次结束…';
+    state.voiceStatus = auto ? '没有听到内容或 AI 不可用，系统识别已启动，请再说一次…' : '正在聆听，再点一次结束…';
+    startVoiceTimer();
     render();
     recognizer.start();
   } catch (error) {
@@ -3132,7 +3158,8 @@ async function startMediaRecording() {
     };
     state.voiceRecorder = recorder;
     state.voiceRecording = true;
-    state.voiceStatus = '正在录音…再点一次结束并识别';
+    state.voiceStatus = '正在录音，再点一次结束并识别';
+    startVoiceTimer();
     render();
     recorder.start();
     setTimeout(() => {
@@ -3145,6 +3172,61 @@ async function startMediaRecording() {
     state.voiceStatus = '无法使用麦克风：' + String(error?.message || '').slice(0, 40);
     render();
   }
+}
+
+function voiceTimerText() {
+  const seconds = state.voiceRecording && state.voiceStartedAt ? Math.max(0, Math.floor((Date.now() - state.voiceStartedAt) / 1000)) : 0;
+  return String(Math.floor(seconds / 60)).padStart(2, '0') + ':' + String(seconds % 60).padStart(2, '0');
+}
+
+function updateVoiceTimer() {
+  const timer = document.getElementById('voiceTimer');
+  if (timer) timer.textContent = voiceTimerText();
+}
+
+function startVoiceTimer() {
+  stopVoiceTimer();
+  state.voiceStartedAt = Date.now();
+  state.voiceTimerId = setInterval(updateVoiceTimer, 500);
+  updateVoiceTimer();
+}
+
+function stopVoiceTimer() {
+  if (state.voiceTimerId) clearInterval(state.voiceTimerId);
+  state.voiceTimerId = null;
+  state.voiceStartedAt = 0;
+}
+
+function renderVoiceModal() {
+  const body = document.getElementById('voiceBody');
+  if (!body) return;
+  const recording = state.voiceRecording;
+  const status = state.voiceStatus || (recording ? '正在聆听，再点一次结束…' : '点击麦克风开始说话，再点一次结束');
+  body.innerHTML = `<div class="voice-stage">
+    <label class="voice-lang">识别语言<select id="voiceLang"><option value="en" ${state.voiceLang === 'en' ? 'selected' : ''}>英文</option><option value="zh" ${state.voiceLang === 'zh' ? 'selected' : ''}>中文</option></select></label>
+    <button class="voice-mic${recording ? ' is-recording' : ''}" type="button" data-action="voice-toggle" aria-label="${recording ? '结束录音并识别' : '开始语音识别'}" aria-pressed="${recording}">
+      <span class="voice-pulse"></span><span class="voice-pulse is-late"></span>
+      <svg><use href="#i-mic"/></svg>
+    </button>
+    <p class="voice-timer" id="voiceTimer">${voiceTimerText()}</p>
+    <p class="voice-status" id="voiceStatus">${escapeHtml(status)}</p>
+    <p class="voice-note">有 Key 时优先 AI 识别，失败会自动切换系统语音识别</p>
+  </div>`;
+}
+
+function openVoiceModal() {
+  state.voiceStatus = '';
+  state.voiceEngine = 'auto';
+  renderVoiceModal();
+  document.getElementById('voiceModal').hidden = false;
+  document.body.style.overflow = 'hidden';
+}
+
+function closeVoiceModal() {
+  if (state.voiceRecording) stopVoiceInput();
+  stopVoiceTimer();
+  document.getElementById('voiceModal').hidden = true;
+  document.body.style.overflow = '';
 }
 
 function toggleVoiceInput() {
@@ -3865,6 +3947,7 @@ main.addEventListener('click', event => {
     render();
   } else if (action === 'add-selected') addSelectedWords();
   else if (action === 'voice-toggle') toggleVoiceInput();
+  else if (action === 'open-voice') openVoiceModal();
   else if (action === 'export') exportWords();
   else if (action === 'export-pdf') openExportModal();
   else if (action === 'export-pdf-confirm') exportTodayPdf();
@@ -3997,6 +4080,17 @@ document.querySelector('[data-action="export-pdf-confirm"]').addEventListener('c
 document.getElementById('exportModal').addEventListener('click', event => { if (event.target.id === 'exportModal') closeExportModal(); });
 document.querySelector('[data-close-pdf-ready]').addEventListener('click', closePdfReadyModal);
 document.getElementById('pdfReadyModal').addEventListener('click', event => { if (event.target.id === 'pdfReadyModal') closePdfReadyModal(); });
+document.querySelector('[data-close-voice]').addEventListener('click', closeVoiceModal);
+document.getElementById('voiceModal').addEventListener('click', event => { if (event.target.id === 'voiceModal') closeVoiceModal(); });
+document.getElementById('voiceBody').addEventListener('click', event => {
+  const button = event.target.closest('[data-action="voice-toggle"]');
+  if (button) toggleVoiceInput();
+});
+document.getElementById('voiceBody').addEventListener('change', event => {
+  if (event.target.id !== 'voiceLang') return;
+  state.voiceLang = event.target.value === 'zh' ? 'zh' : 'en';
+  renderVoiceModal();
+});
 document.querySelector('[data-close-ai]').addEventListener('click', closeAiModal);
 document.getElementById('aiModal').addEventListener('click', event => { if (event.target.id === 'aiModal') closeAiModal(); });
 document.getElementById('aiSave').addEventListener('click', saveAiFromForm);
@@ -4034,6 +4128,7 @@ document.addEventListener('keydown', event => {
   else if (!document.getElementById('exportModal').hidden) closeExportModal();
   else if (!document.getElementById('accountModal').hidden) closeAccountModal();
   else if (!document.getElementById('aiModal').hidden) closeAiModal();
+  else if (!document.getElementById('voiceModal').hidden) closeVoiceModal();
   else closeWordModal();
 });
 document.getElementById('imageInput').addEventListener('change', event => readImage(event.target.files[0]));
@@ -4087,5 +4182,5 @@ document.addEventListener('visibilitychange', () => {
   }
 });
 if ('serviceWorker' in navigator && location.protocol !== 'file:') {
-  window.addEventListener('load', () => navigator.serviceWorker.register('./sw.js?v=67').catch(error => console.warn('Service Worker 注册失败', error)));
+  window.addEventListener('load', () => navigator.serviceWorker.register('./sw.js?v=68').catch(error => console.warn('Service Worker 注册失败', error)));
 }
