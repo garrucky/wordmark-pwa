@@ -1940,7 +1940,7 @@ function wordDetailContent(word) {
     ${meaningPending ? '<p class="word-detail-loading"><span class="spinner"></span>正在更新中文释义…</p>' : ''}
   </article>
   <div class="word-detail-actions">
-    <button class="ghost-button full-width" type="button" data-action="ai-example" data-id="${escapeHtml(word.id)}">AI 生成例句</button>
+    ${word.exampleEn && word.exampleZh ? '' : `<button class="ghost-button full-width" type="button" data-action="ai-example" data-id="${escapeHtml(word.id)}">AI 补充例句</button>`}
     <button class="ghost-button full-width" type="button" data-action="refresh-meaning" data-id="${escapeHtml(word.id)}" ${meaningPending ? 'disabled' : ''}>${meaningPending ? '正在更新释义…' : '更新中文释义'}</button>
     <button class="primary-button full-width" type="button" data-action="edit-detail" data-id="${escapeHtml(word.id)}">编辑单词</button>
   </div>`;
@@ -2711,15 +2711,20 @@ function applyAiExample(word, example) {
   showToast('已生成 AI 例句');
 }
 
-async function generateAiExample(id) {
+async function generateAiExample(id, options = {}) {
+  const silent = Boolean(options.silent);
   const word = state.words.find(item => item.id === id);
   if (!word) return;
+  if (word.exampleEn && word.exampleZh) {
+    if (!silent) showToast('已有例句，AI 例句只在缺失时补充');
+    return;
+  }
   if (!state.ai?.key) {
-    showToast('请先在「AI 设置」中配置 API Key');
+    if (!silent) showToast('请先在「AI 设置」中配置 API Key');
     return;
   }
   if (!state.ai.enabled?.examples) {
-    showToast('已关闭 AI 例句，可在「AI 设置」中开启');
+    if (!silent) showToast('已关闭 AI 例句，可在「AI 设置」中开启');
     return;
   }
   const cacheKey = 'ex:v1:' + String(word.word).toLowerCase();
@@ -2728,7 +2733,7 @@ async function generateAiExample(id) {
     applyAiExample(word, cached);
     return;
   }
-  showToast('正在用 AI 生成例句…');
+  if (!silent) showToast('正在用 AI 生成例句…');
   try {
     const response = await aiChatRequest({
       model: state.ai.textModel,
@@ -2748,9 +2753,11 @@ async function generateAiExample(id) {
     if (!aiExampleValid(en, zh, word.word)) throw new Error('invalid-example');
     writeAiCache(cacheKey, { en, zh });
     applyAiExample(word, { en, zh });
+    if (silent) showToast('已用 AI 补充例句');
   } catch (error) {
     console.warn('AI 例句失败', String(error?.message || error).slice(0, 80));
     word.aiExampleFailedAt = Date.now();
+    if (silent) return;
     showToast('AI 例句生成失败，已改用其他来源补充');
     enqueueMeaning(word.id, { ensureExample: true });
   }
@@ -3998,6 +4005,11 @@ async function enrichWord(id, wordText, { force = false, overrideLock = false } 
       console.warn('中文例句翻译失败', error.code || 'unavailable');
     }
   }
+  const aiExampleCooling = target.aiExampleFailedAt && Date.now() - Number(target.aiExampleFailedAt) < 30 * DAY;
+  if (!target.exampleEn && navigator.onLine && aiReady('examples') && !aiExampleCooling) {
+    await generateAiExample(id, { silent: true });
+    if (target.exampleEn) changed = true;
+  }
 
   const canReplaceMeaning = !target.meaning
     || ((force || overrideLock) && (overrideLock || canAutoRefreshMeaning(target)));
@@ -4452,5 +4464,5 @@ document.addEventListener('visibilitychange', () => {
   }
 });
 if ('serviceWorker' in navigator && location.protocol !== 'file:') {
-  window.addEventListener('load', () => navigator.serviceWorker.register('./sw.js?v=77').catch(error => console.warn('Service Worker 注册失败', error)));
+  window.addEventListener('load', () => navigator.serviceWorker.register('./sw.js?v=79').catch(error => console.warn('Service Worker 注册失败', error)));
 }
