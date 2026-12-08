@@ -2513,10 +2513,15 @@ function speakWithBrowser(text, lang = 'en-US') {
 function speakChinese(text) {
   const value = String(text || '').trim();
   if (!value) return;
-  if (aiReady('tts')) {
+  if (state.ai?.key && !aiTtsUnavailable) {
     stopPronunciation();
     const sequence = pronunciationSequence;
     const fallback = () => {
+      aiTtsUnavailable = true;
+      if (!aiTtsWarned) {
+        aiTtsWarned = true;
+        showToast('AI 中文报词不可用，已改用系统语音');
+      }
       if (sequence !== pronunciationSequence) return;
       stopPronunciation();
       speakWithBrowser(value, 'zh-CN');
@@ -2571,6 +2576,8 @@ function loadAiSettings() {
 
 function persistAiSettings(settings) {
   state.ai = settings;
+  aiTtsUnavailable = false;
+  aiTtsWarned = false;
   try {
     localStorage.setItem(AI_SETTINGS_KEY, JSON.stringify(settings));
   } catch (error) {
@@ -2815,6 +2822,8 @@ async function aiOcrExtract(imageData) {
 
 let pronunciationBlobUrl = '';
 const aiTtsMemory = new Map();
+let aiTtsUnavailable = false;
+let aiTtsWarned = false;
 
 function rememberAiTts(cacheKey, blobUrl) {
   if (!cacheKey || !blobUrl) return;
@@ -4443,5 +4452,5 @@ document.addEventListener('visibilitychange', () => {
   }
 });
 if ('serviceWorker' in navigator && location.protocol !== 'file:') {
-  window.addEventListener('load', () => navigator.serviceWorker.register('./sw.js?v=76').catch(error => console.warn('Service Worker 注册失败', error)));
+  window.addEventListener('load', () => navigator.serviceWorker.register('./sw.js?v=77').catch(error => console.warn('Service Worker 注册失败', error)));
 }
