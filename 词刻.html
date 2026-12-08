@@ -221,8 +221,6 @@ svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width:
 .quick-icon svg { width: 20px; height: 20px; }
 .quick-card strong { font-size: 14px; letter-spacing: -.02em; }
 .quick-card small { margin-top: 3px; color: hsl(var(--ink-400)); font-size: 11px; }
-.quick-card-wide { grid-column: 1 / -1; flex-direction: row; align-items: center; gap: 13px; min-height: 74px; }
-.quick-card-wide .quick-icon { margin-bottom: 0; }
 .quick-copy { display: flex; flex-direction: column; gap: 3px; text-align: left; }
 
 .calendar-card { padding: 14px; border: 1px solid hsl(var(--paper-200)); border-radius: var(--radius-md); background: hsl(var(--white)); box-shadow: var(--shadow-sm); }
@@ -620,6 +618,20 @@ body.review-summary-active { height: auto; min-height: 100vh; overflow: visible;
 .result-actions { display: grid; grid-template-columns: auto 1fr; gap: 9px; margin-top: 16px; }
 
 .scan-view { gap: 16px; }
+.settings-list { display: grid; overflow: hidden; border: 1px solid hsl(var(--paper-200)); border-radius: var(--radius-md); background: hsl(var(--white)); }
+.settings-row { display: flex; align-items: center; gap: 12px; width: 100%; padding: 13px 16px; border: 0; border-bottom: 1px solid hsl(var(--paper-100)); background: transparent; text-align: left; }
+.settings-row:last-child { border-bottom: 0; }
+.settings-row:active { background: hsl(var(--paper-50)); }
+.settings-icon { display: grid; width: 34px; height: 34px; flex: 0 0 34px; place-items: center; border-radius: 11px; color: hsl(var(--teal-700)); background: hsl(var(--teal-50)); }
+.settings-icon svg { width: 18px; height: 18px; }
+.settings-copy { display: grid; flex: 1; gap: 2px; min-width: 0; }
+.settings-copy strong { color: hsl(var(--ink-800)); font-size: 13px; font-weight: 700; }
+.settings-copy small { overflow: hidden; color: hsl(var(--ink-500)); font-size: 10px; text-overflow: ellipsis; white-space: nowrap; }
+.settings-row .row-arrow { width: 14px; height: 14px; color: hsl(var(--ink-400)); }
+.settings-row.danger .settings-icon { color: hsl(var(--coral-500)); background: hsl(var(--coral-100)); }
+.settings-row.danger .settings-copy strong { color: hsl(var(--coral-500)); }
+.settings-foot { margin: -4px 2px 0; color: hsl(var(--ink-400)); font-size: 10px; line-height: 1.5; text-align: center; }
+.my-view .section-heading h2 { font-size: 16px; }
 .scan-ocr-badge { padding: 5px 10px; border-radius: 999px; color: hsl(var(--teal-700)); background: hsl(var(--teal-50)); font-size: 10px; font-weight: 750; letter-spacing: .04em; }
 .scan-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 .scan-tile { display: flex; align-items: center; gap: 12px; padding: 14px; border: 1px solid hsl(var(--paper-200)); border-radius: 18px; background: hsl(var(--white)); box-shadow: var(--shadow-sm); text-align: left; }
@@ -654,6 +666,8 @@ body.review-summary-active { height: auto; min-height: 100vh; overflow: visible;
 .voice-stage { display: grid; justify-items: center; gap: 8px; padding: 6px 8px 12px; text-align: center; }
 .voice-lang { display: inline-flex; align-items: center; gap: 8px; margin: 0 0 8px; color: hsl(var(--ink-500)); font-size: 10px; font-weight: 650; }
 .voice-lang select { width: auto; padding: 6px 12px; border: 1px solid hsl(var(--paper-200)); border-radius: 999px; color: hsl(var(--ink-800)); background: hsl(var(--white)); font-size: 12px; }
+.voice-split { display: inline-flex; align-items: center; gap: 6px; margin: 0 0 8px 10px; color: hsl(var(--ink-500)); font-size: 10px; font-weight: 650; }
+.voice-split input { width: 14px; height: 14px; accent-color: hsl(var(--blue-500)); }
 .voice-mic { position: relative; display: grid; width: 88px; height: 88px; place-items: center; margin: 10px 0 2px; border: 0; border-radius: 50%; color: hsl(var(--white)); background: linear-gradient(160deg, hsl(var(--teal-600)), hsl(var(--teal-700))); box-shadow: 0 20px 36px -20px hsl(var(--teal-700)); }
 .voice-mic svg { width: 34px; height: 34px; }
 .voice-mic:active { transform: scale(.97); }
@@ -953,6 +967,7 @@ body.review-summary-active { height: auto; min-height: 100vh; overflow: visible;
     <symbol id="i-print" viewBox="0 0 24 24"><path d="M7 8V3h10v5M7 17H4V9h16v8h-3M7 14h10v7H7z"/><path d="M17 11h.01"/></symbol>
     <symbol id="i-trash" viewBox="0 0 24 24"><path d="M4 7h16M9 7V4h6v3M6 7l1 14h10l1-14"/></symbol>
     <symbol id="i-mic" viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3M8 21h8"/></symbol>
+    <symbol id="i-spark" viewBox="0 0 24 24"><path d="M12 3v5M12 16v5M3 12h5M16 12h5M5.6 5.6l3.2 3.2M15.2 15.2l3.2 3.2M18.4 5.6l-3.2 3.2M8.8 15.2l-3.2 3.2"/></symbol>
     <symbol id="i-user" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4.4 3.6-7 8-7s8 2.6 8 7"/></symbol>
   </svg>
 
@@ -962,9 +977,9 @@ body.review-summary-active { height: auto; min-height: 100vh; overflow: visible;
     <nav class="bottom-nav" aria-label="主导航">
       <button class="nav-item active" data-route="today"><svg><use href="#i-home"/></svg><span>今日</span></button>
       <button class="nav-item" data-route="review"><svg><use href="#i-review"/></svg><span>复习</span><b id="navDueBadge" class="due-badge" hidden>0</b></button>
-      <button class="nav-item scan-nav" data-route="scan"><span class="scan-nav-icon"><svg><use href="#i-scan"/></svg></span><span>扫描</span></button>
+      <button class="nav-item scan-nav" data-route="scan"><span class="scan-nav-icon"><svg><use href="#i-plus"/></svg></span><span>添加</span></button>
       <button class="nav-item" data-route="library"><svg><use href="#i-book"/></svg><span>词库</span></button>
-      <button class="nav-item" data-route="stats"><svg><use href="#i-chart"/></svg><span>统计</span></button>
+      <button class="nav-item" data-route="stats"><svg><use href="#i-user"/></svg><span>我的</span></button>
     </nav>
   </div>
 
@@ -5768,6 +5783,9 @@ const state = {
   voiceChunks: [],
   voiceStartedAt: 0,
   voiceTimerId: null,
+  voiceFinals: [],
+  voiceSilenceId: null,
+  voiceMaxId: null,
   viewEnterTimer: null,
   reviewMode: 'en',
   calendarMonth: new Date(new Date().getFullYear(), new Date().getMonth(), 1),
@@ -6132,6 +6150,7 @@ function saveAiFromForm() {
     ttsModel: document.getElementById('aiTtsModel').value.trim() || AI_DEFAULTS.ttsModel,
     voice: document.getElementById('aiVoice').value.trim() || AI_DEFAULTS.voice,
     asrModel: document.getElementById('aiAsrModel').value.trim() || AI_DEFAULTS.asrModel,
+    voiceSplit: state.ai?.voiceSplit !== false,
     enabled: {
       ocr: document.getElementById('aiOcrToggle').checked,
       examples: document.getElementById('aiExamplesToggle').checked,
@@ -6689,7 +6708,7 @@ function todayView(due) {
   const currentMonth = calendarDate.getFullYear() === now.getFullYear() && calendarDate.getMonth() === now.getMonth();
 
   return `<section class="view">
-    <div class="section-heading"><div><p class="eyebrow">TODAY'S PRACTICE</p><h2>今天，也向前一步</h2><button class="account-chip" type="button" data-action="switch-account" aria-label="切换学习账号"><svg><use href="#i-user"/></svg><span>${escapeHtml(currentAccount().name)}</span><svg class="account-chip-arrow"><use href="#i-chevron-right"/></svg></button></div><button class="text-button" data-action="route" data-route="stats">学习报告</button></div>
+    <div class="section-heading"><div><p class="eyebrow">TODAY'S PRACTICE</p><h2>今天，也向前一步</h2><button class="account-chip" type="button" data-action="switch-account" aria-label="切换学习账号"><svg><use href="#i-user"/></svg><span>${escapeHtml(currentAccount().name)}</span><svg class="account-chip-arrow"><use href="#i-chevron-right"/></svg></button></div><button class="text-button" data-action="route" data-route="stats">我的</button></div>
     <article class="hero-card">
       <div class="hero-top">
         <div><p class="hero-label">${due.length ? '今日待复习' : '今日复习已完成'}</p><p class="hero-number">${due.length}<small>个单词</small></p></div>
@@ -6698,13 +6717,12 @@ function todayView(due) {
       <p class="hero-copy">${due.length ? '趁记忆还新鲜，用几分钟完成今天的复习。' : '做得很好。可以扫描新内容，继续扩充你的词库。'}</p>
       <div class="hero-actions">
         <button class="primary-button" data-action="route" data-route="review">${due.length ? '开始复习' : '查看复习'}<svg><use href="#i-arrow"/></svg></button>
-        <button class="secondary-button" data-action="add">手动添加</button>
+        <button class="secondary-button" data-action="route" data-route="scan">添加单词</button>
       </div>
     </article>
     <div class="quick-grid">
-      <button class="quick-card" data-action="route" data-route="scan"><span class="quick-icon"><svg><use href="#i-scan"/></svg></span><strong>扫描添加</strong><small>拍照识别英文单词</small></button>
-      <button class="quick-card" data-action="route" data-route="library"><span class="quick-icon"><svg><use href="#i-book"/></svg></span><strong>我的词库</strong><small>${state.words.length} 个词 · ${mastered} 个熟练</small></button>
-      <button class="quick-card quick-card-wide" data-action="dictation-entry"><span class="quick-icon"><svg><use href="#i-volume"/></svg></span><span class="quick-copy"><strong>听写练习</strong><small>自动报词，写在本子上</small></span></button>
+      <button class="quick-card" data-action="route" data-route="scan"><span class="quick-icon"><svg><use href="#i-plus"/></svg></span><strong>添加单词</strong><small>拍照 · 语音 · 粘贴</small></button>
+      <button class="quick-card" data-action="dictation-entry"><span class="quick-icon"><svg><use href="#i-volume"/></svg></span><strong>听写练习</strong><small>自动报词，写在本子上</small></button>
     </div>
     <section>
       <div class="section-heading"><div><h2>学习日历</h2><p>每天学过的词，都算数</p></div></div>
@@ -6721,9 +6739,8 @@ function todayView(due) {
     </section>
     <section>
       <div class="section-heading"><div><h2>${learnedToday ? '今日新词' : due.length ? '即将复习' : '最近学习'}</h2><p>${learnedToday ? `今天已经记录 ${learnedToday} 个单词` : '点击单词查看详细释义与例句'}</p></div><div class="section-actions"><button class="text-button print-button" type="button" data-action="export-pdf" aria-label="导出今日需要复习单词的 PDF 复习计划"><svg><use href="#i-download"/></svg>导出PDF</button><button class="text-button" data-action="route" data-route="library">全部</button></div></div>
-      <div class="word-card-grid">${list.length ? list.map(wordCard).join('') : '<div class="card empty-state" style="grid-column:1/-1"><div class="empty-icon"><svg><use href="#i-book"/></svg></div><h3>词库还是空的</h3><p>扫描一页英文，或手动添加第一个单词。</p><button class="primary-button" data-action="add">添加单词</button></div>'}</div>
+      <div class="word-card-grid">${list.length ? list.map(wordCard).join('') : '<div class="card empty-state" style="grid-column:1/-1"><div class="empty-icon"><svg><use href="#i-book"/></svg></div><h3>词库还是空的</h3><p>拍照、语音或粘贴，先加第一个单词。</p><button class="primary-button" data-action="route" data-route="scan">添加单词</button></div>'}</div>
     </section>
-    <button class="fab" data-action="add" aria-label="添加单词"><svg><use href="#i-plus"/></svg></button>
   </section>`;
 }
 
@@ -7369,13 +7386,11 @@ function libraryView() {
   const due = dueWords().length;
   const filters = [['all', '全部'], ['due', `待复习 ${due}`], ['learning', '学习中'], ['familiar', '熟悉'], ['mastered', '熟练']];
   return `<section class="view">
-    <div class="section-heading"><div><p class="eyebrow">YOUR COLLECTION</p><h2>我的词库</h2></div><div class="section-actions"><button class="text-button" data-action="open-paste">粘贴导入</button><button class="text-button" data-action="add">添加单词</button></div></div>
-    <button class="textbook-entry" type="button" data-action="open-textbook"><span class="textbook-entry-icon"><svg><use href="#i-book"/></svg></span><span><strong>人教版英语 · 一年级起点</strong><small>一至六年级 · 按单元浏览与导入</small></span><svg class="row-arrow"><use href="#i-chevron-right"/></svg></button>
+    <div class="section-heading"><div><p class="eyebrow">YOUR COLLECTION</p><h2>我的词库</h2><p>搜索、筛选与逐词查看</p></div><button class="text-button" data-action="route" data-route="scan">添加单词</button></div>
     <label class="search-box"><svg><use href="#i-search"/></svg><input id="librarySearch" type="search" placeholder="搜索单词、释义或笔记" value="${escapeHtml(state.search)}" autocomplete="off"></label>
     <div class="filter-row">${filters.map(([key, label]) => `<button class="filter-chip ${state.libraryFilter === key ? 'active' : ''}" data-action="filter" data-filter="${key}">${label}</button>`).join('')}</div>
     <div class="library-meta"><span>${words.length} 个结果</span><span>本地自动保存</span></div>
-    <div class="card word-list">${words.length ? words.map(wordRow).join('') : `<div class="empty-state" style="border:0"><div class="empty-icon"><svg><use href="#i-search"/></svg></div><h3>没有找到单词</h3><p>换个关键词，或添加一个新单词。</p><button class="primary-button" data-action="add">添加单词</button></div>`}</div>
-    <button class="fab" data-action="add" aria-label="添加单词"><svg><use href="#i-plus"/></svg></button>
+    <div class="card word-list">${words.length ? words.map(wordRow).join('') : `<div class="empty-state" style="border:0"><div class="empty-icon"><svg><use href="#i-search"/></svg></div><h3>没有找到单词</h3><p>换个关键词，或去添加一个新单词。</p><button class="primary-button" data-action="route" data-route="scan">添加单词</button></div>`}</div>
   </section>`;
 }
 
@@ -7408,27 +7423,41 @@ function statsView() {
   const bars = days.map((day, index) => `<div class="bar-column"><b>${day.count || ''}</b><div class="bar-track"><div class="bar-fill" style="height:${Math.max(4, day.count / max * 100)}%"></div></div><span>${index === 6 ? '今天' : `${day.date.getMonth() + 1}/${day.date.getDate()}`}</span></div>`).join('');
   const distribution = [['熟练', mastered, 'var(--teal-600)'], ['熟悉', familiar, 'var(--blue-500)'], ['学习中', learning, 'var(--gold-500)']];
   const installVisible = location.protocol !== 'file:' && !window.matchMedia('(display-mode: standalone)').matches;
-  return `<section class="view">
-    <div class="section-heading"><div><p class="eyebrow">LEARNING INSIGHTS</p><h2>学习统计</h2></div></div>
-    <div class="stat-grid">
-      <article class="stat-card"><span>累计单词</span><strong>${total}</strong><small>每一个词都算数</small></article>
-      <article class="stat-card"><span>连续学习</span><strong>${streak}<span style="display:inline;font-family:var(--font-sans);font-size:12px"> 天</span></strong><small>保持你的节奏</small></article>
-      <article class="stat-card"><span>今日新词</span><strong>${todayCount}</strong><small>每日目标 10 个</small></article>
-      <article class="stat-card"><span>掌握率</span><strong>${total ? Math.round(mastered / total * 100) : 0}<span style="display:inline;font-family:var(--font-sans);font-size:12px">%</span></strong><small>${mastered} 个单词已熟练</small></article>
-    </div>
-    ${installVisible ? `<div class="install-banner"><span class="quick-icon"><svg><use href="#i-download"/></svg></span><div><strong>添加到手机主屏幕</strong><small>像原生应用一样打开，离线也能使用</small></div><button class="ghost-button" data-action="install">安装</button></div>` : ''}
-    <article class="card chart-card"><div class="chart-head"><h3>最近 7 天</h3><span>新学单词</span></div><div class="bar-chart">${bars}</div></article>
-    <article class="card chart-card"><div class="chart-head"><h3>掌握分布</h3><span>${total} 个单词</span></div><div class="distribution">${distribution.map(([label, count, color]) => `<div class="distribution-row"><span>${label}</span><div class="progress-track"><span style="width:${total ? count / total * 100 : 0}%;background:hsl(${color})"></span></div><b>${count}</b></div>`).join('')}</div></article>
-    <article class="card backup-card"><h3>数据备份</h3><p>单词保存在当前账号「${escapeHtml(currentAccount().name)}」中。清理浏览器数据前，请先导出备份；换手机时可导入恢复。</p><div class="backup-actions"><button class="ghost-button" data-action="export"><svg><use href="#i-download"/></svg>导出 JSON</button><button class="ghost-button" data-action="import"><svg><use href="#i-upload"/></svg>导入备份</button></div><div class="backup-links"><button class="text-button" data-action="open-ai">AI 设置</button><button class="text-button" data-action="switch-account">切换学习账号</button><button class="text-button backup-clear" data-action="clear">清空当前账号词库</button></div></article>
+  const providerLabel = state.ai?.provider === 'deepseek' ? 'DeepSeek' : '阿里百炼';
+  const aiSummary = state.ai?.key ? `已配置 · ${providerLabel}` : '未配置 API Key';
+  return `<section class="view my-view">
+    <div class="section-heading"><div><p class="eyebrow">MY SPACE</p><h2>我的</h2><button class="account-chip" type="button" data-action="switch-account" aria-label="切换学习账号"><svg><use href="#i-user"/></svg><span>${escapeHtml(currentAccount().name)}</span><svg class="account-chip-arrow"><use href="#i-chevron-right"/></svg></button></div></div>
+    <section>
+      <div class="section-heading"><div><h2>学习报告</h2><p>累计、连续与掌握情况</p></div><button class="text-button" data-action="route" data-route="library">词库</button></div>
+      <div class="stat-grid">
+        <article class="stat-card"><span>累计单词</span><strong>${total}</strong><small>每一个词都算数</small></article>
+        <article class="stat-card"><span>连续学习</span><strong>${streak}<span style="display:inline;font-family:var(--font-sans);font-size:12px"> 天</span></strong><small>保持你的节奏</small></article>
+        <article class="stat-card"><span>今日新词</span><strong>${todayCount}</strong><small>每日目标 10 个</small></article>
+        <article class="stat-card"><span>掌握率</span><strong>${total ? Math.round(mastered / total * 100) : 0}<span style="display:inline;font-family:var(--font-sans);font-size:12px">%</span></strong><small>${mastered} 个单词已熟练</small></article>
+      </div>
+      <article class="card chart-card"><div class="chart-head"><h3>最近 7 天</h3><span>新学单词</span></div><div class="bar-chart">${bars}</div></article>
+      <article class="card chart-card"><div class="chart-head"><h3>掌握分布</h3><span>${total} 个单词</span></div><div class="distribution">${distribution.map(([label, count, color]) => `<div class="distribution-row"><span>${label}</span><div class="progress-track"><span style="width:${total ? count / total * 100 : 0}%;background:hsl(${color})"></span></div><b>${count}</b></div>`).join('')}</div></article>
+    </section>
+    <section>
+      <div class="section-heading"><div><h2>设置</h2><p>账号、AI 与数据</p></div></div>
+      <div class="settings-list">
+        <button class="settings-row" type="button" data-action="open-ai"><span class="settings-icon"><svg><use href="#i-spark"/></svg></span><span class="settings-copy"><strong>AI 设置</strong><small>${escapeHtml(aiSummary)}</small></span><svg class="row-arrow"><use href="#i-chevron-right"/></svg></button>
+        <button class="settings-row" type="button" data-action="switch-account"><span class="settings-icon"><svg><use href="#i-user"/></svg></span><span class="settings-copy"><strong>学习账号</strong><small>当前：${escapeHtml(currentAccount().name)}</small></span><svg class="row-arrow"><use href="#i-chevron-right"/></svg></button>
+        <button class="settings-row" type="button" data-action="export"><span class="settings-icon"><svg><use href="#i-download"/></svg></span><span class="settings-copy"><strong>导出备份</strong><small>把当前账号的单词保存为 JSON</small></span><svg class="row-arrow"><use href="#i-chevron-right"/></svg></button>
+        <button class="settings-row" type="button" data-action="import"><span class="settings-icon"><svg><use href="#i-upload"/></svg></span><span class="settings-copy"><strong>导入备份</strong><small>从 JSON 合并导入到当前账号</small></span><svg class="row-arrow"><use href="#i-chevron-right"/></svg></button>
+        ${installVisible ? `<button class="settings-row" type="button" data-action="install"><span class="settings-icon"><svg><use href="#i-download"/></svg></span><span class="settings-copy"><strong>添加到主屏幕</strong><small>像原生应用一样打开，离线可用</small></span><svg class="row-arrow"><use href="#i-chevron-right"/></svg></button>` : ''}
+        <button class="settings-row danger" type="button" data-action="clear"><span class="settings-icon"><svg><use href="#i-trash"/></svg></span><span class="settings-copy"><strong>清空当前账号词库</strong><small>不可撤销，建议先导出备份</small></span><svg class="row-arrow"><use href="#i-chevron-right"/></svg></button>
+      </div>
+    </section>
+    <p class="settings-foot">数据保存在本机浏览器 · 当前账号「${escapeHtml(currentAccount().name)}」</p>
   </section>`;
 }
-
 function scanView() {
   const existing = new Set(state.words.map(word => word.word.toLowerCase()));
   const chips = state.ocrWords.map(word => `<button class="word-chip ${state.selectedWords.has(word) ? 'selected' : ''} ${existing.has(word) ? 'existing' : ''}" data-action="toggle-word" data-word="${escapeHtml(word)}" ${existing.has(word) ? 'disabled' : ''}>${escapeHtml(word)}</button>`).join('');
   const resultLabel = state.ocrSource === 'ai' ? 'AI 识图' : state.ocrSource === 'voice' ? '语音识别' : '本地识别';
   return `<section class="view scan-view">
-    <div class="section-heading"><div><p class="eyebrow">SCAN TO LEARN</p><h2>扫描添加</h2></div><span class="scan-ocr-badge">英文 OCR</span></div>
+    <div class="section-heading"><div><p class="eyebrow">ADD WORDS</p><h2>添加单词</h2></div><span class="scan-ocr-badge">拍照 · 语音</span></div>
     <div class="scan-actions">
       <button class="scan-tile scan-tile-primary" type="button" data-action="camera">
         <span class="scan-tile-icon"><svg><use href="#i-camera"/></svg></span>
@@ -7458,6 +7487,14 @@ function scanView() {
       <button class="primary-button" type="button" data-action="camera"><svg><use href="#i-camera"/></svg>开启相机</button>
     </div>`}
     <button class="text-button scan-sample" type="button" data-action="sample">没有文案？试用识别示例</button>
+    <section>
+      <div class="section-heading"><div><h2>其他添加方式</h2><p>粘贴、教材或手动录入</p></div></div>
+      <div class="settings-list">
+        <button class="settings-row" type="button" data-action="open-paste"><span class="settings-icon"><svg><use href="#i-upload"/></svg></span><span class="settings-copy"><strong>粘贴导入</strong><small>逗号分隔的单词、短语或句子</small></span><svg class="row-arrow"><use href="#i-chevron-right"/></svg></button>
+        <button class="settings-row" type="button" data-action="open-textbook"><span class="settings-icon"><svg><use href="#i-book"/></svg></span><span class="settings-copy"><strong>教材导入</strong><small>人教版英语 · 一年级起点</small></span><svg class="row-arrow"><use href="#i-chevron-right"/></svg></button>
+        <button class="settings-row" type="button" data-action="add"><span class="settings-icon"><svg><use href="#i-plus"/></svg></span><span class="settings-copy"><strong>手动添加</strong><small>逐个填写单词与释义</small></span><svg class="row-arrow"><use href="#i-chevron-right"/></svg></button>
+      </div>
+    </section>
     ${state.ocrBusy ? `<div class="scan-status"><span class="spinner"></span><span>${escapeHtml(state.ocrStatus || '正在识别英文，请稍候…')}</span></div>` : state.ocrStatus ? `<div class="scan-status"><svg><use href="#i-check"/></svg><span>${escapeHtml(state.ocrStatus)}</span></div>` : ''}
     ${state.ocrWords.length ? `<section class="card scan-result-card">
       <div class="ocr-result-head"><div><h3>识别结果</h3><small>${resultLabel} · ${state.ocrWords.length} 个词</small></div><span class="ocr-selected">已选 ${state.selectedWords.size} 个</span></div>
@@ -8205,6 +8242,7 @@ const AI_DEFAULTS = {
   ttsModel: 'qwen-audio-3.1-tts-flash',
   voice: 'longanhuan_v3.1',
   asrModel: 'qwen-audio-3.0-asr-flash',
+  voiceSplit: true,
   enabled: { ocr: true, examples: false, tts: false, asr: true },
 };
 
@@ -8226,6 +8264,7 @@ function loadAiSettings() {
       settings.ttsModel = String(parsed.ttsModel || settings.ttsModel);
       settings.voice = String(parsed.voice || settings.voice);
       settings.asrModel = String(parsed.asrModel || settings.asrModel);
+      settings.voiceSplit = parsed.voiceSplit !== false;
       settings.enabled = { ...settings.enabled, ...(parsed.enabled || {}) };
     }
   } catch (error) {
@@ -8682,23 +8721,135 @@ function voiceLanguage() {
   return state.voiceLang === 'zh' ? 'zh-CN' : 'en-US';
 }
 
-function finishVoiceText(text) {
-  const parsed = parsePasteWords(text, { filterExisting: false });
-  if (!parsed.words.length) {
+function splitSpeechEntries(text) {
+  let value = String(text || '')
+    .replace(/[‘’]/g, "'")
+    .replace(/[“”]/g, '"')
+    .trim();
+  if (!value) return [];
+  const protectedParts = [];
+  const protect = match => {
+    protectedParts.push(match);
+    return `\u0000${protectedParts.length - 1}\u0000`;
+  };
+  value = value
+    .replace(/\b(?:[A-Za-z]\.){2,}/g, protect)
+    .replace(/\b(?:Mr|Mrs|Ms|Dr|Prof|St|vs|etc|e\.g|i\.e)\./gi, protect)
+    .replace(/\d+\.\d+/g, protect);
+  return value
+    .split(/(?<=[.!?])\s+|\s*[,，;；、]\s*|\s*\n+\s*/g)
+    .map(part => part.replace(/\u0000(\d+)\u0000/g, (_, index) => protectedParts[Number(index)] || ''))
+    .map(part => part.replace(/^"+|"+$/g, '').trim())
+    .filter(Boolean);
+}
+
+function normalizeSpeechEntry(raw) {
+  let value = String(raw || '').replace(/\s+/g, ' ').trim();
+  if (!value) return '';
+  const keepTrailingDot = /\b(?:[A-Za-z]\.){2,}$/.test(value) || /\b(?:Mr|Mrs|Ms|Dr|Prof|St|vs|etc|e\.g|i\.e)\.$/i.test(value);
+  if (!keepTrailingDot) value = value.replace(/[.!?]+$/, '').trim();
+  if (!value || value.length > 80) return '';
+  if (!/[A-Za-z]/.test(value)) return '';
+  if (!/^[A-Za-z0-9][A-Za-z0-9' .!?,-]*$/.test(value)) return '';
+  return value;
+}
+
+const VOICE_SPLIT_PROMPT = 'You split a spoken English transcript into separate study entries. Marker: voice-split. Keep the original words exactly; never rewrite, correct, translate, add or remove words. Split by semantic boundaries into sentences, short phrases and words. Do not split inside contractions such as don\'t or let\'s, abbreviations such as U.S., or decimals such as 3.14. Use natural English capitalization: capitalize the first letter of each sentence, keep I and proper nouns capitalized, and keep standalone words or phrases lowercase. Reply with JSON only, no markdown: {"entries":["...","..."]}';
+
+async function aiSplitVoiceText(text) {
+  if (!state.ai?.key || state.ai.voiceSplit === false) return null;
+  try {
+    const response = await aiChatRequest({
+      model: state.ai.textModel,
+      messages: [
+        { role: 'system', content: VOICE_SPLIT_PROMPT },
+        { role: 'user', content: String(text || '') },
+      ],
+      response_format: { type: 'json_object' },
+      temperature: 0,
+      max_tokens: 400,
+    }, 10000);
+    if (!response.ok) throw new Error('http-' + response.status);
+    const data = await response.json();
+    const raw = String(data?.choices?.[0]?.message?.content || '').replace(/```[a-z]*|```/gi, '').trim();
+    let parsed = null;
+    try {
+      parsed = JSON.parse(raw);
+    } catch (error) {
+      const start = raw.indexOf('{');
+      const end = raw.lastIndexOf('}');
+      if (start >= 0 && end > start) parsed = JSON.parse(raw.slice(start, end + 1));
+    }
+    const list = Array.isArray(parsed?.entries) ? parsed.entries : null;
+    if (!list || !list.length) return null;
+    const entries = [];
+    for (const item of list) {
+      const entry = normalizeSpeechEntry(typeof item === 'string' ? item : '');
+      if (entry) entries.push(entry);
+    }
+    if (!entries.length) return null;
+    const squash = value => String(value || '').toLowerCase().replace(/[‘’]/g, "'").replace(/[^a-z0-9']/g, '');
+    if (squash(entries.join('')) !== squash(text)) return null;
+    return entries;
+  } catch (error) {
+    console.warn('AI 语音拆分失败', String(error?.message || error).slice(0, 60));
+    return null;
+  }
+}
+
+let voiceFinishSeq = 0;
+
+async function finishVoiceText(input) {
+  const sources = Array.isArray(input) ? input : [input];
+  const texts = sources.map(item => String(item || '').trim()).filter(Boolean);
+  const shouldSplit = state.ai?.voiceSplit !== false;
+  const seq = ++voiceFinishSeq;
+  let aiEntries = null;
+  if (shouldSplit && texts.length) {
+    if (state.ai?.key) {
+      state.voiceStatus = '正在按语义拆分…';
+      render();
+    }
+    aiEntries = await aiSplitVoiceText(texts.join('. '));
+    if (seq !== voiceFinishSeq) return;
+  }
+  const rawEntries = [];
+  if (aiEntries && aiEntries.length) rawEntries.push(...aiEntries);
+  else if (shouldSplit) texts.forEach(text => rawEntries.push(...splitSpeechEntries(text)));
+  else rawEntries.push(...texts);
+  const seen = new Set();
+  const words = [];
+  for (const raw of rawEntries) {
+    const entry = normalizeSpeechEntry(raw);
+    if (!entry) continue;
+    const key = entry.toLowerCase();
+    if (seen.has(key)) continue;
+    seen.add(key);
+    words.push(entry);
+  }
+  if (!words.length) {
     state.voiceStatus = '没有识别到英文内容，请靠近麦克风再说一次';
     state.voiceRecording = false;
     render();
     return;
   }
   stopVoiceTimer();
-  state.ocrWords = parsed.words;
+  stopVoiceSilenceTimer();
+  state.ocrWords = words;
   state.ocrSource = 'voice';
-  state.ocrStatus = `语音识别到 ${parsed.words.length} 个词，可在下方修改后导入。`;
+  state.ocrStatus = `语音识别到 ${words.length} 条内容，可在下方修改后导入。`;
   state.voiceStatus = '';
   state.voiceRecording = false;
   if (!document.getElementById('voiceModal').hidden) closeVoiceModal();
   render();
-  showToast(`语音识别到 ${parsed.words.length} 个词，请在校对区确认`);
+  showToast(`语音识别到 ${words.length} 条内容，请在校对区确认`);
+}
+
+function stopVoiceSilenceTimer() {
+  if (state.voiceSilenceId) clearTimeout(state.voiceSilenceId);
+  state.voiceSilenceId = null;
+  if (state.voiceMaxId) clearTimeout(state.voiceMaxId);
+  state.voiceMaxId = null;
 }
 
 function stopVoiceInput() {
@@ -8709,6 +8860,7 @@ function stopVoiceInput() {
     try { state.voiceRecognizer.stop(); } catch (error) {}
     state.voiceRecognizer = null;
   }
+  stopVoiceSilenceTimer();
   state.voiceRecording = false;
   stopVoiceTimer();
   render();
@@ -8815,14 +8967,35 @@ function startSystemRecognition(auto) {
   try {
     const recognizer = new Recognition();
     recognizer.lang = voiceLanguage();
-    recognizer.interimResults = false;
-    recognizer.continuous = false;
+    recognizer.interimResults = true;
+    recognizer.continuous = true;
     recognizer.maxAlternatives = 1;
+    const armSilence = () => {
+      if (state.voiceSilenceId) clearTimeout(state.voiceSilenceId);
+      state.voiceSilenceId = setTimeout(() => {
+        state.voiceSilenceId = null;
+        const active = state.voiceRecognizer;
+        if (active) { try { active.stop(); } catch (error) {} }
+      }, 4000);
+    };
     recognizer.onresult = event => {
-      const text = Array.from(event.results || []).map(result => result[0]?.transcript || '').join(' ');
-      finishVoiceText(text);
+      let interim = '';
+      for (let index = event.resultIndex || 0; index < event.results.length; index += 1) {
+        const result = event.results[index];
+        const transcript = result?.[0]?.transcript || '';
+        if (result?.isFinal) {
+          if (transcript.trim()) state.voiceFinals.push(transcript.trim());
+        } else {
+          interim += transcript;
+        }
+      }
+      if (state.voiceFinals.length) state.voiceStatus = `已识别 ${state.voiceFinals.length} 段，停顿 4 秒自动结束，或再点一次结束…`;
+      else if (interim) state.voiceStatus = `正在识别：${interim.slice(0, 30)}`;
+      armSilence();
+      render();
     };
     recognizer.onerror = event => {
+      stopVoiceSilenceTimer();
       state.voiceRecording = false;
       stopVoiceTimer();
       state.voiceStatus = '语音识别失败：' + (event.error || 'unknown');
@@ -8830,12 +9003,25 @@ function startSystemRecognition(auto) {
     };
     recognizer.onend = () => {
       state.voiceRecognizer = null;
-      if (state.voiceRecording && !state.voiceStatus) state.voiceRecording = false;
+      stopVoiceSilenceTimer();
+      if (state.voiceFinals.length) {
+        const finals = state.voiceFinals.slice();
+        state.voiceFinals = [];
+        finishVoiceText(finals);
+        return;
+      }
+      if (state.voiceRecording && !state.voiceStatus) state.voiceStatus = '没有识别到内容，请再说一次';
+      state.voiceRecording = false;
       render();
     };
     state.voiceRecognizer = recognizer;
+    state.voiceFinals = [];
     state.voiceRecording = true;
-    state.voiceStatus = auto ? '没有听到内容或 AI 不可用，系统识别已启动，请再说一次…' : '正在聆听，再点一次结束…';
+    state.voiceStatus = auto ? '没有听到内容或 AI 不可用，系统识别已启动，请再说一次…' : '正在聆听，停顿 4 秒自动结束，或再点一次结束…';
+    state.voiceMaxId = setTimeout(() => {
+      const active = state.voiceRecognizer;
+      if (active) { try { active.stop(); } catch (error) {} }
+    }, 60000);
     startVoiceTimer();
     render();
     recognizer.start();
@@ -8916,19 +9102,21 @@ function renderVoiceModal() {
   const status = state.voiceStatus || (recording ? '正在聆听，再点一次结束…' : '点击麦克风开始说话，再点一次结束');
   body.innerHTML = `<div class="voice-stage">
     <label class="voice-lang">识别语言<select id="voiceLang"><option value="en" ${state.voiceLang === 'en' ? 'selected' : ''}>英文</option><option value="zh" ${state.voiceLang === 'zh' ? 'selected' : ''}>中文</option></select></label>
+    <label class="voice-split"><input type="checkbox" id="voiceSplitToggle" ${state.ai?.voiceSplit !== false ? 'checked' : ''}><span>自动按语义拆分（失败回退标点）</span></label>
     <button class="voice-mic${recording ? ' is-recording' : ''}" type="button" data-action="voice-toggle" aria-label="${recording ? '结束录音并识别' : '开始语音识别'}" aria-pressed="${recording}">
       <span class="voice-pulse"></span><span class="voice-pulse is-late"></span>
       <svg><use href="#i-mic"/></svg>
     </button>
     <p class="voice-timer" id="voiceTimer">${voiceTimerText()}</p>
     <p class="voice-status" id="voiceStatus">${escapeHtml(status)}</p>
-    <p class="voice-note">有 Key 时优先 AI 识别，失败会自动切换系统语音识别</p>
+    <p class="voice-note">有 Key 时优先 AI 听写并按语义拆分，失败自动回退</p>
   </div>`;
 }
 
 function openVoiceModal() {
   state.voiceStatus = '';
   state.voiceEngine = 'auto';
+  state.voiceFinals = [];
   renderVoiceModal();
   document.getElementById('voiceModal').hidden = false;
   document.body.style.overflow = 'hidden';
@@ -9799,6 +9987,11 @@ document.getElementById('voiceBody').addEventListener('click', event => {
   if (button) toggleVoiceInput();
 });
 document.getElementById('voiceBody').addEventListener('change', event => {
+  if (event.target.id === 'voiceSplitToggle') {
+    persistAiSettings({ ...(state.ai || defaultAiSettings()), voiceSplit: event.target.checked });
+    renderVoiceModal();
+    return;
+  }
   if (event.target.id !== 'voiceLang') return;
   state.voiceLang = event.target.value === 'zh' ? 'zh' : 'en';
   renderVoiceModal();
@@ -9894,7 +10087,7 @@ document.addEventListener('visibilitychange', () => {
   }
 });
 if ('serviceWorker' in navigator && location.protocol !== 'file:') {
-  window.addEventListener('load', () => navigator.serviceWorker.register('./sw.js?v=68').catch(error => console.warn('Service Worker 注册失败', error)));
+  window.addEventListener('load', () => navigator.serviceWorker.register('./sw.js?v=72').catch(error => console.warn('Service Worker 注册失败', error)));
 }
 
 </script>

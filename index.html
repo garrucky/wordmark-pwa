@@ -8,7 +8,7 @@
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" href="icons/icon-192.png">
   <link rel="apple-touch-icon" href="icons/icon-192.png">
-  <link rel="stylesheet" href="styles.css?v=53">
+  <link rel="stylesheet" href="styles.css?v=55">
   <title>词刻 WordMark</title>
 </head>
 <body>
@@ -32,6 +32,7 @@
     <symbol id="i-print" viewBox="0 0 24 24"><path d="M7 8V3h10v5M7 17H4V9h16v8h-3M7 14h10v7H7z"/><path d="M17 11h.01"/></symbol>
     <symbol id="i-trash" viewBox="0 0 24 24"><path d="M4 7h16M9 7V4h6v3M6 7l1 14h10l1-14"/></symbol>
     <symbol id="i-mic" viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3M8 21h8"/></symbol>
+    <symbol id="i-spark" viewBox="0 0 24 24"><path d="M12 3v5M12 16v5M3 12h5M16 12h5M5.6 5.6l3.2 3.2M15.2 15.2l3.2 3.2M18.4 5.6l-3.2 3.2M8.8 15.2l-3.2 3.2"/></symbol>
     <symbol id="i-user" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4.4 3.6-7 8-7s8 2.6 8 7"/></symbol>
   </svg>
 
@@ -41,9 +42,9 @@
     <nav class="bottom-nav" aria-label="主导航">
       <button class="nav-item active" data-route="today"><svg><use href="#i-home"/></svg><span>今日</span></button>
       <button class="nav-item" data-route="review"><svg><use href="#i-review"/></svg><span>复习</span><b id="navDueBadge" class="due-badge" hidden>0</b></button>
-      <button class="nav-item scan-nav" data-route="scan"><span class="scan-nav-icon"><svg><use href="#i-scan"/></svg></span><span>扫描</span></button>
+      <button class="nav-item scan-nav" data-route="scan"><span class="scan-nav-icon"><svg><use href="#i-plus"/></svg></span><span>添加</span></button>
       <button class="nav-item" data-route="library"><svg><use href="#i-book"/></svg><span>词库</span></button>
-      <button class="nav-item" data-route="stats"><svg><use href="#i-chart"/></svg><span>统计</span></button>
+      <button class="nav-item" data-route="stats"><svg><use href="#i-user"/></svg><span>我的</span></button>
     </nav>
   </div>
 
@@ -232,6 +233,6 @@
   <script src="vendor/dictionary-zh.js?v=4"></script>
   <script src="vendor/syllables.js"></script>
   <script src="vendor/textbooks.js?v=1"></script>
-  <script src="app.js?v=62"></script>
+  <script src="app.js?v=66"></script>
 </body>
 </html>
