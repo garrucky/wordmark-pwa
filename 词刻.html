@@ -2,7 +2,7 @@
 <html lang="zh-CN">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
   <meta name="theme-color" content="#102a43">
   <meta name="description" content="拍照扫描添加单词、艾宾浩斯复习、本地离线保存的手机单词记忆应用。">
   <style>
@@ -133,6 +133,7 @@ svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width:
 }
 .app-main { min-height: 100vh; padding: calc(22px + env(safe-area-inset-top)) 20px calc(108px + env(safe-area-inset-bottom)); }
 .view { display: grid; gap: 20px; }
+.view > .section-heading { position: sticky; top: env(safe-area-inset-top, 0px); z-index: 8; padding: 6px 0 10px; background: hsl(var(--paper-50)); }
 .route-enter .view { animation: view-in .32s var(--ease-out); }
 @keyframes view-in { from { opacity: 0; transform: translateY(7px); } to { opacity: 1; transform: none; } }
 
@@ -336,7 +337,8 @@ svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width:
 .review-summary span { color: hsl(var(--paper-200) / .65); font-size: 11px; }
 .review-toolbar { display: flex; align-items: center; gap: 8px; }
 .review-counter { color: hsl(var(--teal-700)); font-size: 11px; font-weight: 750; white-space: nowrap; }
-.review-setup { overflow-y: auto; touch-action: pan-y; overscroll-behavior: contain; padding-right: 2px; }
+.review-view.review-setup { overflow-y: auto; touch-action: pan-y; overscroll-behavior: contain; padding-right: 2px; }
+.review-view.review-setup .section-heading { padding: 6px 0 8px; background: hsl(var(--paper-50)); }
 .setup-card { display: flex; flex-direction: column; gap: 12px; padding: 16px; border-radius: var(--radius-md); background: hsl(var(--white)); box-shadow: var(--shadow-sm); }
 .setup-label { margin: 0; color: hsl(var(--ink-500)); font-size: 11px; font-weight: 700; letter-spacing: .04em; }
 .mode-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
@@ -408,7 +410,7 @@ body.review-summary-active { height: auto; min-height: 100vh; overflow: visible;
 .review-summary-active .phone-shell { height: auto; }
 .review-summary-active .app-main { height: auto; min-height: 100vh; overflow: visible; padding-bottom: calc(108px + env(safe-area-inset-bottom)); }
 .review-view { --flashcard-pad: clamp(14px, 2.4vh, 20px); --flashcard-body-pad: 4px; --page-pad: 20px; display: flex; flex-direction: column; gap: 12px; height: 100%; min-height: 0; overflow: visible; touch-action: none; overscroll-behavior: none; }
-.review-view .section-heading { flex: 0 0 auto; align-items: center; }
+.review-view .section-heading { flex: 0 0 auto; align-items: center; padding: 0; }
 .review-empty { justify-content: center; }
 .review-empty .empty-state { width: 100%; padding: 30px 22px; }
 .review-view .review-summary { flex: 0 0 auto; padding: 12px 16px; }
@@ -528,6 +530,7 @@ body.review-summary-active { height: auto; min-height: 100vh; overflow: visible;
 .word-detail-actions { display: grid; gap: 10px; }
 .answer-notes { margin: 10px 0 0; padding-top: 10px; border-top: 1px solid hsl(var(--white) / .1); color: hsl(var(--paper-200) / .55); font-size: 11px; line-height: 1.6; white-space: pre-line; }
 
+.library-top { position: sticky; top: env(safe-area-inset-top, 0px); z-index: 8; display: grid; gap: 12px; padding: 6px 0 10px; background: hsl(var(--paper-50)); }
 .search-box { display: flex; align-items: center; gap: 10px; padding: 0 14px; border: 1px solid hsl(var(--paper-200)); border-radius: 15px; background: hsl(var(--white)); }
 .search-box svg { width: 18px; height: 18px; color: hsl(var(--ink-400)); }
 .search-box input { width: 100%; min-height: 46px; padding: 0; border: 0; outline: 0; color: hsl(var(--ink-800)); background: transparent; font-size: 13px; }
@@ -686,9 +689,9 @@ body.review-summary-active { height: auto; min-height: 100vh; overflow: visible;
 .empty-state h3 { margin: 0 0 7px; font-size: 16px; }
 .empty-state p { max-width: 250px; margin: 0 0 18px; color: hsl(var(--ink-500)); font-size: 11px; line-height: 1.7; }
 
-.modal-backdrop { position: fixed; z-index: 100; inset: 0; display: flex; align-items: end; justify-content: center; padding: 20px 0 0; background: hsl(var(--ink-900) / .58); backdrop-filter: blur(5px); animation: fade-in .2s ease; }
+.modal-backdrop { position: fixed; z-index: 100; inset: 0; display: flex; align-items: end; justify-content: center; padding: 20px 0 var(--kb-inset, 0px); background: hsl(var(--ink-900) / .58); backdrop-filter: blur(5px); animation: fade-in .2s ease; }
 @keyframes fade-in { from { opacity: 0; } }
-.sheet-modal { width: min(100%, 460px); max-height: 92vh; overflow-y: auto; padding: 10px 22px calc(26px + env(safe-area-inset-bottom)); border-radius: 28px 28px 0 0; background: hsl(var(--paper-50)); box-shadow: 0 -20px 60px hsl(var(--ink-900) / .25); animation: sheet-in .28s var(--ease-out); }
+.sheet-modal { width: min(100%, 460px); max-height: calc(92vh - var(--kb-inset, 0px)); overflow-y: auto; padding: 10px 22px calc(26px + env(safe-area-inset-bottom)); border-radius: 28px 28px 0 0; background: hsl(var(--paper-50)); box-shadow: 0 -20px 60px hsl(var(--ink-900) / .25); animation: sheet-in .28s var(--ease-out); }
 @keyframes sheet-in { from { transform: translateY(30px); opacity: .5; } }
 .modal-handle { width: 40px; height: 4px; margin: 0 auto 17px; border-radius: 999px; background: hsl(var(--paper-200)); }
 .modal-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 18px; }
@@ -7236,9 +7239,15 @@ function dictationDayEntries() {
 }
 
 function dictationPickedWords() {
-  const words = state.dictationSource === 'free'
-    ? state.words.filter(word => state.dictationWords.has(word.id))
-    : state.words.filter(word => state.dictationDays.has(dayKey(word.learnedAt)));
+  let words;
+  if (state.dictationSource === 'free') {
+    words = state.words.filter(word => state.dictationWords.has(word.id));
+  } else if (state.dictationSource === 'due') {
+    const due = new Set(dueWords().map(word => word.id));
+    words = state.words.filter(word => due.has(word.id));
+  } else {
+    words = state.words.filter(word => state.dictationDays.has(dayKey(word.learnedAt)));
+  }
   return words.slice().sort((a, b) => Number(a.learnedAt) - Number(b.learnedAt));
 }
 
@@ -7269,10 +7278,12 @@ function dictationSetupCard() {
   return `<div class="setup-card">
     <div class="dictation-row"><span>间隔时间</span><div class="stepper"><button type="button" data-action="dictation-interval" data-delta="-1" aria-label="减少间隔">−</button><b>${interval} 秒</b><button type="button" data-action="dictation-interval" data-delta="1" aria-label="增加间隔">＋</button></div></div>
     <div class="dictation-row dictation-lang-row"><span>报词语言</span><div class="source-tabs dictation-lang-tabs" role="group" aria-label="听写报词语言"><button class="source-tab ${state.dictationLang === 'en' ? 'active' : ''}" type="button" data-action="dictation-lang" data-lang="en" aria-pressed="${state.dictationLang === 'en'}">英文</button><button class="source-tab ${state.dictationLang === 'zh' ? 'active' : ''}" type="button" data-action="dictation-lang" data-lang="zh" aria-pressed="${state.dictationLang === 'zh'}">中文</button></div></div>
-    <div class="source-tabs" role="group" aria-label="听写选词方式"><button class="source-tab ${source === 'day' ? 'active' : ''}" type="button" data-action="dictation-source" data-source="day" aria-pressed="${source === 'day'}">按学习日期</button><button class="source-tab ${source === 'free' ? 'active' : ''}" type="button" data-action="dictation-source" data-source="free" aria-pressed="${source === 'free'}">自由选择</button></div>
+    <div class="source-tabs" role="group" aria-label="听写选词方式"><button class="source-tab ${source === 'day' ? 'active' : ''}" type="button" data-action="dictation-source" data-source="day" aria-pressed="${source === 'day'}">按学习日期</button><button class="source-tab ${source === 'due' ? 'active' : ''}" type="button" data-action="dictation-source" data-source="due" aria-pressed="${source === 'due'}">按到期单词</button><button class="source-tab ${source === 'free' ? 'active' : ''}" type="button" data-action="dictation-source" data-source="free" aria-pressed="${source === 'free'}">自由选择</button></div>
     ${source === 'day'
       ? `<div class="day-grid">${dayChips || '<p class="setup-empty">词库里还没有单词。</p>'}</div>`
-      : `<div class="picker-actions"><button class="text-button" type="button" data-action="dictation-select-all">全选</button><button class="text-button" type="button" data-action="dictation-clear">清空</button></div><div class="word-picker">${wordRows || '<p class="setup-empty">词库里还没有单词。</p>'}</div>`}
+      : source === 'due'
+        ? `<p class="setup-empty">按复习计划挑选当前到期的单词，共 <b>${picked.length}</b> 个。</p>`
+        : `<div class="picker-actions"><button class="text-button" type="button" data-action="dictation-select-all">全选</button><button class="text-button" type="button" data-action="dictation-clear">清空</button></div><div class="word-picker">${wordRows || '<p class="setup-empty">词库里还没有单词。</p>'}</div>`}
     <p class="picker-count">已选 <b>${picked.length}</b> 个单词</p>
     <button class="primary-button setup-start" type="button" data-action="dictation-start" ${picked.length ? '' : 'disabled'}>开始听写（${picked.length} 词）</button>
   </div>`;
@@ -7386,9 +7397,11 @@ function libraryView() {
   const due = dueWords().length;
   const filters = [['all', '全部'], ['due', `待复习 ${due}`], ['learning', '学习中'], ['familiar', '熟悉'], ['mastered', '熟练']];
   return `<section class="view">
-    <div class="section-heading"><div><p class="eyebrow">YOUR COLLECTION</p><h2>我的词库</h2><p>搜索、筛选与逐词查看</p></div><button class="text-button" data-action="route" data-route="scan">添加单词</button></div>
-    <label class="search-box"><svg><use href="#i-search"/></svg><input id="librarySearch" type="search" placeholder="搜索单词、释义或笔记" value="${escapeHtml(state.search)}" autocomplete="off"></label>
-    <div class="filter-row">${filters.map(([key, label]) => `<button class="filter-chip ${state.libraryFilter === key ? 'active' : ''}" data-action="filter" data-filter="${key}">${label}</button>`).join('')}</div>
+    <div class="library-top">
+      <div class="section-heading"><div><p class="eyebrow">YOUR COLLECTION</p><h2>我的词库</h2><p>搜索、筛选与逐词查看</p></div><button class="text-button" data-action="route" data-route="scan">添加单词</button></div>
+      <label class="search-box"><svg><use href="#i-search"/></svg><input id="librarySearch" type="search" placeholder="搜索单词、释义或笔记" value="${escapeHtml(state.search)}" autocomplete="off"></label>
+      <div class="filter-row">${filters.map(([key, label]) => `<button class="filter-chip ${state.libraryFilter === key ? 'active' : ''}" data-action="filter" data-filter="${key}">${label}</button>`).join('')}</div>
+    </div>
     <div class="library-meta"><span>${words.length} 个结果</span><span>本地自动保存</span></div>
     <div class="card word-list">${words.length ? words.map(wordRow).join('') : `<div class="empty-state" style="border:0"><div class="empty-icon"><svg><use href="#i-search"/></svg></div><h3>没有找到单词</h3><p>换个关键词，或去添加一个新单词。</p><button class="primary-button" data-action="route" data-route="scan">添加单词</button></div>`}</div>
   </section>`;
@@ -9788,7 +9801,8 @@ main.addEventListener('click', event => {
       render();
     }
   } else if (action === 'dictation-source') {
-    state.dictationSource = button.dataset.source === 'free' ? 'free' : 'day';
+    const next = button.dataset.source;
+    state.dictationSource = next === 'free' || next === 'due' ? next : 'day';
     render();
   } else if (action === 'dictation-day') {
     const key = button.dataset.day;
@@ -10018,6 +10032,26 @@ document.getElementById('voiceBody').addEventListener('change', event => {
 });
 document.querySelector('[data-close-ai]').addEventListener('click', closeAiModal);
 document.getElementById('aiModal').addEventListener('click', event => { if (event.target.id === 'aiModal') closeAiModal(); });
+
+function syncKeyboardInset() {
+  const viewport = window.visualViewport;
+  const raw = viewport ? Math.max(0, Math.round(window.innerHeight - viewport.height)) : 0;
+  const inset = raw > 60 ? raw : 0;
+  document.documentElement.style.setProperty('--kb-inset', inset + 'px');
+}
+
+if (window.visualViewport) {
+  window.visualViewport.addEventListener('resize', syncKeyboardInset);
+  window.visualViewport.addEventListener('scroll', syncKeyboardInset);
+}
+window.addEventListener('resize', syncKeyboardInset);
+document.addEventListener('focusin', event => {
+  const field = event.target;
+  if (!(field instanceof HTMLElement) || !field.matches('input, textarea, select')) return;
+  if (!field.closest('.sheet-modal')) return;
+  setTimeout(() => field.scrollIntoView({ block: 'center', behavior: 'smooth' }), 260);
+});
+syncKeyboardInset();
 document.getElementById('aiSave').addEventListener('click', saveAiFromForm);
 document.getElementById('aiPreset').addEventListener('click', applyTokenPlanPreset);
 document.getElementById('aiProvider').addEventListener('change', event => applyProviderPreset(event.target.value));
@@ -10107,7 +10141,7 @@ document.addEventListener('visibilitychange', () => {
   }
 });
 if ('serviceWorker' in navigator && location.protocol !== 'file:') {
-  window.addEventListener('load', () => navigator.serviceWorker.register('./sw.js?v=73').catch(error => console.warn('Service Worker 注册失败', error)));
+  window.addEventListener('load', () => navigator.serviceWorker.register('./sw.js?v=74').catch(error => console.warn('Service Worker 注册失败', error)));
 }
 
 </script>

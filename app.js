@@ -1509,9 +1509,15 @@ function dictationDayEntries() {
 }
 
 function dictationPickedWords() {
-  const words = state.dictationSource === 'free'
-    ? state.words.filter(word => state.dictationWords.has(word.id))
-    : state.words.filter(word => state.dictationDays.has(dayKey(word.learnedAt)));
+  let words;
+  if (state.dictationSource === 'free') {
+    words = state.words.filter(word => state.dictationWords.has(word.id));
+  } else if (state.dictationSource === 'due') {
+    const due = new Set(dueWords().map(word => word.id));
+    words = state.words.filter(word => due.has(word.id));
+  } else {
+    words = state.words.filter(word => state.dictationDays.has(dayKey(word.learnedAt)));
+  }
   return words.slice().sort((a, b) => Number(a.learnedAt) - Number(b.learnedAt));
 }
 
@@ -1542,10 +1548,12 @@ function dictationSetupCard() {
   return `<div class="setup-card">
     <div class="dictation-row"><span>间隔时间</span><div class="stepper"><button type="button" data-action="dictation-interval" data-delta="-1" aria-label="减少间隔">−</button><b>${interval} 秒</b><button type="button" data-action="dictation-interval" data-delta="1" aria-label="增加间隔">＋</button></div></div>
     <div class="dictation-row dictation-lang-row"><span>报词语言</span><div class="source-tabs dictation-lang-tabs" role="group" aria-label="听写报词语言"><button class="source-tab ${state.dictationLang === 'en' ? 'active' : ''}" type="button" data-action="dictation-lang" data-lang="en" aria-pressed="${state.dictationLang === 'en'}">英文</button><button class="source-tab ${state.dictationLang === 'zh' ? 'active' : ''}" type="button" data-action="dictation-lang" data-lang="zh" aria-pressed="${state.dictationLang === 'zh'}">中文</button></div></div>
-    <div class="source-tabs" role="group" aria-label="听写选词方式"><button class="source-tab ${source === 'day' ? 'active' : ''}" type="button" data-action="dictation-source" data-source="day" aria-pressed="${source === 'day'}">按学习日期</button><button class="source-tab ${source === 'free' ? 'active' : ''}" type="button" data-action="dictation-source" data-source="free" aria-pressed="${source === 'free'}">自由选择</button></div>
+    <div class="source-tabs" role="group" aria-label="听写选词方式"><button class="source-tab ${source === 'day' ? 'active' : ''}" type="button" data-action="dictation-source" data-source="day" aria-pressed="${source === 'day'}">按学习日期</button><button class="source-tab ${source === 'due' ? 'active' : ''}" type="button" data-action="dictation-source" data-source="due" aria-pressed="${source === 'due'}">按到期单词</button><button class="source-tab ${source === 'free' ? 'active' : ''}" type="button" data-action="dictation-source" data-source="free" aria-pressed="${source === 'free'}">自由选择</button></div>
     ${source === 'day'
       ? `<div class="day-grid">${dayChips || '<p class="setup-empty">词库里还没有单词。</p>'}</div>`
-      : `<div class="picker-actions"><button class="text-button" type="button" data-action="dictation-select-all">全选</button><button class="text-button" type="button" data-action="dictation-clear">清空</button></div><div class="word-picker">${wordRows || '<p class="setup-empty">词库里还没有单词。</p>'}</div>`}
+      : source === 'due'
+        ? `<p class="setup-empty">按复习计划挑选当前到期的单词，共 <b>${picked.length}</b> 个。</p>`
+        : `<div class="picker-actions"><button class="text-button" type="button" data-action="dictation-select-all">全选</button><button class="text-button" type="button" data-action="dictation-clear">清空</button></div><div class="word-picker">${wordRows || '<p class="setup-empty">词库里还没有单词。</p>'}</div>`}
     <p class="picker-count">已选 <b>${picked.length}</b> 个单词</p>
     <button class="primary-button setup-start" type="button" data-action="dictation-start" ${picked.length ? '' : 'disabled'}>开始听写（${picked.length} 词）</button>
   </div>`;
@@ -1659,9 +1667,11 @@ function libraryView() {
   const due = dueWords().length;
   const filters = [['all', '全部'], ['due', `待复习 ${due}`], ['learning', '学习中'], ['familiar', '熟悉'], ['mastered', '熟练']];
   return `<section class="view">
-    <div class="section-heading"><div><p class="eyebrow">YOUR COLLECTION</p><h2>我的词库</h2><p>搜索、筛选与逐词查看</p></div><button class="text-button" data-action="route" data-route="scan">添加单词</button></div>
-    <label class="search-box"><svg><use href="#i-search"/></svg><input id="librarySearch" type="search" placeholder="搜索单词、释义或笔记" value="${escapeHtml(state.search)}" autocomplete="off"></label>
-    <div class="filter-row">${filters.map(([key, label]) => `<button class="filter-chip ${state.libraryFilter === key ? 'active' : ''}" data-action="filter" data-filter="${key}">${label}</button>`).join('')}</div>
+    <div class="library-top">
+      <div class="section-heading"><div><p class="eyebrow">YOUR COLLECTION</p><h2>我的词库</h2><p>搜索、筛选与逐词查看</p></div><button class="text-button" data-action="route" data-route="scan">添加单词</button></div>
+      <label class="search-box"><svg><use href="#i-search"/></svg><input id="librarySearch" type="search" placeholder="搜索单词、释义或笔记" value="${escapeHtml(state.search)}" autocomplete="off"></label>
+      <div class="filter-row">${filters.map(([key, label]) => `<button class="filter-chip ${state.libraryFilter === key ? 'active' : ''}" data-action="filter" data-filter="${key}">${label}</button>`).join('')}</div>
+    </div>
     <div class="library-meta"><span>${words.length} 个结果</span><span>本地自动保存</span></div>
     <div class="card word-list">${words.length ? words.map(wordRow).join('') : `<div class="empty-state" style="border:0"><div class="empty-icon"><svg><use href="#i-search"/></svg></div><h3>没有找到单词</h3><p>换个关键词，或去添加一个新单词。</p><button class="primary-button" data-action="route" data-route="scan">添加单词</button></div>`}</div>
   </section>`;
@@ -4061,7 +4071,8 @@ main.addEventListener('click', event => {
       render();
     }
   } else if (action === 'dictation-source') {
-    state.dictationSource = button.dataset.source === 'free' ? 'free' : 'day';
+    const next = button.dataset.source;
+    state.dictationSource = next === 'free' || next === 'due' ? next : 'day';
     render();
   } else if (action === 'dictation-day') {
     const key = button.dataset.day;
@@ -4291,6 +4302,26 @@ document.getElementById('voiceBody').addEventListener('change', event => {
 });
 document.querySelector('[data-close-ai]').addEventListener('click', closeAiModal);
 document.getElementById('aiModal').addEventListener('click', event => { if (event.target.id === 'aiModal') closeAiModal(); });
+
+function syncKeyboardInset() {
+  const viewport = window.visualViewport;
+  const raw = viewport ? Math.max(0, Math.round(window.innerHeight - viewport.height)) : 0;
+  const inset = raw > 60 ? raw : 0;
+  document.documentElement.style.setProperty('--kb-inset', inset + 'px');
+}
+
+if (window.visualViewport) {
+  window.visualViewport.addEventListener('resize', syncKeyboardInset);
+  window.visualViewport.addEventListener('scroll', syncKeyboardInset);
+}
+window.addEventListener('resize', syncKeyboardInset);
+document.addEventListener('focusin', event => {
+  const field = event.target;
+  if (!(field instanceof HTMLElement) || !field.matches('input, textarea, select')) return;
+  if (!field.closest('.sheet-modal')) return;
+  setTimeout(() => field.scrollIntoView({ block: 'center', behavior: 'smooth' }), 260);
+});
+syncKeyboardInset();
 document.getElementById('aiSave').addEventListener('click', saveAiFromForm);
 document.getElementById('aiPreset').addEventListener('click', applyTokenPlanPreset);
 document.getElementById('aiProvider').addEventListener('change', event => applyProviderPreset(event.target.value));
@@ -4380,5 +4411,5 @@ document.addEventListener('visibilitychange', () => {
   }
 });
 if ('serviceWorker' in navigator && location.protocol !== 'file:') {
-  window.addEventListener('load', () => navigator.serviceWorker.register('./sw.js?v=73').catch(error => console.warn('Service Worker 注册失败', error)));
+  window.addEventListener('load', () => navigator.serviceWorker.register('./sw.js?v=74').catch(error => console.warn('Service Worker 注册失败', error)));
 }
