@@ -47,6 +47,13 @@ const state = {
   lastRenderedRoute: null,
   ai: null,
   ocrSource: '',
+  voiceLang: 'en',
+  voiceRecording: false,
+  voiceEngine: 'auto',
+  voiceStatus: '',
+  voiceRecorder: null,
+  voiceRecognizer: null,
+  voiceChunks: [],
   viewEnterTimer: null,
   reviewMode: 'en',
   calendarMonth: new Date(new Date().getFullYear(), new Date().getMonth(), 1),
@@ -379,6 +386,7 @@ function switchAccount(id, { save = true } = {}) {
 
 function openAiModal() {
   const settings = state.ai || defaultAiSettings();
+  document.getElementById('aiProvider').value = settings.provider === 'deepseek' ? 'deepseek' : 'dashscope';
   document.getElementById('aiKeyInput').value = settings.key;
   document.getElementById('aiKeyMask').textContent = maskApiKey(settings.key);
   document.getElementById('aiBaseUrl').value = settings.baseUrl;
@@ -389,6 +397,8 @@ function openAiModal() {
   document.getElementById('aiOcrToggle').checked = Boolean(settings.enabled.ocr);
   document.getElementById('aiExamplesToggle').checked = Boolean(settings.enabled.examples);
   document.getElementById('aiTtsToggle').checked = Boolean(settings.enabled.tts);
+  document.getElementById('aiAsrToggle').checked = Boolean(settings.enabled.asr);
+  document.getElementById('aiAsrModel').value = settings.asrModel;
   document.getElementById('aiModal').hidden = false;
   document.body.style.overflow = 'hidden';
 }
@@ -401,20 +411,50 @@ function closeAiModal() {
 function saveAiFromForm() {
   const settings = {
     key: document.getElementById('aiKeyInput').value.trim(),
+    provider: document.getElementById('aiProvider').value === 'deepseek' ? 'deepseek' : 'dashscope',
     baseUrl: document.getElementById('aiBaseUrl').value.trim() || AI_DEFAULTS.baseUrl,
     ocrModel: document.getElementById('aiOcrModel').value.trim() || AI_DEFAULTS.ocrModel,
     textModel: document.getElementById('aiTextModel').value.trim() || AI_DEFAULTS.textModel,
     ttsModel: document.getElementById('aiTtsModel').value.trim() || AI_DEFAULTS.ttsModel,
     voice: document.getElementById('aiVoice').value.trim() || AI_DEFAULTS.voice,
+    asrModel: document.getElementById('aiAsrModel').value.trim() || AI_DEFAULTS.asrModel,
     enabled: {
       ocr: document.getElementById('aiOcrToggle').checked,
       examples: document.getElementById('aiExamplesToggle').checked,
       tts: document.getElementById('aiTtsToggle').checked,
+      asr: document.getElementById('aiAsrToggle').checked,
     },
   };
   persistAiSettings(settings);
   document.getElementById('aiKeyMask').textContent = maskApiKey(settings.key);
   showToast('AI 设置已保存');
+}
+
+function applyProviderPreset(provider) {
+  const deepseek = provider === 'deepseek';
+  document.getElementById('aiBaseUrl').value = deepseek ? 'https://api.deepseek.com' : AI_DEFAULTS.baseUrl;
+  document.getElementById('aiTextModel').value = deepseek ? 'deepseek-flash' : AI_DEFAULTS.textModel;
+  document.getElementById('aiOcrModel').value = deepseek ? 'deepseek-flash' : AI_DEFAULTS.ocrModel;
+  document.getElementById('aiTtsModel').value = deepseek ? 'deepseek-tts' : AI_DEFAULTS.ttsModel;
+  document.getElementById('aiVoice').value = deepseek ? 'stella' : AI_DEFAULTS.voice;
+  document.getElementById('aiAsrModel').value = deepseek ? 'deepseek-asr' : AI_DEFAULTS.asrModel;
+  const hint = document.getElementById('aiPlanHint');
+  if (hint) {
+    hint.hidden = !deepseek;
+    if (deepseek) hint.textContent = 'DeepSeek：deepseek-flash 负责例句与识图；朗读走 /v1/tools/tts（stella / tide，wav）；语音识别走 /v1/tools/asr（16k WAV，≤120 秒）。';
+  }
+}
+
+function applyTokenPlanPreset() {
+  document.getElementById('aiProvider').value = 'dashscope';
+  document.getElementById('aiBaseUrl').value = 'https://token-plan.cn-beijing.maas.aliyuncs.com';
+  document.getElementById('aiTextModel').value = 'qwen3.8-flash';
+  document.getElementById('aiOcrModel').value = 'qwen3.8-flash';
+  document.getElementById('aiAsrModel').value = 'qwen-audio-3.0-asr-flash';
+  document.getElementById('aiTtsToggle').checked = false;
+  const hint = document.getElementById('aiPlanHint');
+  if (hint) hint.hidden = false;
+  showToast('已填入 Token Plan 预设，请保存');
 }
 
 async function testAiConnection() {
@@ -423,11 +463,13 @@ async function testAiConnection() {
     showToast('请先填写 API Key');
     return;
   }
+  const provider = document.getElementById('aiProvider').value === 'deepseek' ? 'deepseek' : 'dashscope';
   const base = (document.getElementById('aiBaseUrl').value.trim() || AI_DEFAULTS.baseUrl).replace(/\/+$/, '');
   const model = document.getElementById('aiTextModel').value.trim() || AI_DEFAULTS.textModel;
+  const chatPath = provider === 'deepseek' ? '/v1/chat/completions' : '/compatible-mode/v1/chat/completions';
   showToast('正在测试连接…');
   try {
-    const response = await fetch(base + '/compatible-mode/v1/chat/completions', {
+    const response = await fetch(base + chatPath, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + key },
       body: JSON.stringify({ model, messages: [{ role: 'user', content: '回复 OK' }], max_tokens: 8 }),
@@ -1682,6 +1724,11 @@ function scanView() {
       ${state.cameraStream ? `<button class="primary-button" data-action="capture"><svg><use href="#i-camera"/></svg>拍摄识别</button>` : `<button class="primary-button" data-action="camera"><svg><use href="#i-camera"/></svg>开启相机</button>`}
       <button class="ghost-button" data-action="upload"><svg><use href="#i-upload"/></svg>相册上传</button>
     </div>
+    <section class="card voice-card">
+      <div class="voice-head"><h3>语音导入</h3><label class="voice-lang">识别语言<select id="voiceLang"><option value="en" ${state.voiceLang === 'en' ? 'selected' : ''}>英文</option><option value="zh" ${state.voiceLang === 'zh' ? 'selected' : ''}>中文</option></select></label></div>
+      <button class="secondary-button full-width${state.voiceRecording ? ' voice-recording' : ''}" type="button" data-action="voice-toggle">${state.voiceRecording ? '停止并识别' : '开始录音识别'}</button>
+      <p class="field-hint">${escapeHtml(state.voiceStatus || '读出单词、短语或句子，识别后自动填入下方校对框。有 Key 时优先 AI 识别，失败自动切换系统语音识别。')}</p>
+    </section>
     <button class="text-button" data-action="sample" style="justify-self:center">没有文案？试用识别示例</button>
     ${state.ocrBusy ? `<div class="scan-status"><span class="spinner"></span><span>${escapeHtml(state.ocrStatus || '正在识别英文，请稍候…')}</span></div>` : state.ocrStatus ? `<div class="scan-status">${escapeHtml(state.ocrStatus)}</div>` : ''}
     ${state.ocrWords.length ? `<section class="card scan-result-card"><div class="ocr-result-head"><h3>识别结果 · ${state.ocrSource === 'ai' ? 'AI 识图' : '本地识别'}</h3><span>已选 ${state.selectedWords.size} 个</span></div><label class="ocr-edit"><span>可修改识别结果（逗号分隔）</span><textarea id="ocrText" rows="3">${escapeHtml(state.ocrWords.join(', '))}</textarea></label><div class="word-chips">${chips}</div><div class="result-actions"><button class="ghost-button" data-action="select-all">全选新词</button><button class="primary-button" data-action="add-selected" ${state.selectedWords.size ? '' : 'disabled'}>加入词库 (${state.selectedWords.size})</button></div></section>` : ''}
@@ -2419,12 +2466,14 @@ function speakChinese(text) {
 }
 
 const AI_DEFAULTS = {
+  provider: 'dashscope',
   baseUrl: 'https://dashscope.aliyuncs.com',
   ocrModel: 'qwen-vl-ocr',
   textModel: 'qwen-flash',
   ttsModel: 'qwen-audio-3.1-tts-flash',
   voice: 'longanhuan_v3.1',
-  enabled: { ocr: true, examples: false, tts: false },
+  asrModel: 'qwen-audio-3.0-asr-flash',
+  enabled: { ocr: true, examples: false, tts: false, asr: true },
 };
 
 function defaultAiSettings() {
@@ -2438,11 +2487,13 @@ function loadAiSettings() {
     const parsed = raw ? JSON.parse(raw) : null;
     if (parsed && typeof parsed === 'object') {
       settings.key = String(parsed.key || '');
+      settings.provider = parsed.provider === 'deepseek' ? 'deepseek' : 'dashscope';
       settings.baseUrl = String(parsed.baseUrl || settings.baseUrl);
       settings.ocrModel = String(parsed.ocrModel || settings.ocrModel);
       settings.textModel = String(parsed.textModel || settings.textModel);
       settings.ttsModel = String(parsed.ttsModel || settings.ttsModel);
       settings.voice = String(parsed.voice || settings.voice);
+      settings.asrModel = String(parsed.asrModel || settings.asrModel);
       settings.enabled = { ...settings.enabled, ...(parsed.enabled || {}) };
     }
   } catch (error) {
@@ -2475,6 +2526,57 @@ function maskApiKey(key) {
 function aiEndpoint(path) {
   const base = String(state.ai?.baseUrl || AI_DEFAULTS.baseUrl).replace(/\/+$/, '');
   return base + path;
+}
+
+function aiProvider() {
+  return state.ai?.provider === 'deepseek' ? 'deepseek' : 'dashscope';
+}
+
+function aiChatPath(provider = aiProvider()) {
+  return provider === 'deepseek' ? '/v1/chat/completions' : '/compatible-mode/v1/chat/completions';
+}
+
+function aiChatRequest(payload, timeout = 20000, provider = aiProvider()) {
+  return aiFetch(aiChatPath(provider), payload, timeout);
+}
+
+function dataUrlToBlob(dataUrl) {
+  const match = /^data:([^;,]+)?(;base64)?,/.exec(dataUrl || '');
+  const mime = match?.[1] || 'application/octet-stream';
+  const body = String(dataUrl || '').split(',').slice(1).join(',');
+  const binary = match?.[2] ? atob(body) : decodeURIComponent(body);
+  const bytes = new Uint8Array(binary.length);
+  for (let i = 0; i < binary.length; i += 1) bytes[i] = binary.charCodeAt(i);
+  return new Blob([bytes], { type: mime });
+}
+
+function cleanOcrMarkers(text) {
+  return String(text || '')
+    .replace(/\[\[[^\]]*\]\]/g, ' ')
+    .replace(/[［］]/g, ' ')
+    .replace(/[^\x20-\x7E\u4e00-\u9fff\n]/g, ' ')
+}
+
+async function deepseekToolsOcr(dataUrl) {
+  const form = new FormData();
+  form.append('purpose', 'text_recognition');
+  form.append('file', dataUrlToBlob(dataUrl), 'wordlist.jpg');
+  const response = await fetch(aiEndpoint('/v1/tools/ocr'), {
+    method: 'POST',
+    headers: { Authorization: 'Bearer ' + state.ai.key },
+    body: form,
+    signal: AbortSignal.timeout(60000),
+  });
+  if (!response.ok) throw new Error('tools-ocr-' + response.status);
+  const data = await response.json();
+  if (data?.error) throw new Error('tools-ocr-error');
+  const pages = Array.isArray(data?.pages) ? data.pages : [];
+  const cleaned = cleanOcrMarkers(pages.map(page => String(page?.text || '')).join('\n'));
+  const tokens = cleaned
+    .split(/\n+| {2,}|[,，;；]/)
+    .map(token => token.trim())
+    .filter(Boolean);
+  return tokens.join(', ');
 }
 
 function aiFetch(path, body, timeout = 20000) {
@@ -2554,7 +2656,7 @@ async function generateAiExample(id) {
   }
   showToast('正在用 AI 生成例句…');
   try {
-    const response = await aiFetch('/compatible-mode/v1/chat/completions', {
+    const response = await aiChatRequest({
       model: state.ai.textModel,
       messages: [
         { role: 'system', content: 'You write one simple English example sentence for a 9-year-old Chinese learner. Reply with JSON only, no markdown: {"en":"sentence","zh":"Chinese translation"}' },
@@ -2598,11 +2700,36 @@ function shrinkForAi(dataUrl) {
   });
 }
 
-const AI_OCR_PROMPT = 'This is a photo of a textbook word list. Extract every English word, phrase and short sentence in natural reading order. Ignore Chinese text, page numbers, titles and watermark text. Output ONLY a comma-separated list, one item per comma, no explanations, no bullets, no numbering.';
+const AI_OCR_PROMPT = 'This is a photo of a textbook word list. Extract every English word, phrase and short sentence in natural reading order. Keep multi-word phrases intact: for example "play basketball" and "fly a kite" must each stay as ONE item, never split into separate words. Ignore Chinese text, page numbers, titles and watermark text. Output ONLY a comma-separated list, one item per comma, no explanations, no bullets, no numbering.';
 
 async function aiOcrExtract(imageData) {
   const dataUrl = await shrinkForAi(imageData);
-  const response = await aiFetch('/compatible-mode/v1/chat/completions', {
+  const provider = aiProvider();
+  if (provider === 'deepseek') {
+    try {
+      const response = await aiChatRequest({
+        model: state.ai.ocrModel,
+        messages: [{
+          role: 'user',
+          content: [
+            { type: 'image_url', image_url: { url: dataUrl } },
+            { type: 'text', text: AI_OCR_PROMPT },
+          ],
+        }],
+        temperature: 0,
+        max_tokens: 1200,
+      }, 25000);
+      if (!response.ok) throw new Error('ocr-chat-' + response.status);
+      const data = await response.json();
+      const content = String(data?.choices?.[0]?.message?.content || '');
+      if (content.trim()) return content;
+      throw new Error('ocr-empty');
+    } catch (error) {
+      console.warn('DeepSeek 识图失败，尝试工具 OCR', String(error?.message || error).slice(0, 60));
+      return deepseekToolsOcr(dataUrl);
+    }
+  }
+  const response = await aiFetch(aiChatPath(provider), {
     model: state.ai.ocrModel,
     messages: [{
       role: 'user',
@@ -2623,7 +2750,8 @@ let pronunciationBlobUrl = '';
 
 async function speakWithAi(text, sequence) {
   const settings = state.ai;
-  const cacheKey = 'tts:v1:' + settings.ttsModel + '|' + settings.voice + '|' + text.toLowerCase();
+  const provider = aiProvider();
+  const cacheKey = 'tts:v2:' + provider + '|' + settings.ttsModel + '|' + settings.voice + '|' + text.toLowerCase();
   const cacheUrl = 'https://ai-tts.wordmark.invalid/v1/' + encodeURIComponent(cacheKey);
   let cache = null;
   try { if ('caches' in window) cache = await caches.open(AI_TTS_CACHE); } catch (error) { cache = null; }
@@ -2636,24 +2764,36 @@ async function speakWithAi(text, sequence) {
     } catch (error) { blobUrl = ''; }
   }
   if (!blobUrl) {
-    const response = await aiFetch('/api/v1/services/audio/tts/SpeechSynthesizer', {
-      model: settings.ttsModel,
-      input: { text: text.slice(0, 300), voice: settings.voice, format: 'mp3', sample_rate: 24000 },
-    }, 8000);
-    if (!response.ok) return false;
-    const data = await response.json();
-    const audioUrl = String(data?.output?.audio?.url || '');
-    if (!audioUrl) return false;
-    try {
-      const audioResponse = await fetch(audioUrl, { signal: AbortSignal.timeout(8000) });
-      if (!audioResponse.ok) throw new Error('audio-' + audioResponse.status);
-      const blob = await audioResponse.blob();
+    if (provider === 'deepseek') {
+      const voice = ['stella', 'tide'].includes(settings.voice) ? settings.voice : 'stella';
+      const response = await aiFetch('/v1/tools/tts', { text: text.slice(0, 300), voice_id: voice, format: 'wav' }, 8000);
+      if (!response.ok) return false;
+      const blob = await response.blob();
+      if (!blob.size) return false;
       if (cache) {
-        try { await cache.put(cacheUrl, new Response(blob, { headers: { 'Content-Type': blob.type || 'audio/mpeg' } })); } catch (error) {}
+        try { await cache.put(cacheUrl, new Response(blob, { headers: { 'Content-Type': blob.type || 'audio/wav' } })); } catch (error) {}
       }
       blobUrl = URL.createObjectURL(blob);
-    } catch (error) {
-      directUrl = audioUrl;
+    } else {
+      const response = await aiFetch('/api/v1/services/audio/tts/SpeechSynthesizer', {
+        model: settings.ttsModel,
+        input: { text: text.slice(0, 300), voice: settings.voice, format: 'mp3', sample_rate: 24000 },
+      }, 8000);
+      if (!response.ok) return false;
+      const data = await response.json();
+      const audioUrl = String(data?.output?.audio?.url || '');
+      if (!audioUrl) return false;
+      try {
+        const audioResponse = await fetch(audioUrl, { signal: AbortSignal.timeout(8000) });
+        if (!audioResponse.ok) throw new Error('audio-' + audioResponse.status);
+        const blob = await audioResponse.blob();
+        if (cache) {
+          try { await cache.put(cacheUrl, new Response(blob, { headers: { 'Content-Type': blob.type || 'audio/mpeg' } })); } catch (error) {}
+        }
+        blobUrl = URL.createObjectURL(blob);
+      } catch (error) {
+        directUrl = audioUrl;
+      }
     }
   }
   if (sequence !== pronunciationSequence) {
@@ -2804,6 +2944,220 @@ function loadScript(src) {
     script.onerror = reject;
     document.head.appendChild(script);
   });
+}
+
+function voiceLanguage() {
+  return state.voiceLang === 'zh' ? 'zh-CN' : 'en-US';
+}
+
+function finishVoiceText(text) {
+  const parsed = parsePasteWords(text, { filterExisting: false });
+  if (!parsed.words.length) {
+    state.voiceStatus = '没有识别到英文内容，请靠近麦克风再说一次';
+    state.voiceRecording = false;
+    render();
+    return;
+  }
+  state.ocrWords = parsed.words;
+  state.ocrSource = 'voice';
+  state.ocrStatus = `语音识别到 ${parsed.words.length} 个词，可在下方修改后导入。`;
+  state.voiceStatus = '';
+  state.voiceRecording = false;
+  render();
+}
+
+function stopVoiceInput() {
+  if (state.voiceRecorder && state.voiceRecorder.state !== 'inactive') {
+    try { state.voiceRecorder.stop(); } catch (error) {}
+  }
+  if (state.voiceRecognizer) {
+    try { state.voiceRecognizer.stop(); } catch (error) {}
+    state.voiceRecognizer = null;
+  }
+  state.voiceRecording = false;
+  render();
+}
+
+async function blobToWav16k(blob) {
+  const arrayBuffer = await blob.arrayBuffer();
+  const AudioCtx = window.AudioContext || window.webkitAudioContext;
+  const ctx = new AudioCtx();
+  const decoded = await ctx.decodeAudioData(arrayBuffer.slice(0));
+  ctx.close().catch(() => {});
+  const rate = 16000;
+  const offline = new OfflineAudioContext(1, Math.max(1, Math.ceil(decoded.duration * rate)), rate);
+  const source = offline.createBufferSource();
+  source.buffer = decoded;
+  source.connect(offline.destination);
+  source.start();
+  const rendered = await offline.startRendering();
+  const samples = rendered.getChannelData(0);
+  const buffer = new ArrayBuffer(44 + samples.length * 2);
+  const view = new DataView(buffer);
+  const writeText = (offset, text) => { for (let i = 0; i < text.length; i += 1) view.setUint8(offset + i, text.charCodeAt(i)); };
+  writeText(0, 'RIFF');
+  view.setUint32(4, 36 + samples.length * 2, true);
+  writeText(8, 'WAVE');
+  writeText(12, 'fmt ');
+  view.setUint32(16, 16, true);
+  view.setUint16(20, 1, true);
+  view.setUint16(22, 1, true);
+  view.setUint32(24, rate, true);
+  view.setUint32(28, rate * 2, true);
+  view.setUint16(32, 2, true);
+  view.setUint16(34, 16, true);
+  writeText(36, 'data');
+  view.setUint32(40, samples.length * 2, true);
+  let offset = 44;
+  for (let i = 0; i < samples.length; i += 1, offset += 2) {
+    const sample = Math.max(-1, Math.min(1, samples[i]));
+    view.setInt16(offset, sample < 0 ? sample * 0x8000 : sample * 0x7fff, true);
+  }
+  return new Blob([buffer], { type: 'audio/wav' });
+}
+
+function blobToDataUrl(blob) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(String(reader.result || ''));
+    reader.onerror = () => reject(new Error('read-failed'));
+    reader.readAsDataURL(blob);
+  });
+}
+
+async function processVoiceBlob(blob) {
+  if (!aiReady('asr')) {
+    startSystemRecognition(true);
+    return;
+  }
+  state.voiceStatus = '正在用 AI 转写…';
+  render();
+  try {
+    const wav = await blobToWav16k(blob);
+    let text = '';
+    if (aiProvider() === 'deepseek') {
+      const form = new FormData();
+      form.append('file', wav, 'speech.wav');
+      const response = await fetch(aiEndpoint('/v1/tools/asr'), {
+        method: 'POST',
+        headers: { Authorization: 'Bearer ' + state.ai.key },
+        body: form,
+        signal: AbortSignal.timeout(30000),
+      });
+      if (!response.ok) throw new Error('asr-http-' + response.status);
+      const data = await response.json();
+      text = String(data?.text || '');
+    } else {
+      const dataUrl = await blobToDataUrl(wav);
+      const response = await aiFetch('/api/v1/services/aigc/multimodal-generation/generation', {
+        model: state.ai.asrModel,
+        input: { messages: [{ role: 'user', content: [{ type: 'input_audio', input_audio: { data: dataUrl } }] }] },
+        parameters: { format: 'wav', sample_rate: 16000 },
+      }, 20000);
+      if (!response.ok) throw new Error('asr-http-' + response.status);
+      const data = await response.json();
+      text = String(data?.sentence?.text || data?.output?.sentence?.text || '');
+    }
+    if (!text.trim()) throw new Error('asr-empty');
+    finishVoiceText(text);
+  } catch (error) {
+    console.warn('AI 语音识别失败', String(error?.message || error).slice(0, 80));
+    state.voiceEngine = 'system';
+    showToast('AI 语音识别不可用（或跨域受限），已切换系统识别，请再说一次');
+    startSystemRecognition(true);
+  }
+}
+
+function startSystemRecognition(auto) {
+  const Recognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+  if (!Recognition) {
+    state.voiceRecording = false;
+    state.voiceStatus = '当前浏览器不支持语音识别：请使用 Chrome 手机版，或在「AI 设置」配置可跨域的识别接口。';
+    render();
+    return;
+  }
+  try {
+    const recognizer = new Recognition();
+    recognizer.lang = voiceLanguage();
+    recognizer.interimResults = false;
+    recognizer.continuous = false;
+    recognizer.maxAlternatives = 1;
+    recognizer.onresult = event => {
+      const text = Array.from(event.results || []).map(result => result[0]?.transcript || '').join(' ');
+      finishVoiceText(text);
+    };
+    recognizer.onerror = event => {
+      state.voiceRecording = false;
+      state.voiceStatus = '语音识别失败：' + (event.error || 'unknown');
+      render();
+    };
+    recognizer.onend = () => {
+      state.voiceRecognizer = null;
+      if (state.voiceRecording && !state.voiceStatus) state.voiceRecording = false;
+      render();
+    };
+    state.voiceRecognizer = recognizer;
+    state.voiceRecording = true;
+    state.voiceStatus = auto ? '没有听到内容或 AI 不可用，系统识别已启动，请再说一次…' : '请说话，说完再点一次结束…';
+    render();
+    recognizer.start();
+  } catch (error) {
+    state.voiceRecording = false;
+    state.voiceStatus = '语音识别启动失败：' + String(error?.message || '').slice(0, 40);
+    render();
+  }
+}
+
+async function startMediaRecording() {
+  if (!navigator.mediaDevices?.getUserMedia || !('MediaRecorder' in window)) {
+    startSystemRecognition(false);
+    return;
+  }
+  try {
+    const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+    const mime = ['audio/webm;codecs=opus', 'audio/webm', 'audio/mp4'].find(type => MediaRecorder.isTypeSupported(type)) || '';
+    const recorder = new MediaRecorder(stream, mime ? { mimeType: mime } : undefined);
+    const chunks = [];
+    recorder.ondataavailable = event => { if (event.data && event.data.size) chunks.push(event.data); };
+    recorder.onstop = () => {
+      stream.getTracks().forEach(track => track.stop());
+      state.voiceRecording = false;
+      if (!chunks.length) {
+        state.voiceStatus = '没有录到音频，请重试';
+        render();
+        return;
+      }
+      state.voiceChunks = chunks;
+      processVoiceBlob(new Blob(chunks, { type: recorder.mimeType || 'audio/webm' }));
+    };
+    state.voiceRecorder = recorder;
+    state.voiceRecording = true;
+    state.voiceStatus = '正在录音…再点一次结束并识别';
+    render();
+    recorder.start();
+    setTimeout(() => {
+      if (state.voiceRecorder === recorder && recorder.state === 'recording') {
+        try { recorder.stop(); } catch (error) {}
+      }
+    }, 30000);
+  } catch (error) {
+    state.voiceRecording = false;
+    state.voiceStatus = '无法使用麦克风：' + String(error?.message || '').slice(0, 40);
+    render();
+  }
+}
+
+function toggleVoiceInput() {
+  if (state.voiceRecording) {
+    stopVoiceInput();
+    return;
+  }
+  if (state.voiceEngine === 'system') {
+    startSystemRecognition(false);
+    return;
+  }
+  if (aiReady('asr')) startMediaRecording();
+  else startSystemRecognition(false);
 }
 
 async function runOCR(image) {
@@ -3510,6 +3864,7 @@ main.addEventListener('click', event => {
     state.ocrWords.filter(word => !existing.has(word)).forEach(word => state.selectedWords.add(word));
     render();
   } else if (action === 'add-selected') addSelectedWords();
+  else if (action === 'voice-toggle') toggleVoiceInput();
   else if (action === 'export') exportWords();
   else if (action === 'export-pdf') openExportModal();
   else if (action === 'export-pdf-confirm') exportTodayPdf();
@@ -3543,6 +3898,13 @@ main.addEventListener('keydown', event => {
   if ((event.key === 'Enter' || event.key === ' ') && event.target.classList.contains('flashcard')) {
     event.preventDefault();
     event.target.click();
+  }
+});
+
+main.addEventListener('change', event => {
+  if (event.target.id === 'voiceLang') {
+    state.voiceLang = event.target.value === 'zh' ? 'zh' : 'en';
+    render();
   }
 });
 
@@ -3638,6 +4000,8 @@ document.getElementById('pdfReadyModal').addEventListener('click', event => { if
 document.querySelector('[data-close-ai]').addEventListener('click', closeAiModal);
 document.getElementById('aiModal').addEventListener('click', event => { if (event.target.id === 'aiModal') closeAiModal(); });
 document.getElementById('aiSave').addEventListener('click', saveAiFromForm);
+document.getElementById('aiPreset').addEventListener('click', applyTokenPlanPreset);
+document.getElementById('aiProvider').addEventListener('change', event => applyProviderPreset(event.target.value));
 document.getElementById('aiTest').addEventListener('click', testAiConnection);
 document.getElementById('aiClear').addEventListener('click', clearAiKey);
 document.getElementById('aiKeyInput').addEventListener('input', () => { document.getElementById('aiKeyMask').textContent = maskApiKey(document.getElementById('aiKeyInput').value.trim()); });
@@ -3723,5 +4087,5 @@ document.addEventListener('visibilitychange', () => {
   }
 });
 if ('serviceWorker' in navigator && location.protocol !== 'file:') {
-  window.addEventListener('load', () => navigator.serviceWorker.register('./sw.js?v=65').catch(error => console.warn('Service Worker 注册失败', error)));
+  window.addEventListener('load', () => navigator.serviceWorker.register('./sw.js?v=67').catch(error => console.warn('Service Worker 注册失败', error)));
 }

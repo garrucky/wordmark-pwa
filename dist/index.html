@@ -8,7 +8,7 @@
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" href="icons/icon-192.png">
   <link rel="apple-touch-icon" href="icons/icon-192.png">
-  <link rel="stylesheet" href="styles.css?v=51">
+  <link rel="stylesheet" href="styles.css?v=52">
   <title>词刻 WordMark</title>
 </head>
 <body>
@@ -169,6 +169,7 @@
       </div>
       <p class="textbook-intro">API Key 只保存在本机浏览器，不会上传服务器，也不会写入导出的备份 JSON。</p>
       <div class="word-form ai-form">
+        <label>服务商<select id="aiProvider"><option value="dashscope">阿里云百炼</option><option value="deepseek">DeepSeek</option></select></label>
         <label>API Key<input id="aiKeyInput" type="password" autocomplete="off" placeholder="sk-..."></label>
         <p class="field-hint" id="aiKeyMask">未配置</p>
         <div class="form-row">
@@ -179,10 +180,14 @@
           <label>TTS 模型<input id="aiTtsModel" autocomplete="off"></label>
           <label>音色<input id="aiVoice" autocomplete="off"></label>
         </div>
+        <label>ASR 模型（语音识别）<input id="aiAsrModel" autocomplete="off"></label>
+        <button class="ghost-button full-width" type="button" id="aiPreset">Token Plan 预设（接口地址 + qwen3.8-flash + ASR）</button>
+        <p class="field-hint" id="aiPlanHint" hidden>Token Plan 专属域名不支持浏览器跨域，网页直连可能失败（语音可用系统识别兜底）；该套餐的 TTS 暂不可用，AI 朗读请保持关闭。</p>
         <label>接口地址<input id="aiBaseUrl" autocomplete="off"></label>
         <label class="ai-toggle"><input id="aiOcrToggle" type="checkbox" checked><span>AI 识图（扫描单词表）</span></label>
         <label class="ai-toggle"><input id="aiExamplesToggle" type="checkbox"><span>AI 例句（详情页手动生成）</span></label>
         <label class="ai-toggle"><input id="aiTtsToggle" type="checkbox"><span>AI 朗读（单词发音）</span></label>
+        <label class="ai-toggle"><input id="aiAsrToggle" type="checkbox" checked><span>AI 语音识别（录音转写）</span></label>
         <div class="ai-actions">
           <button class="ghost-button" type="button" id="aiTest">测试连接</button>
           <button class="primary-button" type="button" id="aiSave">保存</button>
@@ -215,6 +220,6 @@
   <script src="vendor/dictionary-zh.js?v=4"></script>
   <script src="vendor/syllables.js"></script>
   <script src="vendor/textbooks.js?v=1"></script>
-  <script src="app.js?v=59"></script>
+  <script src="app.js?v=61"></script>
 </body>
 </html>
