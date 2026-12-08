@@ -8248,6 +8248,19 @@ function speakWithBrowser(text, lang = 'en-US') {
 function speakChinese(text) {
   const value = String(text || '').trim();
   if (!value) return;
+  if (aiReady('tts')) {
+    stopPronunciation();
+    const sequence = pronunciationSequence;
+    const fallback = () => {
+      if (sequence !== pronunciationSequence) return;
+      stopPronunciation();
+      speakWithBrowser(value, 'zh-CN');
+    };
+    speakWithAi(value, sequence, 'zh')
+      .then(ok => { if (!ok) fallback(); })
+      .catch(fallback);
+    return;
+  }
   stopPronunciation();
   speakWithBrowser(value, 'zh-CN');
 }
@@ -8536,20 +8549,37 @@ async function aiOcrExtract(imageData) {
 }
 
 let pronunciationBlobUrl = '';
+const aiTtsMemory = new Map();
 
-async function speakWithAi(text, sequence) {
+function rememberAiTts(cacheKey, blobUrl) {
+  if (!cacheKey || !blobUrl) return;
+  aiTtsMemory.set(cacheKey, blobUrl);
+  if (aiTtsMemory.size > 120) aiTtsMemory.delete(aiTtsMemory.keys().next().value);
+}
+
+function isRememberedAiTts(blobUrl) {
+  if (!blobUrl) return false;
+  for (const value of aiTtsMemory.values()) if (value === blobUrl) return true;
+  return false;
+}
+
+async function speakWithAi(text, sequence, lang = 'en') {
   const settings = state.ai;
   const provider = aiProvider();
-  const cacheKey = 'tts:v2:' + provider + '|' + settings.ttsModel + '|' + settings.voice + '|' + text.toLowerCase();
+  const chinese = /^zh/i.test(String(lang || ''));
+  const cacheKey = 'tts:v2:' + provider + '|' + settings.ttsModel + '|' + settings.voice + '|' + (chinese ? 'zh|' : '') + text.toLowerCase();
   const cacheUrl = 'https://ai-tts.wordmark.invalid/v1/' + encodeURIComponent(cacheKey);
   let cache = null;
   try { if ('caches' in window) cache = await caches.open(AI_TTS_CACHE); } catch (error) { cache = null; }
-  let blobUrl = '';
+  let blobUrl = aiTtsMemory.get(cacheKey) || '';
   let directUrl = '';
-  if (cache) {
+  if (!blobUrl && cache) {
     try {
       const hit = await cache.match(cacheUrl);
-      if (hit) blobUrl = URL.createObjectURL(await hit.blob());
+      if (hit) {
+        blobUrl = URL.createObjectURL(await hit.blob());
+        rememberAiTts(cacheKey, blobUrl);
+      }
     } catch (error) { blobUrl = ''; }
   }
   if (!blobUrl) {
@@ -8563,6 +8593,7 @@ async function speakWithAi(text, sequence) {
         try { await cache.put(cacheUrl, new Response(blob, { headers: { 'Content-Type': blob.type || 'audio/wav' } })); } catch (error) {}
       }
       blobUrl = URL.createObjectURL(blob);
+      rememberAiTts(cacheKey, blobUrl);
     } else {
       const response = await aiFetch('/api/v1/services/audio/tts/SpeechSynthesizer', {
         model: settings.ttsModel,
@@ -8580,13 +8611,14 @@ async function speakWithAi(text, sequence) {
           try { await cache.put(cacheUrl, new Response(blob, { headers: { 'Content-Type': blob.type || 'audio/mpeg' } })); } catch (error) {}
         }
         blobUrl = URL.createObjectURL(blob);
+        rememberAiTts(cacheKey, blobUrl);
       } catch (error) {
         directUrl = audioUrl;
       }
     }
   }
   if (sequence !== pronunciationSequence) {
-    if (blobUrl) URL.revokeObjectURL(blobUrl);
+    if (blobUrl && !isRememberedAiTts(blobUrl)) URL.revokeObjectURL(blobUrl);
     return true;
   }
   if (!pronunciationAudio) pronunciationAudio = new Audio();
@@ -8594,7 +8626,7 @@ async function speakWithAi(text, sequence) {
   pronunciationAudio.src = blobUrl || directUrl;
   pronunciationAudio.onerror = null;
   if (blobUrl) {
-    if (pronunciationBlobUrl) URL.revokeObjectURL(pronunciationBlobUrl);
+    if (pronunciationBlobUrl && !isRememberedAiTts(pronunciationBlobUrl)) URL.revokeObjectURL(pronunciationBlobUrl);
     pronunciationBlobUrl = blobUrl;
   }
   try {
@@ -10146,7 +10178,7 @@ document.addEventListener('visibilitychange', () => {
   }
 });
 if ('serviceWorker' in navigator && location.protocol !== 'file:') {
-  window.addEventListener('load', () => navigator.serviceWorker.register('./sw.js?v=75').catch(error => console.warn('Service Worker 注册失败', error)));
+  window.addEventListener('load', () => navigator.serviceWorker.register('./sw.js?v=76').catch(error => console.warn('Service Worker 注册失败', error)));
 }
 
 </script>
