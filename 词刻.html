@@ -8754,7 +8754,7 @@ function normalizeSpeechEntry(raw) {
   return value;
 }
 
-const VOICE_SPLIT_PROMPT = 'You split a spoken English transcript into separate study entries. Marker: voice-split. Keep the original words exactly; never rewrite, correct, translate, add or remove words. Split by semantic boundaries into sentences, short phrases and words. Do not split inside contractions such as don\'t or let\'s, abbreviations such as U.S., or decimals such as 3.14. Use natural English capitalization: capitalize the first letter of each sentence, keep I and proper nouns capitalized, and keep standalone words or phrases lowercase. Reply with JSON only, no markdown: {"entries":["...","..."]}';
+const VOICE_SPLIT_PROMPT = 'You split a spoken English transcript into separate study entries. Marker: voice-split. Keep the original words exactly; never rewrite, correct, translate, add or remove words. Split by semantic boundaries. Classify every entry as "sentence" (a complete clause with subject and verb), "phrase" or "word"; imperative expressions such as don\'t be afraid or let\'s go are phrases. Do not split inside contractions such as don\'t or let\'s, abbreviations such as U.S., or decimals such as 3.14. Capitalization: sentences start with a capital letter; words and phrases start lowercase; always capitalize I and proper nouns. Reply with JSON only, no markdown: {"entries":[{"text":"...","kind":"sentence"}]}';
 
 async function aiSplitVoiceText(text) {
   if (!state.ai?.key || state.ai.voiceSplit === false) return null;
@@ -8782,12 +8782,32 @@ async function aiSplitVoiceText(text) {
     }
     const list = Array.isArray(parsed?.entries) ? parsed.entries : null;
     if (!list || !list.length) return null;
-    const entries = [];
+    const items = [];
     for (const item of list) {
-      const entry = normalizeSpeechEntry(typeof item === 'string' ? item : '');
-      if (entry) entries.push(entry);
+      let rawText = '';
+      let kind = '';
+      if (typeof item === 'string') {
+        rawText = item;
+      } else if (item && typeof item.text === 'string') {
+        rawText = item.text;
+        if (['sentence', 'phrase', 'word'].includes(item.kind)) kind = item.kind;
+      }
+      const entry = normalizeSpeechEntry(rawText);
+      if (entry) items.push({ entry, kind });
     }
-    if (!entries.length) return null;
+    if (!items.length) return null;
+    const entries = items.map(({ entry, kind }) => {
+      let value = entry;
+      const first = /[A-Za-z]/.exec(value);
+      if (first) {
+        const index = first.index;
+        const letter = kind === 'sentence'
+          ? value[index].toUpperCase()
+          : (kind === 'word' || kind === 'phrase' ? value[index].toLowerCase() : value[index]);
+        value = value.slice(0, index) + letter + value.slice(index + 1);
+      }
+      return value.replace(/(^|\s)i(?=\s|$)/g, '$1I');
+    });
     const squash = value => String(value || '').toLowerCase().replace(/[‘’]/g, "'").replace(/[^a-z0-9']/g, '');
     if (squash(entries.join('')) !== squash(text)) return null;
     return entries;
@@ -10087,7 +10107,7 @@ document.addEventListener('visibilitychange', () => {
   }
 });
 if ('serviceWorker' in navigator && location.protocol !== 'file:') {
-  window.addEventListener('load', () => navigator.serviceWorker.register('./sw.js?v=72').catch(error => console.warn('Service Worker 注册失败', error)));
+  window.addEventListener('load', () => navigator.serviceWorker.register('./sw.js?v=73').catch(error => console.warn('Service Worker 注册失败', error)));
 }
 
 </script>
