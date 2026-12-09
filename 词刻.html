@@ -954,6 +954,104 @@ body.review-summary-active { height: auto; min-height: 100vh; overflow: visible;
   *, *::before, *::after { scroll-behavior: auto !important; animation-duration: .01ms !important; transition-duration: .01ms !important; }
 }
 
+/* ---------- 语文模块 ---------- */
+.cn-entry {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  padding: 14px 16px;
+  border: 1px solid hsl(var(--paper-200));
+  border-radius: var(--radius-md);
+  background: hsl(var(--white));
+  box-shadow: var(--shadow-sm);
+  text-align: left;
+}
+.cn-entry:active { background: hsl(var(--paper-50)); }
+.cn-entry-icon { display: grid; flex: none; place-items: center; width: 38px; height: 38px; border-radius: 12px; color: hsl(var(--teal-700)); background: hsl(var(--teal-100)); }
+.cn-entry-icon svg { width: 20px; height: 20px; }
+.cn-entry-copy { display: flex; flex: 1; flex-direction: column; gap: 2px; min-width: 0; }
+.cn-entry-copy strong { font-size: 14px; letter-spacing: -.02em; }
+.cn-entry-copy small { color: hsl(var(--ink-400)); font-size: 11px; }
+.cn-entry .row-arrow { width: 14px; height: 14px; color: hsl(var(--ink-400)); }
+
+.cn-summary { padding: 15px 16px; border: 1px solid hsl(var(--paper-200)); border-radius: var(--radius-md); background: hsl(var(--white)); box-shadow: var(--shadow-sm); }
+.cn-summary-top { display: flex; align-items: baseline; gap: 8px; margin-bottom: 10px; }
+.cn-summary-top strong { font-size: 26px; line-height: 1; letter-spacing: -.03em; color: hsl(var(--teal-700)); }
+.cn-summary-top span { color: hsl(var(--ink-500)); font-size: 12px; }
+.cn-summary-meta { display: flex; flex-wrap: wrap; gap: 6px 14px; margin-top: 10px; color: hsl(var(--ink-500)); font-size: 11px; font-variant-numeric: tabular-nums; }
+
+.cn-unit-row button { flex-basis: 86px; position: relative; }
+.cn-unit-row button small { display: block; max-width: 100%; margin-top: 1px; overflow: hidden; color: inherit; font-size: 9px; text-overflow: ellipsis; white-space: nowrap; }
+.cn-unit-done { position: absolute; top: 4px; right: 6px; color: hsl(var(--teal-600)); font-size: 10px; font-style: normal; font-weight: 800; }
+.cn-unit-row button.active .cn-unit-done { color: hsl(var(--white)); }
+
+.cn-unit-title h3 { margin: 0; font-size: 16px; letter-spacing: -.02em; }
+.cn-unit-title p { margin: 4px 0 0; color: hsl(var(--ink-500)); font-size: 11px; }
+
+.cn-tabs { grid-template-columns: repeat(3, 1fr); }
+.cn-tabs button { display: flex; align-items: center; justify-content: center; gap: 5px; }
+.cn-tabs small { color: hsl(var(--ink-400)); font-size: 10px; font-weight: 600; }
+.cn-tabs button.active small { color: hsl(var(--teal-600)); }
+
+.cn-card { padding: 16px; border: 1px solid hsl(var(--paper-200)); border-radius: var(--radius-md); background: hsl(var(--white)); box-shadow: var(--shadow-sm); }
+.cn-card.is-done { border-color: hsl(var(--teal-600) / .35); background: linear-gradient(180deg, hsl(var(--teal-50)), hsl(var(--white) 40%)); }
+.cn-card-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; }
+.cn-card-head h3 { margin: 2px 0 0; font-size: 18px; letter-spacing: -.01em; }
+.cn-card-head .eyebrow { margin: 0; }
+.cn-author { margin: 3px 0 0; color: hsl(var(--ink-500)); font-size: 11px; }
+.cn-kind { flex: none; padding: 3px 8px; border-radius: 999px; color: hsl(var(--teal-700)); background: hsl(var(--teal-100)); font-size: 10px; font-weight: 800; }
+.cn-card.is-done .cn-kind { color: hsl(var(--white)); background: hsl(var(--teal-700)); }
+.cn-text { margin-top: 12px; font-family: var(--font-serif); font-size: 16px; line-height: 1.95; color: hsl(var(--ink-800)); }
+.cn-text p { margin: 0; }
+.cn-card-actions { display: flex; gap: 8px; margin-top: 14px; }
+.cn-card-actions .ghost-button, .cn-card-actions .primary-button, .cn-card-actions .secondary-button { flex: 1; display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 40px; font-size: 12px; }
+.cn-card-actions svg { width: 15px; height: 15px; }
+
+.cn-block { padding: 15px 16px; border: 1px solid hsl(var(--paper-200)); border-radius: var(--radius-md); background: hsl(var(--white)); box-shadow: var(--shadow-sm); }
+.cn-block-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.cn-block-head h3 { margin: 0; font-size: 15px; letter-spacing: -.01em; }
+.cn-block-head p { margin: 3px 0 0; color: hsl(var(--ink-400)); font-size: 11px; font-variant-numeric: tabular-nums; }
+.cn-bulk { display: flex; gap: 6px; }
+.cn-bulk button { padding: 5px 9px; border: 1px solid hsl(var(--paper-200)); border-radius: 999px; background: hsl(var(--white)); color: hsl(var(--ink-500)); font-size: 10px; font-weight: 700; }
+.cn-bulk button:active { background: hsl(var(--paper-50)); }
+.cn-hint { margin: 10px 0 0; color: hsl(var(--ink-400)); font-size: 10px; }
+.cn-chips { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+.cn-chip {
+  position: relative;
+  display: grid;
+  place-items: center;
+  min-width: 52px;
+  min-height: 56px;
+  padding: 6px 10px 8px;
+  border: 1px solid hsl(var(--paper-200));
+  border-radius: 12px;
+  background: hsl(var(--white));
+  line-height: 1.1;
+}
+.cn-chip:active { transform: scale(.97); }
+.cn-chip-char { font-family: var(--font-serif); font-size: 20px; font-weight: 600; color: hsl(var(--ink-800)); }
+.cn-chip-py { margin-top: 2px; color: hsl(var(--ink-400)); font-size: 9px; letter-spacing: .02em; }
+.cn-chip-spk { position: absolute; top: 3px; right: 4px; display: grid; place-items: center; width: 16px; height: 16px; border-radius: 50%; color: hsl(var(--ink-400)); background: hsl(var(--paper-50)); }
+.cn-chip-spk svg { width: 10px; height: 10px; }
+.cn-chip.is-done { border-color: hsl(var(--teal-600) / .4); background: hsl(var(--teal-50)); }
+.cn-chip.is-done .cn-chip-char { color: hsl(var(--teal-700)); }
+.cn-chip.is-done .cn-chip-spk { color: hsl(var(--teal-700)); background: hsl(var(--teal-100)); }
+.cn-empty { padding: 22px 18px; text-align: center; }
+.cn-empty h3 { margin: 0; font-size: 15px; }
+.cn-empty p { margin: 6px 0 0; color: hsl(var(--ink-500)); font-size: 12px; line-height: 1.7; }
+
+@media (min-width: 1000px) {
+  .view:has(.hero-card) > .cn-entry { grid-column: 1; }
+  .cn-view { max-width: 860px; margin: 0 auto; width: 100%; }
+}
+@media (max-width: 360px) {
+  .cn-card { padding: 13px; }
+  .cn-text { font-size: 15px; }
+  .cn-chip { min-width: 46px; min-height: 50px; padding: 5px 8px 7px; }
+  .cn-chip-char { font-size: 18px; }
+}
+
 </style>
   <title>词刻 WordMark</title>
 </head>
@@ -5738,6 +5836,234 @@ window.WORDMARK_TEXTBOOKS = {
 
 </script>
   <script>
+/**
+ * 词刻 · 语文模块数据
+ * 内容依据：统编版（2024 年审定）义务教育教科书·语文 四年级上册（2026 年秋季学期使用）
+ * 识字表 / 写字表 / 词语表 取自课本 p122–p129 原页；
+ * 日积月累、古诗、文言文取自课本语文园地与课文，并按多来源交叉核对。
+ */
+window.WORDMARK_CHINESE = {
+  version: 1,
+  books: [
+    {
+      id: 'cn4u',
+      grade: '四年级',
+      volume: '上册',
+      label: '四年级上册',
+      edition: '统编版 · 2026 秋',
+      units: [
+        {
+          id: 1,
+          title: '自然之美',
+          lessons: ['1 观潮', '2 繁星', '3* 现代诗二首'],
+          recite: [
+            {
+              kind: '文',
+              title: '观潮（第3、4自然段）',
+              author: '',
+              from: '第1课',
+              text: '午后一点左右，从远处传来隆隆的响声，好像闷雷滚动。顿时人声鼎沸，有人告诉我们，潮来了！我们踮着脚往东望去，江面还是风平浪静，看不出有什么变化。过了一会儿，响声越来越大，只见东边水天相接的地方出现了一条白线，人群又沸腾起来。\n那条白线很快地向我们移来，逐渐拉长，变粗，横贯江面。再近些，只见白浪翻滚，形成一堵两丈多高的水墙。浪潮越来越近，犹如千万匹白色战马齐头并进，浩浩荡荡地飞奔而来；那声音如同山崩地裂，好像大地都被震得颤动起来。',
+            },
+            {
+              kind: '诗',
+              title: '赠刘景文',
+              author: '[宋] 苏轼',
+              from: '语文园地一',
+              text: '荷尽已无擎雨盖，\n菊残犹有傲霜枝。\n一年好景君须记，\n最是橙黄橘绿时。',
+            },
+          ],
+          chars: [
+            ['盐', 'yán'], ['薄', 'bó'], ['隆', 'lóng'], ['鼎', 'dǐng'], ['沸', 'fèi'], ['浩', 'hào'],
+            ['崩', 'bēng'], ['霎', 'shà'], ['余', 'yú'], ['漫', 'màn'], ['吼', 'hǒu'],
+            ['昧', 'mèi'], ['坠', 'zhuì'], ['萤', 'yíng'],
+            ['巢', 'cháo'], ['苇', 'wěi'], ['瞬', 'shùn'], ['穗', 'suì'], ['罗', 'luó'], ['霸', 'bà'],
+          ],
+          writes: ['据', '随', '堤', '顿', '逐', '渐', '堵', '墙', '浩', '崩', '霎', '余',
+            '繁', '怀', '寂', '谈', '熟', '躺', '模', '糊', '围', '舞'],
+          words: ['奇观', '据说', '人山人海', '顿时', '风平浪静', '逐渐', '齐头并进', '浩浩荡荡', '山崩地裂', '霎时', '余波',
+            '繁星', '密密麻麻', '忘记', '谈话', '渐渐', '模糊', '周围', '飞舞', '柔和', '梦幻', '怀抱', '沉睡'],
+        },
+        {
+          id: 2,
+          title: '提问策略',
+          lessons: ['4 一个豆荚里的五粒豆', '5 夜间飞行的秘密', '6 方帽子店', '7* 田忌赛马'],
+          recite: [
+            { kind: '日积月累', title: '关于“问”的名句', author: '', from: '语文园地二',
+              text: '博学之，审问之，慎思之，明辨之，笃行之。——《礼记》\n智能之士，不学不成，不问不知。——王充\n人非生而知之者，孰能无惑？——韩愈\n善疑者，不疑人之所疑，而疑人之所不疑。——方以智' },
+          ],
+          chars: [
+            ['豌', 'wān'], ['僵', 'jiāng'], ['预', 'yù'], ['揭', 'jiē'], ['囚', 'qiú'], ['劈', 'pī'], ['框', 'kuàng'],
+            ['吻', 'wěn'], ['脏', 'zāng'], ['溢', 'yì'], ['健', 'jiàn'], ['康', 'kāng'],
+            ['蝙', 'biān'], ['蝠', 'fú'], ['蛾', 'é'], ['避', 'bì'], ['锐', 'ruì'], ['蝇', 'yíng'], ['障', 'zhàng'],
+            ['碍', 'ài'], ['荧', 'yíng'], ['屏', 'píng'], ['驾', 'jià'],
+            ['橱', 'chú'], ['蕉', 'jiāo'], ['扣', 'kòu'], ['嚷', 'rǎng'], ['溜', 'liū'], ['筒', 'tǒng'], ['董', 'dǒng'],
+            ['忌', 'jì'], ['将', 'jiàng'], ['获', 'huò'], ['赢', 'yíng'], ['拳', 'quán'], ['跃', 'yuè'], ['测', 'cè'],
+            ['输', 'shū'], ['谋', 'móu'], ['划', 'huà'], ['策', 'cè'], ['荐', 'jiàn'],
+            ['纲', 'gāng'], ['揍', 'zòu'], ['锈', 'xiù'], ['沫', 'mò'], ['综', 'zōng'], ['氧', 'yǎng'], ['账', 'zhàng'],
+            ['矿', 'kuàng'], ['俱', 'jù'],
+          ],
+          writes: ['舒', '适', '揭', '晓', '滚', '滑', '擦', '探', '曾', '沟', '涨',
+            '蚊', '即', '题', '绳', '嘴', '蝇', '研', '究', '驾', '驶',
+            '帽', '脑', '袋', '假', '扣', '懂', '溜', '筒', '摆', '玻', '璃',
+            '纲', '揍', '锈', '沫', '综', '氧', '账', '矿', '俱'],
+          words: ['暖洋洋', '舒适', '揭晓', '身份', '暖和', '的确', '曾经', '打滚', '水沟', '注视',
+            '蚊子', '即使', '问题', '绳子', '苍蝇', '证明', '相互', '配合', '研究', '类似', '能够',
+            '帽子', '脑袋', '舒服', '假如', '设法', '懂事', '一溜烟', '各式各样', '摆放', '玻璃',
+            '提纲', '生锈', '泡沫', '综合', '氧气', '结账', '矿物', '俱乐部'],
+        },
+        {
+          id: 3,
+          title: '连续观察',
+          lessons: ['8 古诗三首', '9 爬山虎的脚', '10 蟋蟀的住宅'],
+          recite: [
+            { kind: '诗', title: '暮江吟', author: '[唐] 白居易', from: '第8课',
+              text: '一道残阳铺水中，\n半江瑟瑟半江红。\n可怜九月初三夜，\n露似真珠月似弓。' },
+            { kind: '诗', title: '题西林壁', author: '[宋] 苏轼', from: '第8课',
+              text: '横看成岭侧成峰，\n远近高低各不同。\n不识庐山真面目，\n只缘身在此山中。' },
+            { kind: '诗', title: '雪梅', author: '[宋] 卢钺', from: '第8课',
+              text: '梅雪争春未肯降，\n骚人阁笔费评章。\n梅须逊雪三分白，\n雪却输梅一段香。' },
+            { kind: '日积月累', title: '气象谚语', author: '', from: '语文园地三',
+              text: '立了秋，把扇丢。\n二八月，乱穿衣。\n夏雨少，秋霜早。\n八月里来雁门开，雁儿脚上带霜来。\n一场秋雨一场寒，十场秋雨要穿棉。\n八月暖，九月温，十月还有小阳春。' },
+          ],
+          chars: [
+            ['暮', 'mù'], ['残', 'cán'], ['瑟', 'sè'], ['缘', 'yuán'], ['降', 'xiáng'], ['骚', 'sāo'], ['评', 'píng'], ['逊', 'xùn'],
+            ['茎', 'jīng'], ['柄', 'bǐng'], ['蜗', 'wō'], ['曲', 'qū'], ['萎', 'wěi'],
+            ['蟋', 'xī'], ['蟀', 'shuài'], ['宅', 'zhái'], ['慎', 'shèn'], ['址', 'zhǐ'], ['畅', 'chàng'], ['倾', 'qīng'],
+            ['骤', 'zhòu'], ['置', 'zhì'], ['糙', 'cāo'], ['朴', 'pǔ'], ['燥', 'zào'],
+          ],
+          writes: ['残', '铺', '壁', '横', '侧', '峰', '庐', '缘', '降', '评', '章', '输',
+            '虎', '脚', '操', '嫩', '隙', '柄', '触', '痕', '迹', '瞧',
+            '宅', '毫', '重', '选', '择', '址', '厅', '专', '修', '较', '腿', '增'],
+          words: ['爬山虎', '操场', '嫩绿', '新鲜', '均匀', '空隙', '叶柄', '触角', '弯曲', '痕迹', '瞧不起', '牢固',
+            '住宅', '选择', '住址', '大厅', '柔弱', '平坦', '光滑', '修理', '重要', '增长'],
+        },
+        {
+          id: 4,
+          title: '神话故事',
+          lessons: ['11 盘古开天地', '12 精卫填海', '13 普罗米修斯', '14* 女娲补天'],
+          recite: [
+            { kind: '文', title: '精卫填海', author: '《山海经·北山经》', from: '第12课',
+              text: '炎帝之少女，名曰女娃。女娃游于东海，溺而不返，故为精卫，常衔西山之木石，以堙于东海。' },
+            { kind: '诗', title: '嫦娥', author: '[唐] 李商隐', from: '语文园地四',
+              text: '云母屏风烛影深，\n长河渐落晓星沉。\n嫦娥应悔偷灵药，\n碧海青天夜夜心。' },
+          ],
+          chars: [
+            ['斧', 'fǔ'], ['缓', 'huǎn'], ['浊', 'zhuó'], ['丈', 'zhàng'], ['肢', 'zhī'], ['躯', 'qū'], ['液', 'yè'],
+            ['曰', 'yuē'], ['溺', 'nì'],
+            ['斯', 'sī'], ['悲', 'bēi'], ['惨', 'cǎn'], ['盗', 'dào'], ['驰', 'chí'], ['佩', 'pèi'], ['违', 'wéi'],
+            ['锁', 'suǒ'], ['遭', 'zāo'], ['肝', 'gān'], ['脏', 'zàng'], ['愤', 'fèn'], ['砸', 'zá'],
+            ['兽', 'shòu'], ['措', 'cuò'], ['陷', 'xiàn'], ['混', 'hùn'], ['拣', 'jiǎn'], ['燃', 'rán'], ['炼', 'liàn'],
+            ['熄', 'xī'], ['浆', 'jiāng'], ['杀', 'shā'], ['颂', 'sòng'],
+            ['卉', 'huì'], ['玫', 'méi'], ['瑰', 'guī'], ['牡', 'mǔ'], ['丹', 'dān'], ['蕾', 'lěi'], ['茉', 'mò'],
+            ['莉', 'lì'], ['棠', 'táng'],
+          ],
+          writes: ['醒', '翻', '缓', '踏', '丈', '撑', '疲', '竭', '耀', '肢', '整',
+            '填', '帝', '曰', '娃', '衔',
+            '喷', '颗', '败', '敬', '佩', '忍', '既', '遭', '屈', '肝', '脏', '获',
+            '卉', '玫', '瑰', '牡', '丹', '蕾', '茉', '莉', '棠'],
+          words: ['宇宙', '黑乎乎', '翻身', '下降', '精疲力竭', '飘动', '照耀', '四肢', '奔流不息', '茂盛', '整个',
+            '喷射', '气急败坏', '严厉', '立即', '执行', '敬佩', '坚定', '忍受', '遭受', '尽管', '屈服', '肝脏', '获得',
+            '花卉', '玫瑰', '牡丹', '花蕾', '茉莉', '海棠'],
+        },
+        {
+          id: 5,
+          title: '习作单元',
+          lessons: ['15 麻雀', '16 爬天都峰'],
+          recite: [],
+          note: '本单元是习作单元，没有语文园地，也没有日积月累。',
+          chars: [
+            ['嗅', 'xiù'], ['奈', 'nài'], ['拯', 'zhěng'], ['嘶', 'sī'], ['哑', 'yǎ'], ['牺', 'xī'], ['牲', 'shēng'], ['庞', 'páng'],
+            ['链', 'liàn'], ['颤', 'chàn'], ['攀', 'pān'], ['辫', 'biàn'], ['呵', 'hē'],
+          ],
+          writes: ['嗅', '猛', '烈', '奈', '躯', '掩', '浑', '牺', '牲', '庞', '强', '量',
+            '哩', '陡', '级', '链', '颤', '纪', '攀', '猴', '呵', '啦', '鼓'],
+          words: ['麻雀', '悄悄', '猛烈', '无可奈何', '身躯', '掩护', '紧张', '浑身', '牺牲', '庞大', '强大', '力量', '勇气',
+            '石级', '发颤', '年纪', '奋力', '猴子', '纪念', '笑呵呵', '鼓舞'],
+        },
+        {
+          id: 6,
+          title: '中国的世界文化遗产',
+          lessons: ['17 长城', '18 颐和园', '19* 秦兵马俑'],
+          recite: [
+            { kind: '诗', title: '黄鹤楼送孟浩然之广陵', author: '[唐] 李白', from: '语文园地六',
+              text: '故人西辞黄鹤楼，\n烟花三月下扬州。\n孤帆远影碧空尽，\n唯见长江天际流。' },
+          ],
+          chars: [
+            ['峻', 'jùn'], ['基', 'jī'], ['础', 'chǔ'], ['扩', 'kuò'], ['砖', 'zhuān'], ['屯', 'tún'], ['兵', 'bīng'],
+            ['堡', 'bǎo'], ['垒', 'lěi'], ['仗', 'zhàng'], ['畜', 'chù'], ['耗', 'hào'],
+            ['殿', 'diàn'], ['漆', 'qī'], ['琉', 'liú'], ['佛', 'fó'], ['煌', 'huáng'],
+            ['享', 'xiǎng'], ['誉', 'yù'], ['宏', 'hóng'], ['皇', 'huáng'], ['率', 'shuài'], ['着', 'zhuó'], ['靴', 'xuē'],
+            ['誓', 'shì'], ['塑', 'sù'], ['惟', 'wéi'], ['肖', 'xiào'], ['拟', 'nǐ'], ['逼', 'bī'],
+            ['萨', 'sà'], ['昭', 'zhāo'], ['陵', 'líng'], ['寝', 'qǐn'], ['堰', 'yàn'], ['尼', 'ní'], ['绸', 'chóu'], ['廊', 'láng'],
+          ],
+          writes: ['峻', '旋', '扩', '砖', '筑', '隔', '仗', '扶', '耗', '智', '慧',
+            '绕', '幅', '栽', '耸', '腰', '煌', '镜', '隐', '狮',
+            '萨', '昭', '陵', '寝', '堰', '尼', '绸', '廊'],
+          words: ['崇山峻岭', '盘旋', '扩建', '修筑', '平整', '打仗', '自然', '当地', '耗费', '大量', '智慧', '工程', '奇迹',
+            '柱子', '栏杆', '人物', '神清气爽', '建筑', '耸立', '半山腰', '金碧辉煌', '镜子', '隐隐约约', '游人', '狮子', '姿态',
+            '陵寝', '景观', '丝绸'],
+        },
+        {
+          id: 7,
+          title: '成长故事',
+          lessons: ['20 牛和鹅', '21 一只窝囊的大老虎', '22* 陀螺', '23 王戎不取道旁李'],
+          recite: [
+            { kind: '文', title: '王戎不取道旁李', author: '《世说新语·雅量》', from: '第23课',
+              text: '王戎七岁，尝与诸小儿游。看道边李树多子折枝，诸儿竞走取之，唯戎不动。人问之，答曰：“树在道边而多子，此必苦李。”取之，信然。' },
+            { kind: '日积月累', title: '八字成语', author: '', from: '语文园地七',
+              text: '尺有所短，寸有所长。\n仁者见仁，智者见智。\n机不可失，时不再来。\n差之毫厘，谬以千里。\n一言既出，驷马难追。\n知无不言，言无不尽。' },
+          ],
+          chars: [
+            ['鹅', 'é'], ['屁', 'pì'], ['股', 'gǔ'], ['谓', 'wèi'], ['捶', 'chuí'], ['顽', 'wán'], ['吁', 'yū'],
+            ['膊', 'bó'], ['瓶', 'píng'], ['怖', 'bù'], ['欺', 'qī'], ['掐', 'qiā'],
+            ['露', 'lòu'], ['羡', 'xiàn'], ['殷', 'yīn'], ['逗', 'dòu'], ['撇', 'piě'], ['啊', 'ā'], ['霉', 'méi'],
+            ['亏', 'kuī'], ['撤', 'chè'], ['哄', 'hōng'], ['拙', 'zhuō'], ['唉', 'āi'],
+            ['钉', 'dīng'], ['质', 'zhì'], ['岳', 'yuè'], ['削', 'xiāo'], ['废', 'fèi'], ['骂', 'mà'], ['帅', 'shuài'],
+            ['衅', 'xìn'], ['扭', 'niǔ'], ['彻', 'chè'], ['溃', 'kuì'], ['豪', 'háo'],
+            ['戎', 'róng'], ['诸', 'zhū'], ['竞', 'jìng'], ['唯', 'wéi'],
+            ['韭', 'jiǔ'], ['芹', 'qín'], ['椒', 'jiāo'], ['蒜', 'suàn'], ['薯', 'shǔ'], ['藕', 'ǒu'], ['芋', 'yù'], ['姜', 'jiāng'],
+          ],
+          writes: ['鹅', '骑', '拳', '竖', '竟', '胸', '鞋', '拖', '胳', '膊', '握', '摔',
+            '表', '演', '俩', '练', '捧', '示', '技', '撤', '推', '哄', '堂', '摘',
+            '戎', '诸', '竞', '唯',
+            '韭', '芹', '椒', '蒜', '薯', '藕', '芋', '姜'],
+          words: ['虽然', '拳头', '故意', '神气', '忙乱', '鞋子', '助威', '胳膊', '纷纷', '可笑', '无缘无故',
+            '文艺', '表演', '角色', '排练', '主意', '通情达理', '充分', '提示', '演技', '撤换', '等候', '哄堂大笑', '垂头丧气',
+            '韭菜', '芹菜', '辣椒', '红薯', '莲藕', '芋头'],
+        },
+        {
+          id: 8,
+          title: '家国情怀',
+          lessons: ['24 我将无我，不负人民', '25 为中华之崛起而读书', '26* 延安，我把你追寻', '27 古诗三首'],
+          recite: [
+            { kind: '诗', title: '凉州词', author: '[唐] 王翰', from: '第27课',
+              text: '葡萄美酒夜光杯，\n欲饮琵琶马上催。\n醉卧沙场君莫笑，\n古来征战几人回？' },
+            { kind: '诗', title: '出塞', author: '[唐] 王昌龄', from: '第27课',
+              text: '秦时明月汉时关，\n万里长征人未还。\n但使龙城飞将在，\n不教胡马度阴山。' },
+            { kind: '诗', title: '夏日绝句', author: '[宋] 李清照', from: '第27课',
+              text: '生当作人杰，\n死亦为鬼雄。\n至今思项羽，\n不肯过江东。' },
+            { kind: '诗', title: '别董大', author: '[唐] 高适', from: '语文园地八',
+              text: '千里黄云白日曛，\n北风吹雁雪纷纷。\n莫愁前路无知己，\n天下谁人不识君？' },
+          ],
+          chars: [
+            ['菲', 'fēi'], ['抛', 'pāo'], ['奉', 'fèng'], ['亿', 'yì'], ['邀', 'yāo'],
+            ['崛', 'jué'], ['范', 'fàn'], ['魏', 'wèi'], ['默', 'mò'], ['晰', 'xī'], ['惑', 'huò'], ['轧', 'yà'],
+            ['惩', 'chéng'], ['肇', 'zhào'], ['斥', 'chì'], ['辱', 'rǔ'],
+            ['昔', 'xī'], ['茅', 'máo'], ['炕', 'kàng'], ['索', 'suǒ'], ['媚', 'mèi'],
+            ['催', 'cuī'], ['君', 'jūn'], ['征', 'zhēng'], ['塞', 'sài'], ['秦', 'qín'], ['杰', 'jié'], ['鬼', 'guǐ'],
+          ],
+          writes: ['席', '抛', '激', '奉', '训', '亿', '勤', '邀',
+            '崛', '肃', '脆', '默', '晰', '离', '凡', '惩', '斥', '燃',
+            '词', '葡', '萄', '杯', '塞', '秦', '将', '杰', '鬼', '雄', '项'],
+          words: ['主席', '举行', '心情', '补充', '激动', '状态', '奉献', '运动员', '训练', '建设', '勤劳', '邀请',
+            '崛起', '严肃', '干脆', '默默', '若有所思', '清晰', '离开', '随便', '忘怀', '非凡', '惩处', '训斥', '燃烧', '响亮'],
+        },
+      ],
+    },
+  ],
+};
+</script>
+  <script>
 const STORAGE_KEY = 'wordmark.words.v1';
 const ACCOUNTS_KEY = 'wordmark.accounts.v1';
 const ACTIVE_ACCOUNT_KEY = 'wordmark.activeAccount.v1';
@@ -5748,6 +6074,7 @@ const AI_SETTINGS_KEY = 'wordmark.ai.v1';
 const AI_CACHE_KEY = 'wordmark.ai-cache.v1';
 const AI_TTS_CACHE = 'wordmark-tts-v1';
 const DICTATION_KEY = 'wordmark.dictation.v1';
+const CHINESE_KEY = 'wordmark.chinese.v1';
 const MEANING_PIPELINE_VERSION = 2;
 const DAY = 24 * 60 * 60 * 1000;
 const INTERVALS = [20 * 60 * 1000, 60 * 60 * 1000, 8 * 60 * 60 * 1000, 2 * DAY, 4 * DAY, 7 * DAY, 15 * DAY, 30 * DAY];
@@ -5827,6 +6154,9 @@ const state = {
   dictationInterval: 5,
   dictationLang: 'en',
   dictationTimer: null,
+  chineseBook: 'cn4u',
+  chineseUnit: 1,
+  chineseTab: 'recite',
 };
 const enrichmentQueue = [];
 let enrichmentRunning = false;
@@ -6664,6 +6994,7 @@ function render() {
   else if (state.route === 'library') main.innerHTML = libraryView();
   else if (state.route === 'stats') main.innerHTML = statsView();
   else if (state.route === 'scan') main.innerHTML = scanView();
+  else if (state.route === 'chinese') main.innerHTML = chineseView();
 
   if (state.route === 'review') {
     if (state.reviewSession?.dictation) {
@@ -6741,6 +7072,11 @@ function todayView(due) {
       <button class="quick-card" data-action="route" data-route="scan"><span class="quick-icon"><svg><use href="#i-plus"/></svg></span><strong>添加单词</strong><small>拍照 · 语音 · 粘贴</small></button>
       <button class="quick-card" data-action="dictation-entry"><span class="quick-icon"><svg><use href="#i-volume"/></svg></span><strong>听写练习</strong><small>自动报词，写在本子上</small></button>
     </div>
+    <button class="cn-entry" type="button" data-action="route" data-route="chinese">
+      <span class="cn-entry-icon"><svg><use href="#i-book"/></svg></span>
+      <span class="cn-entry-copy"><strong>语文 · 四年级上册</strong><small>古诗文 · 日积月累 · 生字 · 词语</small></span>
+      <svg class="row-arrow"><use href="#i-chevron-right"/></svg>
+    </button>
     <section>
       <div class="section-heading"><div><h2>学习日历</h2><p>每天学过的词，都算数</p></div></div>
       <div class="calendar-card">
@@ -7519,6 +7855,7 @@ function scanView() {
       <div class="settings-list">
         <button class="settings-row" type="button" data-action="open-paste"><span class="settings-icon"><svg><use href="#i-upload"/></svg></span><span class="settings-copy"><strong>粘贴导入</strong><small>逗号分隔的单词、短语或句子</small></span><svg class="row-arrow"><use href="#i-chevron-right"/></svg></button>
         <button class="settings-row" type="button" data-action="open-textbook"><span class="settings-icon"><svg><use href="#i-book"/></svg></span><span class="settings-copy"><strong>教材导入</strong><small>人教版英语 · 一年级起点</small></span><svg class="row-arrow"><use href="#i-chevron-right"/></svg></button>
+        <button class="settings-row" type="button" data-action="route" data-route="chinese"><span class="settings-icon"><svg><use href="#i-book"/></svg></span><span class="settings-copy"><strong>语文课本</strong><small>统编版四年级上册 · 必背与字词</small></span><svg class="row-arrow"><use href="#i-chevron-right"/></svg></button>
         <button class="settings-row" type="button" data-action="add"><span class="settings-icon"><svg><use href="#i-plus"/></svg></span><span class="settings-copy"><strong>手动添加</strong><small>逐个填写单词与释义</small></span><svg class="row-arrow"><use href="#i-chevron-right"/></svg></button>
       </div>
     </section>
@@ -7877,6 +8214,240 @@ function importTextbookUnit() {
   render();
   showToast(`已导入 ${additions.length} 个新单词，20 分钟后首次复习`);
 }
+
+/* ---------- 语文模块 ---------- */
+
+const CHINESE_KEY_PREFIX = { recite: 'r', chars: 'c', writes: 'x', words: 'w' };
+const CHINESE_KIND_BY_PREFIX = { r: 'recite', c: 'chars', x: 'writes', w: 'words' };
+const CHINESE_KINDS = ['recite', 'chars', 'writes', 'words'];
+
+let chineseProgressAll = (() => {
+  try {
+    const raw = JSON.parse(localStorage.getItem(CHINESE_KEY) || '{}');
+    return raw && typeof raw === 'object' && !Array.isArray(raw) ? raw : {};
+  } catch (error) {
+    return {};
+  }
+})();
+
+function chineseBook() {
+  const books = window.WORDMARK_CHINESE?.books || [];
+  return books.find(book => book.id === state.chineseBook) || books[0] || null;
+}
+
+function chineseProgress() {
+  const id = state.accountId || LEGACY_ACCOUNT_ID;
+  if (!chineseProgressAll[id] || typeof chineseProgressAll[id] !== 'object') chineseProgressAll[id] = {};
+  const progress = chineseProgressAll[id];
+  CHINESE_KINDS.forEach(kind => {
+    if (!progress[kind] || typeof progress[kind] !== 'object') progress[kind] = {};
+  });
+  return progress;
+}
+
+function saveChineseProgress() {
+  try {
+    localStorage.setItem(CHINESE_KEY, JSON.stringify(chineseProgressAll));
+  } catch (error) {
+    console.warn('保存语文进度失败', error);
+  }
+}
+
+function chineseKey(unitId, kind, index) {
+  return `u${unitId}${CHINESE_KEY_PREFIX[kind] || 'r'}${index}`;
+}
+
+function chineseParseKey(key) {
+  const match = /^u(\d+)([rcxw])(\d+)$/.exec(String(key || ''));
+  if (!match) return null;
+  const kind = CHINESE_KIND_BY_PREFIX[match[2]];
+  if (!kind) return null;
+  return { unitId: Number(match[1]), kind, index: Number(match[3]) };
+}
+
+function chineseUnitList(unit, kind) {
+  if (!unit) return [];
+  if (kind === 'recite') return unit.recite;
+  if (kind === 'chars') return unit.chars;
+  if (kind === 'writes') return unit.writes;
+  return unit.words;
+}
+
+function chineseItemText(key) {
+  const parsed = chineseParseKey(key);
+  if (!parsed) return '';
+  const unit = chineseBook()?.units.find(item => item.id === parsed.unitId);
+  const list = chineseUnitList(unit, parsed.kind);
+  const item = list[parsed.index];
+  if (!item) return '';
+  if (parsed.kind === 'recite') return item.text || item.title || '';
+  return Array.isArray(item) ? item[0] : item;
+}
+
+function toggleChineseMark(kind, key) {
+  if (!CHINESE_KINDS.includes(kind) || !key) return;
+  const progress = chineseProgress();
+  const bucket = progress[kind];
+  if (bucket[key]) delete bucket[key];
+  else bucket[key] = 1;
+  saveChineseProgress();
+  render();
+}
+
+function bulkChineseMark(kind, mode) {
+  const unit = chineseBook()?.units.find(item => item.id === state.chineseUnit);
+  if (!unit || !CHINESE_KINDS.includes(kind)) return;
+  const progress = chineseProgress();
+  const bucket = progress[kind];
+  chineseUnitList(unit, kind).forEach((_, index) => {
+    const key = chineseKey(unit.id, kind, index);
+    if (mode === 'clear') delete bucket[key];
+    else bucket[key] = 1;
+  });
+  saveChineseProgress();
+  render();
+}
+
+function handleChineseChip(button, event) {
+  const key = button.dataset.key;
+  if (event.target.closest('.cn-chip-spk')) {
+    const text = chineseItemText(key);
+    if (text) speakChinese(text);
+    return;
+  }
+  toggleChineseMark(button.dataset.kind, key);
+}
+
+function chineseUnitProgress(unit) {
+  const progress = chineseProgress();
+  const tally = kind => chineseUnitList(unit, kind)
+    .reduce((sum, _, index) => sum + (progress[kind][chineseKey(unit.id, kind, index)] ? 1 : 0), 0);
+  return {
+    recite: { done: tally('recite'), total: unit.recite.length },
+    chars: { done: tally('chars'), total: unit.chars.length },
+    writes: { done: tally('writes'), total: unit.writes.length },
+    words: { done: tally('words'), total: unit.words.length },
+  };
+}
+
+function chineseReciteCard(item, index, unitId, done) {
+  const key = chineseKey(unitId, 'recite', index);
+  const lines = String(item.text || '').split('\n')
+    .map(line => `<p>${escapeHtml(line)}</p>`).join('');
+  return `<article class="cn-card ${done ? 'is-done' : ''}">
+    <div class="cn-card-head">
+      <div>
+        <p class="eyebrow">${escapeHtml(item.from || '必背')}</p>
+        <h3>${escapeHtml(item.title)}</h3>
+        ${item.author ? `<p class="cn-author">${escapeHtml(item.author)}</p>` : ''}
+      </div>
+      <span class="cn-kind">${escapeHtml(item.kind || '')}</span>
+    </div>
+    <div class="cn-text">${lines}</div>
+    <div class="cn-card-actions">
+      <button class="ghost-button" type="button" data-action="cn-speak" data-key="${key}"><svg><use href="#i-volume"/></svg>朗读</button>
+      <button class="${done ? 'primary-button' : 'secondary-button'}" type="button" data-action="cn-mark" data-kind="recite" data-key="${key}">${done ? '已会背' : '标记已背'}</button>
+    </div>
+  </article>`;
+}
+
+function chineseChip(text, pinyin, kind, key, done) {
+  return `<button class="cn-chip ${done ? 'is-done' : ''}" type="button" data-action="cn-chip" data-kind="${kind}" data-key="${key}">
+    <span class="cn-chip-char">${escapeHtml(text)}</span>
+    ${pinyin ? `<span class="cn-chip-py">${escapeHtml(pinyin)}</span>` : ''}
+    <span class="cn-chip-spk" aria-hidden="true"><svg><use href="#i-volume"/></svg></span>
+  </button>`;
+}
+
+function chineseBlockHead(title, subtitle, kind, done, total) {
+  return `<div class="cn-block-head">
+    <div><h3>${escapeHtml(title)}</h3><p>${done} / ${total} 已掌握</p></div>
+    <div class="cn-bulk">
+      <button type="button" data-action="cn-bulk" data-kind="${kind}" data-mode="all">全标</button>
+      <button type="button" data-action="cn-bulk" data-kind="${kind}" data-mode="clear">清除</button>
+    </div>
+  </div>`;
+}
+
+function chineseView() {
+  const book = chineseBook();
+  if (!book) {
+    return `<section class="view"><div class="empty-state"><div class="empty-icon"><svg><use href="#i-book"/></svg></div><h3>语文数据未加载</h3><p>请关闭后重新打开应用。</p><button class="primary-button" data-action="route" data-route="today">回到今日</button></div></section>`;
+  }
+  const unit = book.units.find(item => item.id === state.chineseUnit) || book.units[0];
+  state.chineseUnit = unit.id;
+  const progress = chineseProgress();
+  const stats = chineseUnitProgress(unit);
+  const totals = book.units.reduce((acc, item) => {
+    const value = chineseUnitProgress(item);
+    CHINESE_KINDS.forEach(kind => {
+      acc[kind].done += value[kind].done;
+      acc[kind].total += value[kind].total;
+    });
+    return acc;
+  }, { recite: { done: 0, total: 0 }, chars: { done: 0, total: 0 }, writes: { done: 0, total: 0 }, words: { done: 0, total: 0 } });
+  const totalAll = CHINESE_KINDS.reduce((sum, kind) => sum + totals[kind].total, 0);
+  const doneAll = CHINESE_KINDS.reduce((sum, kind) => sum + totals[kind].done, 0);
+  const percent = totalAll ? Math.round(doneAll / totalAll * 100) : 0;
+  const tabs = [['recite', '必背', unit.recite.length], ['chars', '生字', unit.chars.length], ['words', '词语', unit.words.length]];
+  const mark = (kind, index) => Boolean(progress[kind][chineseKey(unit.id, kind, index)]);
+
+  let content = '';
+  if (state.chineseTab === 'chars') {
+    const charChips = unit.chars.map(([char, pinyin], index) => chineseChip(char, pinyin, 'chars', chineseKey(unit.id, 'chars', index), mark('chars', index))).join('');
+    const writeChips = unit.writes.map((char, index) => chineseChip(char, '', 'writes', chineseKey(unit.id, 'writes', index), mark('writes', index))).join('');
+    content = `<section class="cn-block">
+      ${chineseBlockHead('会认 · 识字表', '', 'chars', stats.chars.done, stats.chars.total)}
+      <p class="cn-hint">点一下标记已掌握，点右上角喇叭听读音。</p>
+      <div class="cn-chips">${charChips}</div>
+    </section>
+    <section class="cn-block">
+      ${chineseBlockHead('会写 · 写字表', '', 'writes', stats.writes.done, stats.writes.total)}
+      <p class="cn-hint">要求会写、会默写。点一下标记已掌握。</p>
+      <div class="cn-chips">${writeChips}</div>
+    </section>`;
+  } else if (state.chineseTab === 'words') {
+    const chips = unit.words.map((word, index) => chineseChip(word, '', 'words', chineseKey(unit.id, 'words', index), mark('words', index))).join('');
+    content = `<section class="cn-block">
+      ${chineseBlockHead('课本词语表', '', 'words', stats.words.done, stats.words.total)}
+      <p class="cn-hint">听写前先点一点词语听读音，再标记已掌握。</p>
+      <div class="cn-chips">${chips}</div>
+    </section>`;
+  } else {
+    content = unit.recite.length
+      ? unit.recite.map((item, index) => chineseReciteCard(item, index, unit.id, mark('recite', index))).join('')
+      : `<div class="card cn-empty"><h3>本单元没有必背篇目</h3><p>${escapeHtml(unit.note || '这个单元的语文园地没有日积月累，可以到生字、词语里复习。')}</p></div>`;
+  }
+
+  const unitChips = book.units.map(item => {
+    const value = chineseUnitProgress(item);
+    const allDone = CHINESE_KINDS.every(kind => !value[kind].total || value[kind].done === value[kind].total);
+    return `<button type="button" class="${item.id === unit.id ? 'active' : ''}" data-action="cn-unit" data-unit="${item.id}" aria-pressed="${item.id === unit.id}">第${item.id}单元<small>${escapeHtml(item.title)}</small>${allDone ? '<i class="cn-unit-done">✓</i>' : ''}</button>`;
+  }).join('');
+
+  return `<section class="view cn-view">
+    <div class="section-heading">
+      <div><p class="eyebrow">语文 · ${escapeHtml(book.label)}</p><h2>统编版语文</h2><p>${escapeHtml(book.edition)} · 必背 · 生字 · 词语</p></div>
+      <button class="text-button" type="button" data-action="route" data-route="today">返回今日</button>
+    </div>
+    <div class="cn-summary">
+      <div class="cn-summary-top"><strong>${percent}%</strong><span>${doneAll} / ${totalAll} 项已掌握</span></div>
+      <div class="progress-track"><span style="width:${percent}%"></span></div>
+      <div class="cn-summary-meta">
+        <span>必背 ${totals.recite.done}/${totals.recite.total}</span>
+        <span>识字 ${totals.chars.done}/${totals.chars.total}</span>
+        <span>写字 ${totals.writes.done}/${totals.writes.total}</span>
+        <span>词语 ${totals.words.done}/${totals.words.total}</span>
+      </div>
+    </div>
+    <div class="textbook-unit-row cn-unit-row" role="group" aria-label="选择单元">${unitChips}</div>
+    <div class="cn-unit-title"><div><h3>第 ${unit.id} 单元 · ${escapeHtml(unit.title)}</h3><p>${unit.lessons.map(escapeHtml).join(' · ')}</p></div></div>
+    <div class="textbook-tabs cn-tabs" role="group" aria-label="内容板块">${tabs.map(([key, label, count]) => `<button type="button" data-action="cn-tab" data-tab="${key}" class="${state.chineseTab === key ? 'active' : ''}" aria-pressed="${state.chineseTab === key}">${label}<small>${count}</small></button>`).join('')}</div>
+    ${content}
+  </section>`;
+}
+
+/* ---------- 语文模块 end ---------- */
 
 function submitWord(event) {
   event.preventDefault();
@@ -9942,6 +10513,14 @@ main.addEventListener('click', event => {
     eraseLetterKey();
   } else if (action === 'rate') rateCurrent(button.dataset.rating);
   else if (action === 'speak') speak(button.dataset.word);
+  else if (action === 'cn-unit') { state.chineseUnit = Number(button.dataset.unit) || 1; render(); }
+  else if (action === 'cn-tab') { state.chineseTab = button.dataset.tab === 'chars' || button.dataset.tab === 'words' ? button.dataset.tab : 'recite'; render(); }
+  else if (action === 'cn-mark') toggleChineseMark(button.dataset.kind, button.dataset.key);
+  else if (action === 'cn-bulk') bulkChineseMark(button.dataset.kind, button.dataset.mode);
+  else if (action === 'cn-speak') {
+    const text = chineseItemText(button.dataset.key);
+    if (text) speakChinese(text);
+  } else if (action === 'cn-chip') handleChineseChip(button, event);
   else if (action === 'filter') { state.libraryFilter = button.dataset.filter; render(); }
   else if (action === 'camera') startCamera();
   else if (action === 'capture') capturePhoto();

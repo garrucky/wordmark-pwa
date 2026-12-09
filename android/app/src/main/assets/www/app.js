@@ -8,6 +8,7 @@ const AI_SETTINGS_KEY = 'wordmark.ai.v1';
 const AI_CACHE_KEY = 'wordmark.ai-cache.v1';
 const AI_TTS_CACHE = 'wordmark-tts-v1';
 const DICTATION_KEY = 'wordmark.dictation.v1';
+const CHINESE_KEY = 'wordmark.chinese.v1';
 const MEANING_PIPELINE_VERSION = 2;
 const DAY = 24 * 60 * 60 * 1000;
 const INTERVALS = [20 * 60 * 1000, 60 * 60 * 1000, 8 * 60 * 60 * 1000, 2 * DAY, 4 * DAY, 7 * DAY, 15 * DAY, 30 * DAY];
@@ -87,6 +88,9 @@ const state = {
   dictationInterval: 5,
   dictationLang: 'en',
   dictationTimer: null,
+  chineseBook: 'cn4u',
+  chineseUnit: 1,
+  chineseTab: 'recite',
 };
 const enrichmentQueue = [];
 let enrichmentRunning = false;
@@ -924,6 +928,7 @@ function render() {
   else if (state.route === 'library') main.innerHTML = libraryView();
   else if (state.route === 'stats') main.innerHTML = statsView();
   else if (state.route === 'scan') main.innerHTML = scanView();
+  else if (state.route === 'chinese') main.innerHTML = chineseView();
 
   if (state.route === 'review') {
     if (state.reviewSession?.dictation) {
@@ -1001,6 +1006,11 @@ function todayView(due) {
       <button class="quick-card" data-action="route" data-route="scan"><span class="quick-icon"><svg><use href="#i-plus"/></svg></span><strong>添加单词</strong><small>拍照 · 语音 · 粘贴</small></button>
       <button class="quick-card" data-action="dictation-entry"><span class="quick-icon"><svg><use href="#i-volume"/></svg></span><strong>听写练习</strong><small>自动报词，写在本子上</small></button>
     </div>
+    <button class="cn-entry" type="button" data-action="route" data-route="chinese">
+      <span class="cn-entry-icon"><svg><use href="#i-book"/></svg></span>
+      <span class="cn-entry-copy"><strong>语文 · 四年级上册</strong><small>古诗文 · 日积月累 · 生字 · 词语</small></span>
+      <svg class="row-arrow"><use href="#i-chevron-right"/></svg>
+    </button>
     <section>
       <div class="section-heading"><div><h2>学习日历</h2><p>每天学过的词，都算数</p></div></div>
       <div class="calendar-card">
@@ -1779,6 +1789,7 @@ function scanView() {
       <div class="settings-list">
         <button class="settings-row" type="button" data-action="open-paste"><span class="settings-icon"><svg><use href="#i-upload"/></svg></span><span class="settings-copy"><strong>粘贴导入</strong><small>逗号分隔的单词、短语或句子</small></span><svg class="row-arrow"><use href="#i-chevron-right"/></svg></button>
         <button class="settings-row" type="button" data-action="open-textbook"><span class="settings-icon"><svg><use href="#i-book"/></svg></span><span class="settings-copy"><strong>教材导入</strong><small>人教版英语 · 一年级起点</small></span><svg class="row-arrow"><use href="#i-chevron-right"/></svg></button>
+        <button class="settings-row" type="button" data-action="route" data-route="chinese"><span class="settings-icon"><svg><use href="#i-book"/></svg></span><span class="settings-copy"><strong>语文课本</strong><small>统编版四年级上册 · 必背与字词</small></span><svg class="row-arrow"><use href="#i-chevron-right"/></svg></button>
         <button class="settings-row" type="button" data-action="add"><span class="settings-icon"><svg><use href="#i-plus"/></svg></span><span class="settings-copy"><strong>手动添加</strong><small>逐个填写单词与释义</small></span><svg class="row-arrow"><use href="#i-chevron-right"/></svg></button>
       </div>
     </section>
@@ -2137,6 +2148,240 @@ function importTextbookUnit() {
   render();
   showToast(`已导入 ${additions.length} 个新单词，20 分钟后首次复习`);
 }
+
+/* ---------- 语文模块 ---------- */
+
+const CHINESE_KEY_PREFIX = { recite: 'r', chars: 'c', writes: 'x', words: 'w' };
+const CHINESE_KIND_BY_PREFIX = { r: 'recite', c: 'chars', x: 'writes', w: 'words' };
+const CHINESE_KINDS = ['recite', 'chars', 'writes', 'words'];
+
+let chineseProgressAll = (() => {
+  try {
+    const raw = JSON.parse(localStorage.getItem(CHINESE_KEY) || '{}');
+    return raw && typeof raw === 'object' && !Array.isArray(raw) ? raw : {};
+  } catch (error) {
+    return {};
+  }
+})();
+
+function chineseBook() {
+  const books = window.WORDMARK_CHINESE?.books || [];
+  return books.find(book => book.id === state.chineseBook) || books[0] || null;
+}
+
+function chineseProgress() {
+  const id = state.accountId || LEGACY_ACCOUNT_ID;
+  if (!chineseProgressAll[id] || typeof chineseProgressAll[id] !== 'object') chineseProgressAll[id] = {};
+  const progress = chineseProgressAll[id];
+  CHINESE_KINDS.forEach(kind => {
+    if (!progress[kind] || typeof progress[kind] !== 'object') progress[kind] = {};
+  });
+  return progress;
+}
+
+function saveChineseProgress() {
+  try {
+    localStorage.setItem(CHINESE_KEY, JSON.stringify(chineseProgressAll));
+  } catch (error) {
+    console.warn('保存语文进度失败', error);
+  }
+}
+
+function chineseKey(unitId, kind, index) {
+  return `u${unitId}${CHINESE_KEY_PREFIX[kind] || 'r'}${index}`;
+}
+
+function chineseParseKey(key) {
+  const match = /^u(\d+)([rcxw])(\d+)$/.exec(String(key || ''));
+  if (!match) return null;
+  const kind = CHINESE_KIND_BY_PREFIX[match[2]];
+  if (!kind) return null;
+  return { unitId: Number(match[1]), kind, index: Number(match[3]) };
+}
+
+function chineseUnitList(unit, kind) {
+  if (!unit) return [];
+  if (kind === 'recite') return unit.recite;
+  if (kind === 'chars') return unit.chars;
+  if (kind === 'writes') return unit.writes;
+  return unit.words;
+}
+
+function chineseItemText(key) {
+  const parsed = chineseParseKey(key);
+  if (!parsed) return '';
+  const unit = chineseBook()?.units.find(item => item.id === parsed.unitId);
+  const list = chineseUnitList(unit, parsed.kind);
+  const item = list[parsed.index];
+  if (!item) return '';
+  if (parsed.kind === 'recite') return item.text || item.title || '';
+  return Array.isArray(item) ? item[0] : item;
+}
+
+function toggleChineseMark(kind, key) {
+  if (!CHINESE_KINDS.includes(kind) || !key) return;
+  const progress = chineseProgress();
+  const bucket = progress[kind];
+  if (bucket[key]) delete bucket[key];
+  else bucket[key] = 1;
+  saveChineseProgress();
+  render();
+}
+
+function bulkChineseMark(kind, mode) {
+  const unit = chineseBook()?.units.find(item => item.id === state.chineseUnit);
+  if (!unit || !CHINESE_KINDS.includes(kind)) return;
+  const progress = chineseProgress();
+  const bucket = progress[kind];
+  chineseUnitList(unit, kind).forEach((_, index) => {
+    const key = chineseKey(unit.id, kind, index);
+    if (mode === 'clear') delete bucket[key];
+    else bucket[key] = 1;
+  });
+  saveChineseProgress();
+  render();
+}
+
+function handleChineseChip(button, event) {
+  const key = button.dataset.key;
+  if (event.target.closest('.cn-chip-spk')) {
+    const text = chineseItemText(key);
+    if (text) speakChinese(text);
+    return;
+  }
+  toggleChineseMark(button.dataset.kind, key);
+}
+
+function chineseUnitProgress(unit) {
+  const progress = chineseProgress();
+  const tally = kind => chineseUnitList(unit, kind)
+    .reduce((sum, _, index) => sum + (progress[kind][chineseKey(unit.id, kind, index)] ? 1 : 0), 0);
+  return {
+    recite: { done: tally('recite'), total: unit.recite.length },
+    chars: { done: tally('chars'), total: unit.chars.length },
+    writes: { done: tally('writes'), total: unit.writes.length },
+    words: { done: tally('words'), total: unit.words.length },
+  };
+}
+
+function chineseReciteCard(item, index, unitId, done) {
+  const key = chineseKey(unitId, 'recite', index);
+  const lines = String(item.text || '').split('\n')
+    .map(line => `<p>${escapeHtml(line)}</p>`).join('');
+  return `<article class="cn-card ${done ? 'is-done' : ''}">
+    <div class="cn-card-head">
+      <div>
+        <p class="eyebrow">${escapeHtml(item.from || '必背')}</p>
+        <h3>${escapeHtml(item.title)}</h3>
+        ${item.author ? `<p class="cn-author">${escapeHtml(item.author)}</p>` : ''}
+      </div>
+      <span class="cn-kind">${escapeHtml(item.kind || '')}</span>
+    </div>
+    <div class="cn-text">${lines}</div>
+    <div class="cn-card-actions">
+      <button class="ghost-button" type="button" data-action="cn-speak" data-key="${key}"><svg><use href="#i-volume"/></svg>朗读</button>
+      <button class="${done ? 'primary-button' : 'secondary-button'}" type="button" data-action="cn-mark" data-kind="recite" data-key="${key}">${done ? '已会背' : '标记已背'}</button>
+    </div>
+  </article>`;
+}
+
+function chineseChip(text, pinyin, kind, key, done) {
+  return `<button class="cn-chip ${done ? 'is-done' : ''}" type="button" data-action="cn-chip" data-kind="${kind}" data-key="${key}">
+    <span class="cn-chip-char">${escapeHtml(text)}</span>
+    ${pinyin ? `<span class="cn-chip-py">${escapeHtml(pinyin)}</span>` : ''}
+    <span class="cn-chip-spk" aria-hidden="true"><svg><use href="#i-volume"/></svg></span>
+  </button>`;
+}
+
+function chineseBlockHead(title, subtitle, kind, done, total) {
+  return `<div class="cn-block-head">
+    <div><h3>${escapeHtml(title)}</h3><p>${done} / ${total} 已掌握</p></div>
+    <div class="cn-bulk">
+      <button type="button" data-action="cn-bulk" data-kind="${kind}" data-mode="all">全标</button>
+      <button type="button" data-action="cn-bulk" data-kind="${kind}" data-mode="clear">清除</button>
+    </div>
+  </div>`;
+}
+
+function chineseView() {
+  const book = chineseBook();
+  if (!book) {
+    return `<section class="view"><div class="empty-state"><div class="empty-icon"><svg><use href="#i-book"/></svg></div><h3>语文数据未加载</h3><p>请关闭后重新打开应用。</p><button class="primary-button" data-action="route" data-route="today">回到今日</button></div></section>`;
+  }
+  const unit = book.units.find(item => item.id === state.chineseUnit) || book.units[0];
+  state.chineseUnit = unit.id;
+  const progress = chineseProgress();
+  const stats = chineseUnitProgress(unit);
+  const totals = book.units.reduce((acc, item) => {
+    const value = chineseUnitProgress(item);
+    CHINESE_KINDS.forEach(kind => {
+      acc[kind].done += value[kind].done;
+      acc[kind].total += value[kind].total;
+    });
+    return acc;
+  }, { recite: { done: 0, total: 0 }, chars: { done: 0, total: 0 }, writes: { done: 0, total: 0 }, words: { done: 0, total: 0 } });
+  const totalAll = CHINESE_KINDS.reduce((sum, kind) => sum + totals[kind].total, 0);
+  const doneAll = CHINESE_KINDS.reduce((sum, kind) => sum + totals[kind].done, 0);
+  const percent = totalAll ? Math.round(doneAll / totalAll * 100) : 0;
+  const tabs = [['recite', '必背', unit.recite.length], ['chars', '生字', unit.chars.length], ['words', '词语', unit.words.length]];
+  const mark = (kind, index) => Boolean(progress[kind][chineseKey(unit.id, kind, index)]);
+
+  let content = '';
+  if (state.chineseTab === 'chars') {
+    const charChips = unit.chars.map(([char, pinyin], index) => chineseChip(char, pinyin, 'chars', chineseKey(unit.id, 'chars', index), mark('chars', index))).join('');
+    const writeChips = unit.writes.map((char, index) => chineseChip(char, '', 'writes', chineseKey(unit.id, 'writes', index), mark('writes', index))).join('');
+    content = `<section class="cn-block">
+      ${chineseBlockHead('会认 · 识字表', '', 'chars', stats.chars.done, stats.chars.total)}
+      <p class="cn-hint">点一下标记已掌握，点右上角喇叭听读音。</p>
+      <div class="cn-chips">${charChips}</div>
+    </section>
+    <section class="cn-block">
+      ${chineseBlockHead('会写 · 写字表', '', 'writes', stats.writes.done, stats.writes.total)}
+      <p class="cn-hint">要求会写、会默写。点一下标记已掌握。</p>
+      <div class="cn-chips">${writeChips}</div>
+    </section>`;
+  } else if (state.chineseTab === 'words') {
+    const chips = unit.words.map((word, index) => chineseChip(word, '', 'words', chineseKey(unit.id, 'words', index), mark('words', index))).join('');
+    content = `<section class="cn-block">
+      ${chineseBlockHead('课本词语表', '', 'words', stats.words.done, stats.words.total)}
+      <p class="cn-hint">听写前先点一点词语听读音，再标记已掌握。</p>
+      <div class="cn-chips">${chips}</div>
+    </section>`;
+  } else {
+    content = unit.recite.length
+      ? unit.recite.map((item, index) => chineseReciteCard(item, index, unit.id, mark('recite', index))).join('')
+      : `<div class="card cn-empty"><h3>本单元没有必背篇目</h3><p>${escapeHtml(unit.note || '这个单元的语文园地没有日积月累，可以到生字、词语里复习。')}</p></div>`;
+  }
+
+  const unitChips = book.units.map(item => {
+    const value = chineseUnitProgress(item);
+    const allDone = CHINESE_KINDS.every(kind => !value[kind].total || value[kind].done === value[kind].total);
+    return `<button type="button" class="${item.id === unit.id ? 'active' : ''}" data-action="cn-unit" data-unit="${item.id}" aria-pressed="${item.id === unit.id}">第${item.id}单元<small>${escapeHtml(item.title)}</small>${allDone ? '<i class="cn-unit-done">✓</i>' : ''}</button>`;
+  }).join('');
+
+  return `<section class="view cn-view">
+    <div class="section-heading">
+      <div><p class="eyebrow">语文 · ${escapeHtml(book.label)}</p><h2>统编版语文</h2><p>${escapeHtml(book.edition)} · 必背 · 生字 · 词语</p></div>
+      <button class="text-button" type="button" data-action="route" data-route="today">返回今日</button>
+    </div>
+    <div class="cn-summary">
+      <div class="cn-summary-top"><strong>${percent}%</strong><span>${doneAll} / ${totalAll} 项已掌握</span></div>
+      <div class="progress-track"><span style="width:${percent}%"></span></div>
+      <div class="cn-summary-meta">
+        <span>必背 ${totals.recite.done}/${totals.recite.total}</span>
+        <span>识字 ${totals.chars.done}/${totals.chars.total}</span>
+        <span>写字 ${totals.writes.done}/${totals.writes.total}</span>
+        <span>词语 ${totals.words.done}/${totals.words.total}</span>
+      </div>
+    </div>
+    <div class="textbook-unit-row cn-unit-row" role="group" aria-label="选择单元">${unitChips}</div>
+    <div class="cn-unit-title"><div><h3>第 ${unit.id} 单元 · ${escapeHtml(unit.title)}</h3><p>${unit.lessons.map(escapeHtml).join(' · ')}</p></div></div>
+    <div class="textbook-tabs cn-tabs" role="group" aria-label="内容板块">${tabs.map(([key, label, count]) => `<button type="button" data-action="cn-tab" data-tab="${key}" class="${state.chineseTab === key ? 'active' : ''}" aria-pressed="${state.chineseTab === key}">${label}<small>${count}</small></button>`).join('')}</div>
+    ${content}
+  </section>`;
+}
+
+/* ---------- 语文模块 end ---------- */
 
 function submitWord(event) {
   event.preventDefault();
@@ -4202,6 +4447,14 @@ main.addEventListener('click', event => {
     eraseLetterKey();
   } else if (action === 'rate') rateCurrent(button.dataset.rating);
   else if (action === 'speak') speak(button.dataset.word);
+  else if (action === 'cn-unit') { state.chineseUnit = Number(button.dataset.unit) || 1; render(); }
+  else if (action === 'cn-tab') { state.chineseTab = button.dataset.tab === 'chars' || button.dataset.tab === 'words' ? button.dataset.tab : 'recite'; render(); }
+  else if (action === 'cn-mark') toggleChineseMark(button.dataset.kind, button.dataset.key);
+  else if (action === 'cn-bulk') bulkChineseMark(button.dataset.kind, button.dataset.mode);
+  else if (action === 'cn-speak') {
+    const text = chineseItemText(button.dataset.key);
+    if (text) speakChinese(text);
+  } else if (action === 'cn-chip') handleChineseChip(button, event);
   else if (action === 'filter') { state.libraryFilter = button.dataset.filter; render(); }
   else if (action === 'camera') startCamera();
   else if (action === 'capture') capturePhoto();
