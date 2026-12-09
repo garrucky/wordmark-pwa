@@ -395,6 +395,8 @@ function openAiModal() {
   document.getElementById('aiKeyInput').value = settings.key;
   document.getElementById('aiKeyMask').textContent = maskApiKey(settings.key);
   document.getElementById('aiBaseUrl').value = settings.baseUrl;
+  document.getElementById('aiProxyBase').value = settings.proxyBase || '';
+  document.getElementById('aiProxyToken').value = settings.proxyToken || '';
   document.getElementById('aiOcrModel').value = settings.ocrModel;
   document.getElementById('aiTextModel').value = settings.textModel;
   document.getElementById('aiTtsModel').value = settings.ttsModel;
@@ -423,6 +425,8 @@ function saveAiFromForm() {
     ttsModel: document.getElementById('aiTtsModel').value.trim() || AI_DEFAULTS.ttsModel,
     voice: document.getElementById('aiVoice').value.trim() || AI_DEFAULTS.voice,
     asrModel: document.getElementById('aiAsrModel').value.trim() || AI_DEFAULTS.asrModel,
+    proxyBase: document.getElementById('aiProxyBase').value.trim().replace(/\/+$/, ''),
+    proxyToken: document.getElementById('aiProxyToken').value.trim(),
     voiceSplit: state.ai?.voiceSplit !== false,
     enabled: {
       ocr: document.getElementById('aiOcrToggle').checked,
@@ -2543,6 +2547,8 @@ const AI_DEFAULTS = {
   ttsModel: 'qwen-audio-3.1-tts-flash',
   voice: 'longanhuan_v3.1',
   asrModel: 'qwen-audio-3.0-asr-flash',
+  proxyBase: '',
+  proxyToken: '',
   voiceSplit: true,
   enabled: { ocr: true, examples: false, tts: false, asr: true },
 };
@@ -2566,6 +2572,8 @@ function loadAiSettings() {
       settings.voice = String(parsed.voice || settings.voice);
       settings.asrModel = String(parsed.asrModel || settings.asrModel);
       settings.voiceSplit = parsed.voiceSplit !== false;
+      settings.proxyBase = String(parsed.proxyBase || '').replace(/\/+$/, '');
+      settings.proxyToken = String(parsed.proxyToken || '');
       settings.enabled = { ...settings.enabled, ...(parsed.enabled || {}) };
     }
   } catch (error) {
@@ -2598,8 +2606,10 @@ function maskApiKey(key) {
 }
 
 function aiEndpoint(path) {
-  const base = String(state.ai?.baseUrl || AI_DEFAULTS.baseUrl).replace(/\/+$/, '');
-  return base + path;
+  const direct = String(state.ai?.baseUrl || AI_DEFAULTS.baseUrl).replace(/\/+$/, '');
+  const proxy = String(state.ai?.proxyBase || '').replace(/\/+$/, '');
+  if (aiProvider() === 'deepseek' || !proxy) return direct + path;
+  return proxy + path;
 }
 
 function aiProvider() {
@@ -2654,9 +2664,12 @@ async function deepseekToolsOcr(dataUrl) {
 }
 
 function aiFetch(path, body, timeout = 20000) {
+  const headers = { 'Content-Type': 'application/json', Authorization: 'Bearer ' + state.ai.key };
+  const viaProxy = aiProvider() !== 'deepseek' && Boolean(state.ai?.proxyBase);
+  if (viaProxy && state.ai.proxyToken) headers['X-Proxy-Token'] = state.ai.proxyToken;
   return fetch(aiEndpoint(path), {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + state.ai.key },
+    headers,
     body: JSON.stringify(body),
     signal: AbortSignal.timeout(timeout),
   });
@@ -4464,5 +4477,5 @@ document.addEventListener('visibilitychange', () => {
   }
 });
 if ('serviceWorker' in navigator && location.protocol !== 'file:') {
-  window.addEventListener('load', () => navigator.serviceWorker.register('./sw.js?v=79').catch(error => console.warn('Service Worker 注册失败', error)));
+  window.addEventListener('load', () => navigator.serviceWorker.register('./sw.js?v=81').catch(error => console.warn('Service Worker 注册失败', error)));
 }

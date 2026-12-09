@@ -1,0 +1,11 @@
+name = "wordmark-ai-proxy"
+main = "worker.js"
+compatibility_date = "2025-01-01"
+
+# 可选环境变量（用 wrangler secret put 设置，不要写进仓库）：
+#   PROXY_TOKEN    共享口令，客户端需在 X-Proxy-Token 头携带
+#   DASHSCOPE_KEY  若设置则由代理注入 Key；不设置则透传客户端 Authorization
+#   UPSTREAM       上游地址，默认 https://token-plan.cn-beijing.maas.aliyuncs.com
+
+[vars]
+UPSTREAM = "https://token-plan.cn-beijing.maas.aliyuncs.com"

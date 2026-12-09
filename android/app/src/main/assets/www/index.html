@@ -184,8 +184,10 @@
         </div>
         <label>ASR 模型（语音识别）<input id="aiAsrModel" autocomplete="off"></label>
         <button class="ghost-button full-width" type="button" id="aiPreset">Token Plan 预设（接口地址 + qwen3.8-flash + ASR）</button>
-        <p class="field-hint" id="aiPlanHint" hidden>Token Plan 专属域名不支持浏览器跨域，网页直连可能失败（语音可用系统识别兜底）；该套餐的 TTS 暂不可用，AI 朗读请保持关闭。</p>
+        <p class="field-hint" id="aiPlanHint" hidden>Token Plan 专属域名不支持浏览器跨域，需在下方填写代理地址后使用（语音可用系统识别兜底）；该套餐的 TTS 暂不可用，AI 朗读请保持关闭。</p>
         <label>接口地址<input id="aiBaseUrl" autocomplete="off"></label>
+        <label>代理地址（阿里 Token Plan 用，DeepSeek 直连不走代理）<input id="aiProxyBase" autocomplete="off" placeholder="https://wordmark-ai-proxy.xxx.workers.dev"></label>
+        <label>代理口令（可选）<input id="aiProxyToken" autocomplete="off" placeholder="自建代理的共享口令"></label>
         <label class="ai-toggle"><input id="aiOcrToggle" type="checkbox" checked><span>AI 识图（扫描单词表）</span></label>
         <label class="ai-toggle"><input id="aiExamplesToggle" type="checkbox"><span>AI 例句（详情页手动生成）</span></label>
         <label class="ai-toggle"><input id="aiTtsToggle" type="checkbox"><span>AI 朗读（单词发音）</span></label>
@@ -233,6 +235,6 @@
   <script src="vendor/dictionary-zh.js?v=4"></script>
   <script src="vendor/syllables.js"></script>
   <script src="vendor/textbooks.js?v=1"></script>
-  <script src="app.js?v=73"></script>
+  <script src="app.js?v=75"></script>
 </body>
 </html>
