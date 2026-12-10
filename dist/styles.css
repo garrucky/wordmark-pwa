@@ -1062,6 +1062,32 @@ body.review-summary-active { height: auto; min-height: 100vh; overflow: visible;
 .cn-poem-actions { flex-wrap: wrap; }
 .cn-poem-actions .ghost-button, .cn-poem-actions .primary-button, .cn-poem-actions .secondary-button { flex: 1 1 44%; }
 .cn-poem-bulk { margin: 10px 0 4px; }
+
+.cn-plan-block { padding: 0; overflow: hidden; }
+.cn-plan-toggle { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 10px; width: 100%; padding: 13px 15px; border: 0; background: transparent; text-align: left; font: inherit; cursor: pointer; }
+.cn-plan-toggle-title { color: hsl(var(--ink-900)); font-size: 15px; font-weight: 700; }
+.cn-plan-toggle-meta { color: hsl(var(--ink-500)); font-size: 11px; }
+.cn-plan-toggle-arrow { color: hsl(var(--teal-700)); font-size: 11px; font-weight: 700; }
+.cn-plan-block .cn-plan-list, .cn-plan-block .cn-hint { margin: 0; padding: 0 15px 14px; }
+.cn-home-tiles { margin: 4px 0 2px; }
+.cn-book-tabs { margin: 2px 0 4px; }
+.cn-plan-actions { flex-wrap: wrap; }
+.cn-card-badges { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 6px; }
+.cn-card-badges:empty { display: none; }
+.cn-badge { padding: 2px 8px; border-radius: 999px; font-size: 10px; font-style: normal; font-weight: 750; }
+.cn-badge.is-recited { color: hsl(var(--teal-700)); background: hsl(var(--teal-100)); }
+.cn-badge.is-written { color: hsl(var(--white)); background: hsl(var(--teal-700)); }
+.cn-badge.is-plan { color: hsl(var(--ink-500)); background: hsl(var(--paper-100)); }
+.cn-plan-text .cn-badge { margin-left: 6px; vertical-align: middle; }
+
+.cn-custom-form { display: grid; grid-template-columns: 1fr 1fr auto; gap: 8px; margin-top: 10px; }
+.cn-custom-form.is-words { grid-template-columns: 1fr auto; }
+.cn-custom-form input { min-height: 40px; padding: 0 12px; border: 1px solid hsl(var(--paper-200)); border-radius: 12px; outline: 0; color: hsl(var(--ink-800)); background: hsl(var(--white)); font-size: 16px; }
+.cn-custom-form input:focus { border-color: hsl(var(--teal-600)); box-shadow: 0 0 0 3px hsl(var(--teal-100)); }
+.cn-custom-form .primary-button { min-height: 40px; padding: 0 16px; }
+.cn-custom-chips { margin-top: 12px; }
+.cn-chip.has-remove { grid-template-columns: 1fr auto auto; }
+.cn-chip-remove { display: grid; place-items: center; width: 22px; padding: 0; border: 0; border-left: 1px solid hsl(var(--paper-100)); color: hsl(var(--coral-500)); background: hsl(var(--paper-50)); font-size: 10px; font-weight: 800; cursor: pointer; }
 .cn-poem-bulk button { width: 100%; min-height: 36px; }
 .cn-card.is-planned { border-color: hsl(var(--teal-600) / .35); }
 .cn-empty { padding: 22px 18px; text-align: center; }
