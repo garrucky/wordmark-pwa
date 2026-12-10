@@ -2,6 +2,7 @@ const DEFAULT_UPSTREAM = 'https://token-plan.cn-beijing.maas.aliyuncs.com';
 const ALLOWED_PATHS = new Set([
   '/compatible-mode/v1/chat/completions',
   '/api/v1/services/aigc/multimodal-generation/generation',
+  '/api/v1/services/audio/tts/SpeechSynthesizer',
 ]);
 const ALLOWED_ORIGINS = new Set([
   'https://garrucky.github.io',

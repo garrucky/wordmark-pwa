@@ -23,7 +23,7 @@ const path = require('path');
   const badOrigin = await worker.fetch(new Request('https://proxy.example' + chatPath, { method: 'POST', headers: { Origin: 'https://evil.example' } }), {});
   assert.strictEqual(badOrigin.status, 403);
 
-  const badPath = await worker.fetch(new Request('https://proxy.example/v1/tools/tts', { method: 'POST', headers: { Origin: origin } }), {});
+  const badPath = await worker.fetch(new Request('https://proxy.example/v1/models', { method: 'POST', headers: { Origin: origin } }), {});
   assert.strictEqual(badPath.status, 404);
 
   const getMethod = await worker.fetch(new Request('https://proxy.example' + chatPath, { method: 'GET', headers: { Origin: origin } }), {});

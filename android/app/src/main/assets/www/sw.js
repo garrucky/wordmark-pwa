@@ -1,4 +1,4 @@
-const CACHE_NAME = 'wordmark-shell-v82';
+const CACHE_NAME = 'wordmark-shell-v86';
 const AUDIO_CACHE_NAME = 'wordmark-pronunciation-v1';
 const APP_SHELL = [
   './',

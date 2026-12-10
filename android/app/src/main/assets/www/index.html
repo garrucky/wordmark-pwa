@@ -8,7 +8,7 @@
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" href="icons/icon-192.png">
   <link rel="apple-touch-icon" href="icons/icon-192.png">
-  <link rel="stylesheet" href="styles.css?v=59">
+  <link rel="stylesheet" href="styles.css?v=63">
   <title>词刻 WordMark</title>
 </head>
 <body>
@@ -39,13 +39,7 @@
   <div class="phone-shell">
     <main id="appMain" class="app-main"></main>
 
-    <nav class="bottom-nav" aria-label="主导航">
-      <button class="nav-item active" data-route="today"><svg><use href="#i-home"/></svg><span>今日</span></button>
-      <button class="nav-item" data-route="review"><svg><use href="#i-review"/></svg><span>复习</span><b id="navDueBadge" class="due-badge" hidden>0</b></button>
-      <button class="nav-item scan-nav" data-route="scan"><span class="scan-nav-icon"><svg><use href="#i-plus"/></svg></span><span>添加</span></button>
-      <button class="nav-item" data-route="library"><svg><use href="#i-book"/></svg><span>词库</span></button>
-      <button class="nav-item" data-route="stats"><svg><use href="#i-user"/></svg><span>我的</span></button>
-    </nav>
+    <nav class="bottom-nav" id="appNav" aria-label="主导航"></nav>
   </div>
 
   <section id="printSheet" class="print-sheet" aria-hidden="true"></section>
@@ -236,6 +230,6 @@
   <script src="vendor/syllables.js"></script>
   <script src="vendor/textbooks.js?v=1"></script>
   <script src="vendor/chinese.js?v=1"></script>
-  <script src="app.js?v=76"></script>
+  <script src="app.js?v=79"></script>
 </body>
 </html>
