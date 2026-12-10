@@ -1032,23 +1032,38 @@ body.review-summary-active { height: auto; min-height: 100vh; overflow: visible;
 .cn-chip {
   position: relative;
   display: grid;
-  place-items: center;
-  min-width: 52px;
+  grid-template-columns: 1fr auto;
+  align-items: stretch;
+  min-width: 56px;
   min-height: 56px;
-  padding: 6px 10px 8px;
   border: 1px solid hsl(var(--paper-200));
   border-radius: 12px;
   background: hsl(var(--white));
   line-height: 1.1;
+  overflow: hidden;
 }
-.cn-chip:active { transform: scale(.97); }
+.cn-chip-main { position: relative; display: grid; place-items: center; min-width: 0; padding: 6px 22px 8px 10px; border: 0; background: transparent; font: inherit; cursor: pointer; }
+.cn-chip-main:active { background: hsl(var(--paper-50)); }
 .cn-chip-char { font-family: var(--font-serif); font-size: 20px; font-weight: 600; color: hsl(var(--ink-800)); }
 .cn-chip-py { margin-top: 2px; color: hsl(var(--ink-400)); font-size: 9px; letter-spacing: .02em; }
-.cn-chip-spk { position: absolute; top: 3px; right: 4px; display: grid; place-items: center; width: 16px; height: 16px; border-radius: 50%; color: hsl(var(--ink-400)); background: hsl(var(--paper-50)); }
-.cn-chip-spk svg { width: 10px; height: 10px; }
-.cn-chip.is-done { border-color: hsl(var(--teal-600) / .4); background: hsl(var(--teal-50)); }
-.cn-chip.is-done .cn-chip-char { color: hsl(var(--teal-700)); }
-.cn-chip.is-done .cn-chip-spk { color: hsl(var(--teal-700)); background: hsl(var(--teal-100)); }
+.cn-chip-spk { position: absolute; top: 4px; right: 4px; display: grid; place-items: center; width: 15px; height: 15px; border-radius: 50%; color: hsl(var(--ink-400)); background: hsl(var(--paper-50)); }
+.cn-chip-spk svg { width: 9px; height: 9px; }
+.cn-chip-plan { display: grid; place-items: center; width: 22px; padding: 0; border: 0; border-left: 1px solid hsl(var(--paper-100)); color: hsl(var(--ink-400)); background: hsl(var(--paper-50)); font-size: 13px; font-weight: 800; cursor: pointer; }
+.cn-chip-plan.is-on { color: hsl(var(--teal-700)); background: hsl(var(--teal-50)); }
+.cn-chip.is-planned { border-color: hsl(var(--teal-600) / .4); }
+.cn-plan-list { display: grid; gap: 8px; margin: 10px 0 0; padding: 0; list-style: none; }
+.cn-plan-row { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 8px 10px; padding: 10px 12px; border: 1px solid hsl(var(--paper-200)); border-radius: 12px; background: hsl(var(--white)); }
+.cn-plan-kind { padding: 2px 7px; border-radius: 999px; color: hsl(var(--teal-700)); background: hsl(var(--teal-100)); font-size: 10px; font-weight: 750; }
+.cn-plan-text { min-width: 0; overflow: hidden; color: hsl(var(--ink-900)); font-family: var(--font-serif); font-size: 15px; text-overflow: ellipsis; white-space: nowrap; }
+.cn-plan-due { color: hsl(var(--ink-400)); font-size: 10px; }
+.cn-plan-due.is-due { color: hsl(var(--coral-500)); font-weight: 700; }
+.cn-plan-actions { grid-column: 1 / -1; display: flex; gap: 8px; }
+.cn-plan-actions .secondary-button, .cn-plan-actions .ghost-button { flex: 1; min-height: 36px; font-size: 12px; }
+.cn-poem-actions { flex-wrap: wrap; }
+.cn-poem-actions .ghost-button, .cn-poem-actions .primary-button, .cn-poem-actions .secondary-button { flex: 1 1 44%; }
+.cn-poem-bulk { margin: 10px 0 4px; }
+.cn-poem-bulk button { width: 100%; min-height: 36px; }
+.cn-card.is-planned { border-color: hsl(var(--teal-600) / .35); }
 .cn-empty { padding: 22px 18px; text-align: center; }
 .cn-empty h3 { margin: 0; font-size: 15px; }
 .cn-empty p { margin: 6px 0 0; color: hsl(var(--ink-500)); font-size: 12px; line-height: 1.7; }

@@ -1040,23 +1040,38 @@ body.review-summary-active { height: auto; min-height: 100vh; overflow: visible;
 .cn-chip {
   position: relative;
   display: grid;
-  place-items: center;
-  min-width: 52px;
+  grid-template-columns: 1fr auto;
+  align-items: stretch;
+  min-width: 56px;
   min-height: 56px;
-  padding: 6px 10px 8px;
   border: 1px solid hsl(var(--paper-200));
   border-radius: 12px;
   background: hsl(var(--white));
   line-height: 1.1;
+  overflow: hidden;
 }
-.cn-chip:active { transform: scale(.97); }
+.cn-chip-main { position: relative; display: grid; place-items: center; min-width: 0; padding: 6px 22px 8px 10px; border: 0; background: transparent; font: inherit; cursor: pointer; }
+.cn-chip-main:active { background: hsl(var(--paper-50)); }
 .cn-chip-char { font-family: var(--font-serif); font-size: 20px; font-weight: 600; color: hsl(var(--ink-800)); }
 .cn-chip-py { margin-top: 2px; color: hsl(var(--ink-400)); font-size: 9px; letter-spacing: .02em; }
-.cn-chip-spk { position: absolute; top: 3px; right: 4px; display: grid; place-items: center; width: 16px; height: 16px; border-radius: 50%; color: hsl(var(--ink-400)); background: hsl(var(--paper-50)); }
-.cn-chip-spk svg { width: 10px; height: 10px; }
-.cn-chip.is-done { border-color: hsl(var(--teal-600) / .4); background: hsl(var(--teal-50)); }
-.cn-chip.is-done .cn-chip-char { color: hsl(var(--teal-700)); }
-.cn-chip.is-done .cn-chip-spk { color: hsl(var(--teal-700)); background: hsl(var(--teal-100)); }
+.cn-chip-spk { position: absolute; top: 4px; right: 4px; display: grid; place-items: center; width: 15px; height: 15px; border-radius: 50%; color: hsl(var(--ink-400)); background: hsl(var(--paper-50)); }
+.cn-chip-spk svg { width: 9px; height: 9px; }
+.cn-chip-plan { display: grid; place-items: center; width: 22px; padding: 0; border: 0; border-left: 1px solid hsl(var(--paper-100)); color: hsl(var(--ink-400)); background: hsl(var(--paper-50)); font-size: 13px; font-weight: 800; cursor: pointer; }
+.cn-chip-plan.is-on { color: hsl(var(--teal-700)); background: hsl(var(--teal-50)); }
+.cn-chip.is-planned { border-color: hsl(var(--teal-600) / .4); }
+.cn-plan-list { display: grid; gap: 8px; margin: 10px 0 0; padding: 0; list-style: none; }
+.cn-plan-row { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 8px 10px; padding: 10px 12px; border: 1px solid hsl(var(--paper-200)); border-radius: 12px; background: hsl(var(--white)); }
+.cn-plan-kind { padding: 2px 7px; border-radius: 999px; color: hsl(var(--teal-700)); background: hsl(var(--teal-100)); font-size: 10px; font-weight: 750; }
+.cn-plan-text { min-width: 0; overflow: hidden; color: hsl(var(--ink-900)); font-family: var(--font-serif); font-size: 15px; text-overflow: ellipsis; white-space: nowrap; }
+.cn-plan-due { color: hsl(var(--ink-400)); font-size: 10px; }
+.cn-plan-due.is-due { color: hsl(var(--coral-500)); font-weight: 700; }
+.cn-plan-actions { grid-column: 1 / -1; display: flex; gap: 8px; }
+.cn-plan-actions .secondary-button, .cn-plan-actions .ghost-button { flex: 1; min-height: 36px; font-size: 12px; }
+.cn-poem-actions { flex-wrap: wrap; }
+.cn-poem-actions .ghost-button, .cn-poem-actions .primary-button, .cn-poem-actions .secondary-button { flex: 1 1 44%; }
+.cn-poem-bulk { margin: 10px 0 4px; }
+.cn-poem-bulk button { width: 100%; min-height: 36px; }
+.cn-card.is-planned { border-color: hsl(var(--teal-600) / .35); }
 .cn-empty { padding: 22px 18px; text-align: center; }
 .cn-empty h3 { margin: 0; font-size: 15px; }
 .cn-empty p { margin: 6px 0 0; color: hsl(var(--ink-500)); font-size: 12px; line-height: 1.7; }
@@ -6077,6 +6092,7 @@ window.WORDMARK_CHINESE = {
   ],
 };
 </script>
+  <script src="vendor/poems.js?v=1"></script>
   <script>
 const STORAGE_KEY = 'wordmark.words.v1';
 const ACCOUNTS_KEY = 'wordmark.accounts.v1';
@@ -6091,7 +6107,7 @@ const DICTATION_KEY = 'wordmark.dictation.v1';
 const CHINESE_KEY = 'wordmark.chinese.v1';
 const SUBJECT_KEY = 'wordmark.subject.v1';
 const EN_ROUTES = ['today', 'review', 'scan', 'library', 'stats'];
-const CN_ROUTES = ['cn-home', 'cn-dictation', 'cn-chars', 'cn-words', 'cn-progress'];
+const CN_ROUTES = ['cn-home', 'cn-dictation', 'cn-chars', 'cn-words', 'cn-poems', 'cn-progress'];
 const NAV_ITEMS = {
   en: [
     { route: 'today', icon: 'i-home', label: '今日' },
@@ -6105,6 +6121,7 @@ const NAV_ITEMS = {
     { route: 'cn-dictation', icon: 'i-volume', label: '听写', badge: 'cnDue' },
     { route: 'cn-chars', icon: 'i-review', label: '生字' },
     { route: 'cn-words', icon: 'i-search', label: '词语' },
+    { route: 'cn-poems', icon: 'i-book', label: '古诗' },
     { route: 'cn-progress', icon: 'i-chart', label: '进度' },
   ],
 };
@@ -6190,10 +6207,10 @@ const state = {
   dictationTimer: null,
   chineseBook: 'cn4u',
   chineseUnit: 1,
-  chineseTab: 'recite',
   cnSession: null,
   cnDictationScope: 'unit',
   cnDictationTimer: null,
+  cnPoemFilter: 'all',
 };
 const enrichmentQueue = [];
 let enrichmentRunning = false;
@@ -7021,6 +7038,7 @@ function renderNav() {
   if (!nav) return;
   nav.hidden = state.route === 'subjects';
   const items = NAV_ITEMS[state.subject === 'cn' ? 'cn' : 'en'];
+  nav.style.gridTemplateColumns = `repeat(${items.length}, 1fr)`;
   nav.innerHTML = items.map(item => {
     const active = item.route === state.route || (state.route === 'chinese' && item.route === 'cn-home');
     const badge = item.badge === 'due' ? '<b class="due-badge" id="navDueBadge" hidden>0</b>'
@@ -7068,6 +7086,7 @@ function render() {
   else if (state.route === 'cn-dictation') main.innerHTML = cnDictationRouteView();
   else if (state.route === 'cn-chars') main.innerHTML = cnCharsView();
   else if (state.route === 'cn-words') main.innerHTML = cnWordsView();
+  else if (state.route === 'cn-poems') main.innerHTML = cnPoemsView();
   else if (state.route === 'cn-progress') main.innerHTML = cnProgressView();
   else if (state.route === 'subjects') main.innerHTML = subjectsView();
 
@@ -8307,6 +8326,8 @@ function importTextbookUnit() {
 const CHINESE_KEY_PREFIX = { recite: 'r', chars: 'c', writes: 'x', words: 'w' };
 const CHINESE_KIND_BY_PREFIX = { r: 'recite', c: 'chars', x: 'writes', w: 'words' };
 const CHINESE_KINDS = ['recite', 'chars', 'writes', 'words'];
+const CN_KIND_LABELS = { recite: '必背', chars: '识字', writes: '写字', words: '词语', poem: '古诗' };
+const CN_POEM_FILTERS = [['all', '全部'], ['todo', '未背'], ['recited', '已背'], ['written', '已默写']];
 
 let chineseProgressAll = (() => {
   try {
@@ -8326,9 +8347,8 @@ function chineseProgress() {
   const id = state.accountId || LEGACY_ACCOUNT_ID;
   if (!chineseProgressAll[id] || typeof chineseProgressAll[id] !== 'object') chineseProgressAll[id] = {};
   const progress = chineseProgressAll[id];
-  CHINESE_KINDS.forEach(kind => {
-    if (!progress[kind] || typeof progress[kind] !== 'object') progress[kind] = {};
-  });
+  if (!progress.srs || typeof progress.srs !== 'object') progress.srs = {};
+  if (!progress.poems || typeof progress.poems !== 'object') progress.poems = {};
   return progress;
 }
 
@@ -8346,10 +8366,14 @@ function chineseKey(unitId, kind, index) {
 
 function chineseParseKey(key) {
   const match = /^u(\d+)([rcxw])(\d+)$/.exec(String(key || ''));
-  if (!match) return null;
-  const kind = CHINESE_KIND_BY_PREFIX[match[2]];
-  if (!kind) return null;
-  return { unitId: Number(match[1]), kind, index: Number(match[3]) };
+  if (match) {
+    const kind = CHINESE_KIND_BY_PREFIX[match[2]];
+    if (!kind) return null;
+    return { unitId: Number(match[1]), kind, index: Number(match[3]) };
+  }
+  const poem = /^p(\d+)$/.exec(String(key || ''));
+  if (poem) return { poemId: Number(poem[1]), kind: 'poem', index: Number(poem[1]) - 1 };
+  return null;
 }
 
 function chineseUnitList(unit, kind) {
@@ -8360,101 +8384,114 @@ function chineseUnitList(unit, kind) {
   return unit.words;
 }
 
-function chineseItemText(key) {
+function poemsData() {
+  return window.WORDMARK_POEMS?.poems || [];
+}
+
+function poemById(id) {
+  return poemsData().find(poem => poem.id === Number(id)) || null;
+}
+
+function cnResolve(key) {
   const parsed = chineseParseKey(key);
-  if (!parsed) return '';
+  if (!parsed) return null;
+  if (parsed.kind === 'poem') {
+    const poem = poemById(parsed.poemId);
+    if (!poem) return null;
+    return { key, kind: 'poem', text: poem.lines.join(''), title: poem.title, author: poem.author, dynasty: poem.dynasty, poem };
+  }
   const unit = chineseBook()?.units.find(item => item.id === parsed.unitId);
   const list = chineseUnitList(unit, parsed.kind);
   const item = list[parsed.index];
-  if (!item) return '';
-  if (parsed.kind === 'recite') return item.text || item.title || '';
-  return Array.isArray(item) ? item[0] : item;
+  if (item === undefined) return null;
+  if (parsed.kind === 'recite') {
+    return { key, kind: 'recite', text: String(item.text || ''), title: item.title || '', author: item.author || '', unitId: parsed.unitId, item };
+  }
+  const text = Array.isArray(item) ? item[0] : item;
+  const pinyin = Array.isArray(item) ? item[1] : '';
+  return { key, kind: parsed.kind, text: String(text || ''), pinyin: pinyin || '', unitId: parsed.unitId, item };
 }
 
-function toggleChineseMark(kind, key) {
-  if (!CHINESE_KINDS.includes(kind) || !key) return;
-  const progress = chineseProgress();
-  const bucket = progress[kind];
-  if (bucket[key]) delete bucket[key];
-  else bucket[key] = 1;
+function chineseItemText(key) {
+  const resolved = cnResolve(key);
+  return resolved ? resolved.text : '';
+}
+
+/* ---------- 学习计划（艾宾浩斯） ---------- */
+
+function cnSrs() {
+  return chineseProgress().srs;
+}
+
+function cnPlanEntry(key) {
+  const now = Date.now();
+  return { status: 'learning', reviewStep: 0, learnedAt: now, nextReview: now, history: [] };
+}
+
+function cnPlanToggle(key) {
+  if (!cnResolve(key)) return;
+  const srs = cnSrs();
+  if (srs[key]) delete srs[key];
+  else srs[key] = cnPlanEntry(key);
   saveChineseProgress();
   render();
 }
 
-function bulkChineseMark(kind, mode) {
-  const unit = chineseBook()?.units.find(item => item.id === state.chineseUnit);
-  if (!unit || !CHINESE_KINDS.includes(kind)) return;
-  const progress = chineseProgress();
-  const bucket = progress[kind];
-  chineseUnitList(unit, kind).forEach((_, index) => {
-    const key = chineseKey(unit.id, kind, index);
-    if (mode === 'clear') delete bucket[key];
-    else bucket[key] = 1;
+function cnPlanAdd(keys) {
+  const srs = cnSrs();
+  let added = 0;
+  keys.forEach(key => {
+    if (!cnResolve(key) || srs[key]) return;
+    srs[key] = cnPlanEntry(key);
+    added += 1;
   });
   saveChineseProgress();
   render();
+  showToast(added ? `已加入学习计划 ${added} 项` : '这些内容都已在学习计划里');
 }
 
-function handleChineseChip(button, event) {
-  const key = button.dataset.key;
-  if (event.target.closest('.cn-chip-spk')) {
-    const text = chineseItemText(key);
-    if (text) speakChinese(text);
-    return;
-  }
-  toggleChineseMark(button.dataset.kind, key);
+function cnPlanEntries() {
+  const srs = cnSrs();
+  return Object.keys(srs).map(cnResolve).filter(Boolean).map(item => ({
+    ...item,
+    srs: srs[item.key],
+    due: Number(srs[item.key].nextReview) <= Date.now(),
+  }));
 }
 
-function chineseUnitProgress(unit) {
-  const progress = chineseProgress();
-  const tally = kind => chineseUnitList(unit, kind)
-    .reduce((sum, _, index) => sum + (progress[kind][chineseKey(unit.id, kind, index)] ? 1 : 0), 0);
-  return {
-    recite: { done: tally('recite'), total: unit.recite.length },
-    chars: { done: tally('chars'), total: unit.chars.length },
-    writes: { done: tally('writes'), total: unit.writes.length },
-    words: { done: tally('words'), total: unit.words.length },
-  };
+function cnDueEntries() {
+  return cnPlanEntries().filter(item => item.due);
 }
 
-function chineseReciteCard(item, index, unitId, done) {
-  const key = chineseKey(unitId, 'recite', index);
-  const lines = String(item.text || '').split('\n')
-    .map(line => `<p>${escapeHtml(line)}</p>`).join('');
-  return `<article class="cn-card ${done ? 'is-done' : ''}">
-    <div class="cn-card-head">
-      <div>
-        <p class="eyebrow">${escapeHtml(item.from || '必背')}</p>
-        <h3>${escapeHtml(item.title)}</h3>
-        ${item.author ? `<p class="cn-author">${escapeHtml(item.author)}</p>` : ''}
-      </div>
-      <span class="cn-kind">${escapeHtml(item.kind || '')}</span>
-    </div>
-    <div class="cn-text">${lines}</div>
-    <div class="cn-card-actions">
-      <button class="ghost-button" type="button" data-action="cn-speak" data-key="${key}"><svg><use href="#i-volume"/></svg>朗读</button>
-      <button class="${done ? 'primary-button' : 'secondary-button'}" type="button" data-action="cn-mark" data-kind="recite" data-key="${key}">${done ? '已会背' : '标记已背'}</button>
-    </div>
-  </article>`;
+function cnPlanRate(key, rating) {
+  const entry = cnSrs()[key];
+  if (!entry) return;
+  applyReviewRating(entry, rating);
+  saveChineseProgress();
+  render();
 }
 
-function chineseChip(text, pinyin, kind, key, done) {
-  return `<button class="cn-chip ${done ? 'is-done' : ''}" type="button" data-action="cn-chip" data-kind="${kind}" data-key="${key}">
-    <span class="cn-chip-char">${escapeHtml(text)}</span>
-    ${pinyin ? `<span class="cn-chip-py">${escapeHtml(pinyin)}</span>` : ''}
-    <span class="cn-chip-spk" aria-hidden="true"><svg><use href="#i-volume"/></svg></span>
-  </button>`;
+function cnPoemMarks() {
+  return chineseProgress().poems;
 }
 
-function chineseBlockHead(title, subtitle, kind, done, total) {
-  return `<div class="cn-block-head">
-    <div><h3>${escapeHtml(title)}</h3><p>${done} / ${total} 已掌握</p></div>
-    <div class="cn-bulk">
-      <button type="button" data-action="cn-bulk" data-kind="${kind}" data-mode="all">全标</button>
-      <button type="button" data-action="cn-bulk" data-kind="${kind}" data-mode="clear">清除</button>
-    </div>
-  </div>`;
+function cnTogglePoemMark(id, mark) {
+  const poem = poemById(id);
+  if (!poem || !['recited', 'written'].includes(mark)) return;
+  const marks = cnPoemMarks();
+  const current = marks[poem.id] || {};
+  const field = mark === 'recited' ? 'recitedAt' : 'writtenAt';
+  if (current[field]) delete current[field];
+  else current[field] = Date.now();
+  if (Object.keys(current).length) marks[poem.id] = current;
+  else delete marks[poem.id];
+  const srs = cnSrs();
+  if (srs['p' + poem.id] && !current[field]) applyReviewRating(srs['p' + poem.id], 'again');
+  saveChineseProgress();
+  render();
 }
+
+/* ---------- 视图 ---------- */
 
 function cnHeader(title, subtitle) {
   const book = chineseBook();
@@ -8473,11 +8510,15 @@ function cnCurrentUnit() {
   return unit;
 }
 
+function cnUnitKeys(unit, kind) {
+  return chineseUnitList(unit, kind).map((_, index) => chineseKey(unit.id, kind, index));
+}
+
 function cnUnitRow(book, unit) {
+  const srs = cnSrs();
   const chips = book.units.map(item => {
-    const value = chineseUnitProgress(item);
-    const allDone = CHINESE_KINDS.every(kind => !value[kind].total || value[kind].done === value[kind].total);
-    return `<button type="button" class="${item.id === unit.id ? 'active' : ''}" data-action="cn-unit" data-unit="${item.id}" aria-pressed="${item.id === unit.id}">第${item.id}单元<small>${escapeHtml(item.title)}</small>${allDone ? '<i class="cn-unit-done">✓</i>' : ''}</button>`;
+    const planned = CHINESE_KINDS.reduce((sum, kind) => sum + cnUnitKeys(item, kind).filter(key => srs[key]).length, 0);
+    return `<button type="button" class="${item.id === unit.id ? 'active' : ''}" data-action="cn-unit" data-unit="${item.id}" aria-pressed="${item.id === unit.id}">第${item.id}单元<small>${escapeHtml(item.title)}</small>${planned ? `<i class="cn-unit-done">${planned}</i>` : ''}</button>`;
   }).join('');
   return `<div class="textbook-unit-row cn-unit-row" role="group" aria-label="选择单元">${chips}</div>`;
 }
@@ -8486,50 +8527,129 @@ function cnUnitTitle(unit) {
   return `<div class="cn-unit-title"><div><h3>第 ${unit.id} 单元 · ${escapeHtml(unit.title)}</h3><p>${unit.lessons.map(escapeHtml).join(' · ')}</p></div></div>`;
 }
 
-function cnTotals(book) {
-  const totals = book.units.reduce((acc, item) => {
-    const value = chineseUnitProgress(item);
-    CHINESE_KINDS.forEach(kind => {
-      acc[kind].done += value[kind].done;
-      acc[kind].total += value[kind].total;
-    });
-    return acc;
-  }, { recite: { done: 0, total: 0 }, chars: { done: 0, total: 0 }, writes: { done: 0, total: 0 }, words: { done: 0, total: 0 } });
-  const totalAll = CHINESE_KINDS.reduce((sum, kind) => sum + totals[kind].total, 0);
-  const doneAll = CHINESE_KINDS.reduce((sum, kind) => sum + totals[kind].done, 0);
-  return { totals, totalAll, doneAll, percent: totalAll ? Math.round(doneAll / totalAll * 100) : 0 };
-}
-
-function cnSummaryCard(book) {
-  const summary = cnTotals(book);
+function cnSummaryCard() {
+  const entries = cnPlanEntries();
+  const due = entries.filter(item => item.due).length;
+  const mastered = entries.filter(item => item.srs.status === 'mastered').length;
+  const marks = cnPoemMarks();
+  const poems = poemsData();
+  const recited = poems.filter(poem => marks[poem.id]?.recitedAt).length;
+  const written = poems.filter(poem => marks[poem.id]?.writtenAt).length;
   return `<div class="cn-summary">
-    <div class="cn-summary-top"><strong>${summary.percent}%</strong><span>${summary.doneAll} / ${summary.totalAll} 项已掌握</span></div>
-    <div class="progress-track"><span style="width:${summary.percent}%"></span></div>
+    <div class="cn-summary-top"><strong>${entries.length}</strong><span>项在学习计划 · 今日到期 ${due}</span></div>
     <div class="cn-summary-meta">
-      <span>必背 ${summary.totals.recite.done}/${summary.totals.recite.total}</span>
-      <span>识字 ${summary.totals.chars.done}/${summary.totals.chars.total}</span>
-      <span>写字 ${summary.totals.writes.done}/${summary.totals.writes.total}</span>
-      <span>词语 ${summary.totals.words.done}/${summary.totals.words.total}</span>
+      <span>已熟练 ${mastered}</span>
+      <span>古诗背过 ${recited}/${poems.length}</span>
+      <span>古诗默写 ${written}/${poems.length}</span>
     </div>
   </div>`;
+}
+
+function cnPlanRow(entry) {
+  const due = entry.due ? '今日到期' : `${nextReviewLabel(entry.srs.nextReview)}`;
+  const positive = entry.kind === 'chars' || entry.kind === 'writes' ? '会认了' : '背过了';
+  const actions = entry.kind === 'words'
+    ? `<button class="secondary-button" type="button" data-action="route" data-route="cn-dictation">去听写</button>`
+    : `<button class="secondary-button" type="button" data-action="cn-plan-rate" data-key="${escapeHtml(entry.key)}" data-rating="good">${positive}</button>
+       <button class="ghost-button" type="button" data-action="cn-plan-rate" data-key="${escapeHtml(entry.key)}" data-rating="again">重来</button>`;
+  return `<li class="cn-plan-row">
+    <span class="cn-plan-kind">${CN_KIND_LABELS[entry.kind] || ''}</span>
+    <span class="cn-plan-text">${escapeHtml(entry.title || entry.text)}</span>
+    <span class="cn-plan-due${entry.due ? ' is-due' : ''}">${escapeHtml(due)}</span>
+    <span class="cn-plan-actions">${actions}</span>
+  </li>`;
+}
+
+function cnPlanBlock(title) {
+  const entries = cnPlanEntries().slice().sort((a, b) => Number(a.srs.nextReview) - Number(b.srs.nextReview));
+  const due = entries.filter(item => item.due);
+  const rows = (due.length ? due : entries.slice(0, 8)).map(cnPlanRow).join('');
+  return `<section class="cn-block">
+    <div class="cn-block-head"><div><h3>${escapeHtml(title)}</h3><p>${due.length ? `今日到期 ${due.length} 项` : `共 ${entries.length} 项，暂无到期`}</p></div></div>
+    ${rows ? `<ul class="cn-plan-list">${rows}</ul>` : '<p class="cn-hint">还没有加入学习计划的内容。在生字、词语、必背或古诗页面点「+」加入。</p>'}
+  </section>`;
+}
+
+function cnBlockHead(title, kind, unit, planned, total) {
+  return `<div class="cn-block-head">
+    <div><h3>${escapeHtml(title)}</h3><p>已加入计划 ${planned} / ${total}</p></div>
+    <div class="cn-bulk">
+      <button type="button" data-action="cn-plan-unit" data-kind="${kind}" data-unit="${unit.id}">整单元加入计划</button>
+    </div>
+  </div>`;
+}
+
+function chineseChip(text, pinyin, key, planned) {
+  return `<div class="cn-chip${planned ? ' is-planned' : ''}">
+    <button class="cn-chip-main" type="button" data-action="cn-speak" data-text="${escapeHtml(text)}" aria-label="朗读 ${escapeHtml(text)}">
+      <span class="cn-chip-char">${escapeHtml(text)}</span>
+      ${pinyin ? `<span class="cn-chip-py">${escapeHtml(pinyin)}</span>` : ''}
+      <span class="cn-chip-spk" aria-hidden="true"><svg><use href="#i-volume"/></svg></span>
+    </button>
+    <button class="cn-chip-plan${planned ? ' is-on' : ''}" type="button" data-action="cn-plan" data-key="${key}" aria-label="${planned ? '移出学习计划' : '加入学习计划'}">${planned ? '✓' : '+'}</button>
+  </div>`;
+}
+
+function chineseReciteCard(item, index, unitId, planned) {
+  const key = chineseKey(unitId, 'recite', index);
+  const lines = String(item.text || '').split('\n').map(line => `<p>${escapeHtml(line)}</p>`).join('');
+  return `<article class="cn-card${planned ? ' is-planned' : ''}">
+    <div class="cn-card-head">
+      <div>
+        <p class="eyebrow">${escapeHtml(item.from || '必背')}</p>
+        <h3>${escapeHtml(item.title)}</h3>
+        ${item.author ? `<p class="cn-author">${escapeHtml(item.author)}</p>` : ''}
+      </div>
+      <span class="cn-kind">${escapeHtml(item.kind || '')}</span>
+    </div>
+    <div class="cn-text">${lines}</div>
+    <div class="cn-card-actions">
+      <button class="ghost-button" type="button" data-action="cn-speak" data-text="${escapeHtml(String(item.text || '').replace(/\n/g, ''))}"><svg><use href="#i-volume"/></svg>朗读</button>
+      <button class="${planned ? 'primary-button' : 'secondary-button'}" type="button" data-action="cn-plan" data-key="${key}">${planned ? '已在计划' : '加入学习计划'}</button>
+    </div>
+  </article>`;
+}
+
+function cnPoemCard(poem) {
+  const marks = cnPoemMarks()[poem.id] || {};
+  const planned = Boolean(cnSrs()['p' + poem.id]);
+  const lines = poem.lines.map(line => `<p>${escapeHtml(line)}</p>`).join('');
+  return `<article class="cn-card cn-poem-card${planned ? ' is-planned' : ''}">
+    <div class="cn-card-head">
+      <div>
+        <p class="eyebrow">第 ${poem.id} 首 · ${escapeHtml(poem.dynasty)}</p>
+        <h3>${escapeHtml(poem.title)}</h3>
+        <p class="cn-author">${escapeHtml(poem.author)}</p>
+      </div>
+      <span class="cn-kind">古诗</span>
+    </div>
+    <div class="cn-text">${lines}</div>
+    <div class="cn-card-actions cn-poem-actions">
+      <button class="ghost-button" type="button" data-action="cn-speak" data-text="${escapeHtml(poem.lines.join(''))}"><svg><use href="#i-volume"/></svg>朗读</button>
+      <button class="${marks.recitedAt ? 'primary-button' : 'secondary-button'}" type="button" data-action="cn-poem-mark" data-id="${poem.id}" data-mark="recited">${marks.recitedAt ? '已背过' : '背过'}</button>
+      <button class="${marks.writtenAt ? 'primary-button' : 'secondary-button'}" type="button" data-action="cn-poem-mark" data-id="${poem.id}" data-mark="written">${marks.writtenAt ? '已默写' : '默写过了'}</button>
+      <button class="${planned ? 'primary-button' : 'ghost-button'}" type="button" data-action="cn-plan" data-key="p${poem.id}">${planned ? '已在计划' : '加入计划'}</button>
+    </div>
+  </article>`;
 }
 
 function cnHomeView() {
   const book = chineseBook();
   if (!book) return cnNoDataView();
   const unit = cnCurrentUnit();
-  const progress = chineseProgress();
-  const stats = chineseUnitProgress(unit);
+  const srs = cnSrs();
+  const reciteKeys = cnUnitKeys(unit, 'recite');
   const cards = unit.recite.length
-    ? unit.recite.map((item, index) => chineseReciteCard(item, index, unit.id, Boolean(progress.recite[chineseKey(unit.id, 'recite', index)]))).join('')
-    : `<div class="card cn-empty"><h3>本单元没有必背篇目</h3><p>${escapeHtml(unit.note || '这个单元的语文园地没有日积月累，可以到生字、词语里复习。')}</p></div>`;
+    ? unit.recite.map((item, index) => chineseReciteCard(item, index, unit.id, Boolean(srs[reciteKeys[index]]))).join('')
+    : `<div class="card cn-empty"><h3>本单元没有必背篇目</h3><p>${escapeHtml(unit.note || '这个单元的语文园地没有日积月累，可以到生字、词语或古诗里复习。')}</p></div>`;
   return `<section class="view cn-view">
-    ${cnHeader('必背与单元概览', book.edition + ' · 必背 · 生字 · 词语')}
-    ${cnSummaryCard(book)}
+    ${cnHeader('必背与单元概览', book.edition + ' · 必背 · 生字 · 词语 · 古诗')}
+    ${cnSummaryCard()}
+    ${cnPlanBlock('学习计划 · 待复习')}
     ${cnUnitRow(book, unit)}
     ${cnUnitTitle(unit)}
     <section class="cn-block">
-      ${chineseBlockHead('必背 · 日积月累', '', 'recite', stats.recite.done, stats.recite.total)}
+      ${cnBlockHead('必背 · 日积月累', 'recite', unit, reciteKeys.filter(key => srs[key]).length, reciteKeys.length)}
       ${cards}
     </section>
   </section>`;
@@ -8539,22 +8659,21 @@ function cnCharsView() {
   const book = chineseBook();
   if (!book) return cnNoDataView();
   const unit = cnCurrentUnit();
-  const progress = chineseProgress();
-  const stats = chineseUnitProgress(unit);
-  const charChips = unit.chars.map((entry, index) => chineseChip(entry[0], entry[1], 'chars', chineseKey(unit.id, 'chars', index), Boolean(progress.chars[chineseKey(unit.id, 'chars', index)]))).join('');
-  const writeChips = unit.writes.map((char, index) => chineseChip(char, '', 'writes', chineseKey(unit.id, 'writes', index), Boolean(progress.writes[chineseKey(unit.id, 'writes', index)]))).join('');
+  const srs = cnSrs();
+  const charKeys = cnUnitKeys(unit, 'chars');
+  const writeKeys = cnUnitKeys(unit, 'writes');
+  const charChips = unit.chars.map((entry, index) => chineseChip(entry[0], entry[1], charKeys[index], Boolean(srs[charKeys[index]]))).join('');
+  const writeChips = unit.writes.map((char, index) => chineseChip(char, '', writeKeys[index], Boolean(srs[writeKeys[index]]))).join('');
   return `<section class="view cn-view">
-    ${cnHeader('生字', book.edition + ' · 识字表与会写字表')}
+    ${cnHeader('生字', book.edition + ' · 点一下听读音，「+」加入学习计划')}
     ${cnUnitRow(book, unit)}
     ${cnUnitTitle(unit)}
     <section class="cn-block">
-      ${chineseBlockHead('会认 · 识字表', '', 'chars', stats.chars.done, stats.chars.total)}
-      <p class="cn-hint">点一下标记已掌握，点右上角喇叭听读音。</p>
+      ${cnBlockHead('会认 · 识字表', 'chars', unit, charKeys.filter(key => srs[key]).length, charKeys.length)}
       <div class="cn-chips">${charChips}</div>
     </section>
     <section class="cn-block">
-      ${chineseBlockHead('会写 · 写字表', '', 'writes', stats.writes.done, stats.writes.total)}
-      <p class="cn-hint">要求会写、会默写。点一下标记已掌握。</p>
+      ${cnBlockHead('会写 · 写字表', 'writes', unit, writeKeys.filter(key => srs[key]).length, writeKeys.length)}
       <div class="cn-chips">${writeChips}</div>
     </section>
   </section>`;
@@ -8564,17 +8683,16 @@ function cnWordsView() {
   const book = chineseBook();
   if (!book) return cnNoDataView();
   const unit = cnCurrentUnit();
-  const progress = chineseProgress();
-  const stats = chineseUnitProgress(unit);
-  const chips = unit.words.map((word, index) => chineseChip(word, '', 'words', chineseKey(unit.id, 'words', index), Boolean(progress.words[chineseKey(unit.id, 'words', index)]))).join('');
-  const due = cnDueEntries().length;
+  const srs = cnSrs();
+  const wordKeys = cnUnitKeys(unit, 'words');
+  const chips = unit.words.map((word, index) => chineseChip(word, '', wordKeys[index], Boolean(srs[wordKeys[index]]))).join('');
+  const due = cnDueEntries().filter(item => item.kind === 'words').length;
   return `<section class="view cn-view">
-    ${cnHeader('词语', book.edition + ' · 课本词语表')}
+    ${cnHeader('词语', book.edition + ' · 点一下听读音，「+」加入学习计划')}
     ${cnUnitRow(book, unit)}
     ${cnUnitTitle(unit)}
     <section class="cn-block">
-      ${chineseBlockHead('课本词语表', '', 'words', stats.words.done, stats.words.total)}
-      <p class="cn-hint">听写前先点一点词语听读音，再标记已掌握。当前到期 ${due} 个。</p>
+      ${cnBlockHead('课本词语表', 'words', unit, wordKeys.filter(key => srs[key]).length, wordKeys.length)}
       <div class="cn-chips">${chips}</div>
       <button class="primary-button full-width cn-words-dictate" type="button" data-action="route" data-route="cn-dictation">去听写${due ? '（到期 ' + due + ' 词）' : ''}</button>
     </section>
@@ -8587,10 +8705,36 @@ function cnDictationRouteView() {
   if (state.cnSession) return cnDictationSessionView();
   const unit = cnCurrentUnit();
   return `<section class="view cn-view">
-    ${cnHeader('听写', book.edition + ' · AI 中文语音报词，按艾宾浩斯安排复习')}
+    ${cnHeader('听写', book.edition + ' · AI 中文语音报词，听写后标注熟悉或模糊')}
     ${cnUnitRow(book, unit)}
     ${cnUnitTitle(unit)}
     ${cnDictationCard()}
+  </section>`;
+}
+
+function cnPoemsView() {
+  const poems = poemsData();
+  const marks = cnPoemMarks();
+  const filter = CN_POEM_FILTERS.some(([key]) => key === state.cnPoemFilter) ? state.cnPoemFilter : 'all';
+  const list = poems.filter(poem => {
+    const mark = marks[poem.id] || {};
+    if (filter === 'todo') return !mark.recitedAt;
+    if (filter === 'recited') return Boolean(mark.recitedAt);
+    if (filter === 'written') return Boolean(mark.writtenAt);
+    return true;
+  });
+  const tabs = CN_POEM_FILTERS.map(([key, label]) => `<button type="button" data-action="cn-poem-filter" data-filter="${key}" class="${filter === key ? 'active' : ''}" aria-pressed="${filter === key}">${label}</button>`).join('');
+  const recited = poems.filter(poem => marks[poem.id]?.recitedAt).length;
+  const written = poems.filter(poem => marks[poem.id]?.writtenAt).length;
+  return `<section class="view cn-view">
+    ${cnHeader('古诗 75 首', '小学生必背 · 标记背过 / 默写过了，可加入学习计划')}
+    <div class="cn-summary">
+      <div class="cn-summary-top"><strong>${recited}</strong><span>首已背过 · ${written} 首已默写 · 共 ${poems.length} 首</span></div>
+      <div class="cn-summary-meta"><span>学习计划中 ${poems.filter(poem => cnSrs()['p' + poem.id]).length} 首</span></div>
+    </div>
+    <div class="textbook-tabs cn-tabs cn-poem-tabs" role="group" aria-label="筛选古诗">${tabs}</div>
+    <div class="cn-bulk cn-poem-bulk"><button type="button" data-action="cn-plan-poems">全部加入学习计划</button></div>
+    ${list.length ? list.map(cnPoemCard).join('') : '<div class="card cn-empty"><h3>没有符合条件的古诗</h3><p>换一个筛选条件看看。</p></div>'}
   </section>`;
 }
 
@@ -8598,37 +8742,20 @@ function cnProgressView() {
   const book = chineseBook();
   if (!book) return cnNoDataView();
   const unit = cnCurrentUnit();
-  const summary = cnTotals(book);
   const srs = cnSrs();
-  const entries = cnWordEntries();
-  const now = Date.now();
-  const learned = entries.filter(item => srs[item.key]).length;
-  const due = entries.filter(item => srs[item.key] && Number(srs[item.key].nextReview) <= now).length;
-  const mastered = entries.filter(item => srs[item.key] && srs[item.key].status === 'mastered').length;
-  const weekAgo = now - 7 * DAY;
-  const weekMarks = entries.reduce((sum, item) => sum + ((srs[item.key] && srs[item.key].history ? srs[item.key].history : []).filter(mark => Number(mark.at) >= weekAgo).length), 0);
   const rows = book.units.map(item => {
-    const value = chineseUnitProgress(item);
-    const done = CHINESE_KINDS.reduce((sum, kind) => sum + value[kind].done, 0);
-    const total = CHINESE_KINDS.reduce((sum, kind) => sum + value[kind].total, 0);
-    const width = total ? Math.round(done / total * 100) : 0;
-    return `<div class="cn-progress-row"><span>第${item.id}单元</span><div class="progress-track"><i style="width:${width}%"></i></div><b>${done}/${total}</b></div>`;
+    const keys = CHINESE_KINDS.reduce((all, kind) => all.concat(cnUnitKeys(item, kind)), []);
+    const planned = keys.filter(key => srs[key]).length;
+    const width = keys.length ? Math.round(planned / keys.length * 100) : 0;
+    return `<div class="cn-progress-row"><span>第${item.id}单元</span><div class="progress-track"><i style="width:${width}%"></i></div><b>${planned}/${keys.length}</b></div>`;
   }).join('');
   return `<section class="view cn-view">
-    ${cnHeader('进度', book.edition + ' · 掌握情况与听写记录')}
-    ${cnSummaryCard(book)}
+    ${cnHeader('进度', book.edition + ' · 学习计划与古诗标记')}
+    ${cnSummaryCard()}
+    ${cnPlanBlock('学习计划 · 全部')}
     <section class="cn-block">
-      <div class="stat-grid">
-        <div class="stat-card"><span>听写记录</span><strong>${learned}</strong><small>已排进复习计划</small></div>
-        <div class="stat-card"><span>今日到期</span><strong>${due}</strong><small>建议现在听写</small></div>
-        <div class="stat-card"><span>已熟练</span><strong>${mastered}</strong><small>60 天后再看</small></div>
-        <div class="stat-card"><span>近 7 天标注</span><strong>${weekMarks}</strong><small>熟悉 / 模糊次数</small></div>
-      </div>
-    </section>
-    <section class="cn-block">
-      <div class="cn-block-head"><div><h3>各单元掌握</h3><p>${summary.doneAll} / ${summary.totalAll} 项，总进度 ${summary.percent}%</p></div></div>
+      <div class="cn-block-head"><div><h3>各单元计划覆盖</h3><p>已加入学习计划的条目占比</p></div></div>
       <div class="card cn-progress-list">${rows}</div>
-      <button class="secondary-button full-width cn-progress-dictate" type="button" data-action="route" data-route="cn-dictation">去听写</button>
     </section>
     ${cnUnitRow(book, unit)}
   </section>`;
@@ -8639,7 +8766,7 @@ function subjectsView() {
   const enDue = dueWords().length;
   const cnDue = cnDueEntries().length;
   const cnWords = book ? book.units.reduce((sum, item) => sum + item.words.length, 0) : 0;
-  const unit = book ? cnCurrentUnit() : null;
+  const poems = poemsData().length;
   const account = currentAccount();
   return `<section class="view subjects-view">
     <div class="section-heading"><div><p class="eyebrow">WORDMARK · 选择学科</p><h2>今天学哪一门？</h2><p>两个学科各自独立：词库、复习计划、听写进度和统计互不影响；账号仍然通用。</p></div></div>
@@ -8653,8 +8780,8 @@ function subjectsView() {
       <button class="subject-card subject-card-cn" type="button" data-action="route" data-route="cn-home" ${book ? '' : 'disabled'}>
         <i>${escapeHtml(book ? book.label : '未加载')}</i>
         <b>语文</b>
-        <span>生字 · 词语 · 必背</span>
-        <span class="subject-stats"><span>今日到期 ${cnDue} 词</span><span>词语 ${cnWords}</span>${unit ? '<span>第 ' + unit.id + ' 单元</span>' : ''}</span>
+        <span>生字 · 词语 · 必背 · 古诗</span>
+        <span class="subject-stats"><span>今日到期 ${cnDue}</span><span>词语 ${cnWords}</span><span>古诗 ${poems}</span></span>
       </button>
     </div>
   </section>`;
@@ -8665,12 +8792,6 @@ function chineseView() {
 }
 
 const CN_DICTATION_SCOPES = [['due', '到期复习'], ['unit', '本单元新词'], ['all', '全册词语']];
-
-function cnSrs() {
-  const progress = chineseProgress();
-  if (!progress.srs || typeof progress.srs !== 'object') progress.srs = {};
-  return progress.srs;
-}
 
 function cnWordEntries() {
   const book = chineseBook();
@@ -8685,12 +8806,6 @@ function cnWordEntries() {
     });
   }));
   return list;
-}
-
-function cnDueEntries() {
-  const srs = cnSrs();
-  const now = Date.now();
-  return cnWordEntries().filter(item => srs[item.key] && Number(srs[item.key].nextReview) <= now);
 }
 
 function cnPickedEntries() {
@@ -8829,14 +8944,13 @@ function cnRate(key, rating) {
 function cnFinishDictation() {
   clearCnDictationTimer();
   state.cnSession = null;
-  state.chineseTab = 'dictation';
   render();
   showToast('语文听写结果已保存');
 }
 
 function cnDictationCard() {
   const picked = cnPickedEntries();
-  const due = cnDueEntries().length;
+  const due = cnDueEntries().filter(item => item.kind === 'words').length;
   const scopeTabs = CN_DICTATION_SCOPES.map(([key, label]) => `<button class="source-tab ${state.cnDictationScope === key ? 'active' : ''}" type="button" data-action="cn-dictation-scope" data-scope="${key}" aria-pressed="${state.cnDictationScope === key}">${label}</button>`).join('');
   const interval = state.dictationInterval;
   return `<section class="cn-block">
@@ -9693,21 +9807,26 @@ async function speakWithAi(text, sequence, lang = 'en') {
   }
 }
 
+function speakWithAiThenBrowser(text) {
+  if (!aiReady('tts')) {
+    stopPronunciation();
+    speakWithBrowser(text);
+    return;
+  }
+  stopPronunciation();
+  const sequence = pronunciationSequence;
+  speakWithAi(text, sequence, 'en')
+    .then(ok => { if (!ok && sequence === pronunciationSequence) speakWithBrowser(text); })
+    .catch(() => { if (sequence === pronunciationSequence) speakWithBrowser(text); });
+}
+
 function speak(word) {
   const text = String(word || '').trim();
   if (!text) return;
-  if (aiReady('tts')) {
-    stopPronunciation();
-    const sequence = pronunciationSequence;
-    speakWithAi(text, sequence)
-      .then(ok => { if (!ok && sequence === pronunciationSequence) speakWithYoudao(text); })
-      .catch(() => { if (sequence === pronunciationSequence) speakWithYoudao(text); });
-    return;
-  }
-  speakWithYoudao(text);
+  speakWithYoudao(text, () => speakWithAiThenBrowser(text));
 }
 
-function speakWithYoudao(word) {
+function speakWithYoudao(word, next) {
   const text = String(word || '').trim();
   if (!text) return;
 
@@ -9727,7 +9846,8 @@ function speakWithYoudao(word) {
       pronunciationAudio.onerror = null;
       pronunciationAudio.pause();
     }
-    speakWithBrowser(text);
+    if (typeof next === 'function') next();
+    else speakWithBrowser(text);
   };
 
   if (!('Audio' in window)) {
@@ -10965,7 +11085,15 @@ main.addEventListener('click', event => {
   } else if (action === 'rate') rateCurrent(button.dataset.rating);
   else if (action === 'speak') speak(button.dataset.word);
   else if (action === 'cn-unit') { state.chineseUnit = Number(button.dataset.unit) || 1; render(); }
-  else if (action === 'cn-tab') { state.chineseTab = ['chars', 'words', 'dictation'].includes(button.dataset.tab) ? button.dataset.tab : 'recite'; render(); }
+  else if (action === 'cn-plan') cnPlanToggle(button.dataset.key);
+  else if (action === 'cn-plan-unit') {
+    const unit = chineseBook()?.units.find(item => item.id === Number(button.dataset.unit));
+    if (unit) cnPlanAdd(cnUnitKeys(unit, button.dataset.kind));
+  }
+  else if (action === 'cn-plan-poems') cnPlanAdd(poemsData().map(poem => 'p' + poem.id));
+  else if (action === 'cn-plan-rate') cnPlanRate(button.dataset.key, button.dataset.rating === 'again' ? 'again' : 'good');
+  else if (action === 'cn-poem-mark') cnTogglePoemMark(Number(button.dataset.id), button.dataset.mark);
+  else if (action === 'cn-poem-filter') { state.cnPoemFilter = CN_POEM_FILTERS.some(([key]) => key === button.dataset.filter) ? button.dataset.filter : 'all'; render(); }
   else if (action === 'cn-dictation-scope') { state.cnDictationScope = ['due', 'unit', 'all'].includes(button.dataset.scope) ? button.dataset.scope : 'unit'; render(); }
   else if (action === 'cn-dictation-start') cnStartDictation();
   else if (action === 'cn-dictation-toggle') cnTogglePlay();
@@ -10976,12 +11104,10 @@ main.addEventListener('click', event => {
   else if (action === 'cn-dictation-rate') cnRate(button.dataset.key, button.dataset.rating);
   else if (action === 'cn-dictation-speak') speakChinese(button.dataset.word);
   else if (action === 'cn-dictation-finish') cnFinishDictation();
-  else if (action === 'cn-mark') toggleChineseMark(button.dataset.kind, button.dataset.key);
-  else if (action === 'cn-bulk') bulkChineseMark(button.dataset.kind, button.dataset.mode);
   else if (action === 'cn-speak') {
-    const text = chineseItemText(button.dataset.key);
+    const text = button.dataset.text || chineseItemText(button.dataset.key);
     if (text) speakChinese(text);
-  } else if (action === 'cn-chip') handleChineseChip(button, event);
+  }
   else if (action === 'filter') { state.libraryFilter = button.dataset.filter; render(); }
   else if (action === 'camera') startCamera();
   else if (action === 'capture') capturePhoto();
@@ -11268,7 +11394,7 @@ document.addEventListener('visibilitychange', () => {
   }
 });
 if ('serviceWorker' in navigator && location.protocol !== 'file:') {
-  window.addEventListener('load', () => navigator.serviceWorker.register('./sw.js?v=86').catch(error => console.warn('Service Worker 注册失败', error)));
+  window.addEventListener('load', () => navigator.serviceWorker.register('./sw.js?v=87').catch(error => console.warn('Service Worker 注册失败', error)));
 }
 
 </script>
