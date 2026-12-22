@@ -439,6 +439,12 @@ function openAiModal() {
   document.getElementById('aiTextModel').value = settings.textModel;
   document.getElementById('aiTtsModel').value = settings.ttsModel;
   document.getElementById('aiVoice').value = settings.voice;
+  document.getElementById('aiMinimaxKey').value = settings.minimaxKey;
+  document.getElementById('aiMinimaxKeyMask').textContent = maskApiKey(settings.minimaxKey);
+  document.getElementById('aiMinimaxBase').value = settings.minimaxBase;
+  document.getElementById('aiMinimaxModel').value = settings.minimaxModel;
+  document.getElementById('aiMinimaxVoiceZh').value = settings.minimaxVoiceZh;
+  document.getElementById('aiMinimaxVoiceEn').value = settings.minimaxVoiceEn;
   document.getElementById('aiOcrToggle').checked = Boolean(settings.enabled.ocr);
   document.getElementById('aiExamplesToggle').checked = Boolean(settings.enabled.examples);
   document.getElementById('aiTtsToggle').checked = Boolean(settings.enabled.tts);
@@ -465,6 +471,11 @@ function saveAiFromForm() {
     asrModel: document.getElementById('aiAsrModel').value.trim() || AI_DEFAULTS.asrModel,
     proxyBase: document.getElementById('aiProxyBase').value.trim().replace(/\/+$/, ''),
     proxyToken: document.getElementById('aiProxyToken').value.trim(),
+    minimaxKey: document.getElementById('aiMinimaxKey').value.trim(),
+    minimaxBase: document.getElementById('aiMinimaxBase').value.trim().replace(/\/+$/, '') || AI_DEFAULTS.minimaxBase,
+    minimaxModel: document.getElementById('aiMinimaxModel').value.trim() || AI_DEFAULTS.minimaxModel,
+    minimaxVoiceZh: document.getElementById('aiMinimaxVoiceZh').value.trim() || AI_DEFAULTS.minimaxVoiceZh,
+    minimaxVoiceEn: document.getElementById('aiMinimaxVoiceEn').value.trim() || AI_DEFAULTS.minimaxVoiceEn,
     voiceSplit: state.ai?.voiceSplit !== false,
     enabled: {
       ocr: document.getElementById('aiOcrToggle').checked,
@@ -475,6 +486,7 @@ function saveAiFromForm() {
   };
   persistAiSettings(settings);
   document.getElementById('aiKeyMask').textContent = maskApiKey(settings.key);
+  document.getElementById('aiMinimaxKeyMask').textContent = maskApiKey(settings.minimaxKey);
   showToast('AI 设置已保存');
 }
 
@@ -499,7 +511,7 @@ function applyTokenPlanPreset() {
   document.getElementById('aiTextModel').value = 'qwen3.8-flash';
   document.getElementById('aiOcrModel').value = 'qwen3.8-flash';
   document.getElementById('aiAsrModel').value = 'qwen-audio-3.0-asr-flash';
-  document.getElementById('aiTtsToggle').checked = false;
+  document.getElementById('aiTtsToggle').checked = Boolean(document.getElementById('aiMinimaxKey').value.trim());
   const hint = document.getElementById('aiPlanHint');
   if (hint) hint.hidden = false;
   showToast('已填入 Token Plan 预设，请保存');
@@ -531,12 +543,15 @@ async function testAiConnection() {
 }
 
 function clearAiKey() {
-  if (!confirm('清除本机保存的 API Key？AI 功能将停止使用。')) return;
+  if (!confirm('清除本机保存的 API Key（含 MiniMax 语音 Key）？AI 功能将停止使用。')) return;
   const settings = state.ai || defaultAiSettings();
   settings.key = '';
+  settings.minimaxKey = '';
   persistAiSettings(settings);
   document.getElementById('aiKeyInput').value = '';
   document.getElementById('aiKeyMask').textContent = '未配置';
+  document.getElementById('aiMinimaxKey').value = '';
+  document.getElementById('aiMinimaxKeyMask').textContent = '未配置';
   showToast('已清除 API Key');
 }
 
@@ -1786,7 +1801,10 @@ function statsView() {
   const distribution = [['熟练', mastered, 'var(--teal-600)'], ['熟悉', familiar, 'var(--blue-500)'], ['学习中', learning, 'var(--gold-500)']];
   const installVisible = location.protocol !== 'file:' && !window.matchMedia('(display-mode: standalone)').matches;
   const providerLabel = state.ai?.provider === 'deepseek' ? 'DeepSeek' : '阿里百炼';
-  const aiSummary = state.ai?.key ? `已配置 · ${providerLabel}` : '未配置 API Key';
+  const aiParts = [];
+  if (state.ai?.key) aiParts.push(providerLabel);
+  if (hasMinimaxKey()) aiParts.push('MiniMax 语音');
+  const aiSummary = aiParts.length ? '已配置 · ' + aiParts.join(' + ') : '未配置 API Key';
   return `<section class="view my-view">
     <div class="section-heading"><div><p class="eyebrow">MY SPACE</p><h2>我的</h2><button class="account-chip" type="button" data-action="switch-account" aria-label="切换学习账号"><svg><use href="#i-user"/></svg><span>${escapeHtml(currentAccount().name)}</span><svg class="account-chip-arrow"><use href="#i-chevron-right"/></svg></button></div></div>
     <section>
@@ -3448,7 +3466,7 @@ function speakWithBrowser(text, lang = 'en-US') {
 function speakChinese(text) {
   const value = String(text || '').trim();
   if (!value) return;
-  if (state.ai?.key && !aiTtsUnavailable) {
+  if ((state.ai?.key || hasMinimaxKey()) && !aiTtsUnavailable) {
     stopPronunciation();
     const sequence = pronunciationSequence;
     const fallback = () => {
@@ -3480,6 +3498,11 @@ const AI_DEFAULTS = {
   asrModel: 'qwen-audio-3.0-asr-flash',
   proxyBase: '',
   proxyToken: '',
+  minimaxKey: '',
+  minimaxBase: 'https://api.minimax.cn',
+  minimaxModel: 'speech-2.8-turbo',
+  minimaxVoiceZh: 'Chinese (Mandarin)_Warm_Girl',
+  minimaxVoiceEn: 'English_Graceful_Lady',
   voiceSplit: true,
   enabled: { ocr: true, examples: false, tts: false, asr: true },
 };
@@ -3505,6 +3528,11 @@ function loadAiSettings() {
       settings.voiceSplit = parsed.voiceSplit !== false;
       settings.proxyBase = String(parsed.proxyBase || '').replace(/\/+$/, '');
       settings.proxyToken = String(parsed.proxyToken || '');
+      settings.minimaxKey = String(parsed.minimaxKey || '').trim();
+      settings.minimaxBase = String(parsed.minimaxBase || settings.minimaxBase).replace(/\/+$/, '');
+      settings.minimaxModel = String(parsed.minimaxModel || settings.minimaxModel);
+      settings.minimaxVoiceZh = String(parsed.minimaxVoiceZh || settings.minimaxVoiceZh);
+      settings.minimaxVoiceEn = String(parsed.minimaxVoiceEn || settings.minimaxVoiceEn);
       settings.enabled = { ...settings.enabled, ...(parsed.enabled || {}) };
     }
   } catch (error) {
@@ -3526,7 +3554,56 @@ function persistAiSettings(settings) {
 
 function aiReady(kind) {
   const settings = state.ai;
-  return Boolean(settings && settings.key && settings.enabled && settings.enabled[kind]);
+  if (!settings || !settings.enabled || !settings.enabled[kind]) return false;
+  if (kind === 'tts' && hasMinimaxKey()) return true;
+  return Boolean(settings.key);
+}
+
+function hasMinimaxKey() {
+  return Boolean(String(state.ai?.minimaxKey || '').trim());
+}
+
+function aiTtsEngine() {
+  return hasMinimaxKey() ? 'minimax' : aiProvider();
+}
+
+function minimaxVoice(lang) {
+  const chinese = /^zh/i.test(String(lang || ''));
+  const value = chinese ? state.ai?.minimaxVoiceZh : state.ai?.minimaxVoiceEn;
+  return value || (chinese ? AI_DEFAULTS.minimaxVoiceZh : AI_DEFAULTS.minimaxVoiceEn);
+}
+
+function hexToBlob(hex, type = 'audio/mpeg') {
+  const clean = String(hex || '').replace(/[^0-9a-fA-F]/g, '');
+  if (!clean || clean.length % 2) return null;
+  const bytes = new Uint8Array(clean.length / 2);
+  for (let i = 0; i < bytes.length; i += 1) bytes[i] = parseInt(clean.slice(i * 2, i * 2 + 2), 16);
+  return new Blob([bytes], { type });
+}
+
+async function fetchMinimaxSpeech(text, lang) {
+  const settings = state.ai;
+  const chinese = /^zh/i.test(String(lang || ''));
+  const base = String(settings.minimaxBase || AI_DEFAULTS.minimaxBase).replace(/\/+$/, '').replace(/\/v1$/i, '');
+  const response = await fetch(base + '/v1/t2a_v2', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + String(settings.minimaxKey || '').trim() },
+    body: JSON.stringify({
+      model: settings.minimaxModel || AI_DEFAULTS.minimaxModel,
+      text: String(text || '').slice(0, 300),
+      stream: false,
+      output_format: 'hex',
+      voice_setting: { voice_id: minimaxVoice(lang), speed: 1, vol: 1, pitch: 0 },
+      audio_setting: { sample_rate: 32000, bitrate: 128000, format: 'mp3', channel: 1 },
+      language_boost: chinese ? 'Chinese' : 'English',
+    }),
+    signal: AbortSignal.timeout(12000),
+  });
+  if (!response.ok) return null;
+  const data = await response.json();
+  if (data?.base_resp && Number(data.base_resp.status_code) !== 0) return null;
+  const blob = hexToBlob(data?.data?.audio, 'audio/mpeg');
+  return blob && blob.size ? blob : null;
 }
 
 function maskApiKey(key) {
@@ -3791,8 +3868,11 @@ function isRememberedAiTts(blobUrl) {
 async function speakWithAi(text, sequence, lang = 'en') {
   const settings = state.ai;
   const provider = aiProvider();
+  const useMinimax = aiTtsEngine() === 'minimax';
   const chinese = /^zh/i.test(String(lang || ''));
-  const cacheKey = 'tts:v2:' + provider + '|' + settings.ttsModel + '|' + settings.voice + '|' + (chinese ? 'zh|' : '') + text.toLowerCase();
+  const cacheKey = useMinimax
+    ? 'tts:v2:minimax|' + (settings.minimaxModel || AI_DEFAULTS.minimaxModel) + '|' + minimaxVoice(lang) + '|' + (chinese ? 'zh|' : 'en|') + text.toLowerCase()
+    : 'tts:v2:' + provider + '|' + settings.ttsModel + '|' + settings.voice + '|' + (chinese ? 'zh|' : '') + text.toLowerCase();
   const cacheUrl = 'https://ai-tts.wordmark.invalid/v1/' + encodeURIComponent(cacheKey);
   let cache = null;
   try { if ('caches' in window) cache = await caches.open(AI_TTS_CACHE); } catch (error) { cache = null; }
@@ -3808,7 +3888,15 @@ async function speakWithAi(text, sequence, lang = 'en') {
     } catch (error) { blobUrl = ''; }
   }
   if (!blobUrl) {
-    if (provider === 'deepseek') {
+    if (useMinimax) {
+      const blob = await fetchMinimaxSpeech(text, chinese ? 'zh' : 'en');
+      if (!blob) return false;
+      if (cache) {
+        try { await cache.put(cacheUrl, new Response(blob, { headers: { 'Content-Type': blob.type || 'audio/mpeg' } })); } catch (error) {}
+      }
+      blobUrl = URL.createObjectURL(blob);
+      rememberAiTts(cacheKey, blobUrl);
+    } else if (provider === 'deepseek') {
       const voice = ['stella', 'tide'].includes(settings.voice) ? settings.voice : 'stella';
       const response = await aiFetch('/v1/tools/tts', { text: text.slice(0, 300), voice_id: voice, format: 'wav' }, 8000);
       if (!response.ok) return false;
@@ -5371,6 +5459,7 @@ document.getElementById('aiProvider').addEventListener('change', event => applyP
 document.getElementById('aiTest').addEventListener('click', testAiConnection);
 document.getElementById('aiClear').addEventListener('click', clearAiKey);
 document.getElementById('aiKeyInput').addEventListener('input', () => { document.getElementById('aiKeyMask').textContent = maskApiKey(document.getElementById('aiKeyInput').value.trim()); });
+document.getElementById('aiMinimaxKey').addEventListener('input', () => { document.getElementById('aiMinimaxKeyMask').textContent = maskApiKey(document.getElementById('aiMinimaxKey').value.trim()); });
 document.querySelector('[data-close-account]').addEventListener('click', closeAccountModal);
 document.getElementById('accountModal').addEventListener('click', event => { if (event.target.id === 'accountModal') closeAccountModal(); });
 document.getElementById('accountList').addEventListener('click', event => {
@@ -5462,5 +5551,5 @@ document.addEventListener('visibilitychange', () => {
   }
 });
 if ('serviceWorker' in navigator && location.protocol !== 'file:') {
-  window.addEventListener('load', () => navigator.serviceWorker.register('./sw.js?v=89').catch(error => console.warn('Service Worker 注册失败', error)));
+  window.addEventListener('load', () => navigator.serviceWorker.register('./sw.js?v=92').catch(error => console.warn('Service Worker 注册失败', error)));
 }
