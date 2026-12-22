@@ -8,7 +8,7 @@
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" href="icons/icon-192.png">
   <link rel="apple-touch-icon" href="icons/icon-192.png">
-  <link rel="stylesheet" href="styles.css?v=69">
+  <link rel="stylesheet" href="styles.css?v=70">
   <title>词刻 WordMark</title>
 </head>
 <body>
@@ -160,12 +160,12 @@
     <section class="sheet-modal ai-modal" role="dialog" aria-modal="true" aria-labelledby="aiTitle">
       <div class="modal-handle"></div>
       <div class="modal-head">
-        <div><p class="eyebrow">ALIYUN AI</p><h2 id="aiTitle">AI 设置</h2></div>
+        <div><p class="eyebrow">AI SETTINGS</p><h2 id="aiTitle">AI 设置</h2></div>
         <button class="icon-button" type="button" data-close-ai aria-label="关闭"><svg><use href="#i-close"/></svg></button>
       </div>
       <p class="textbook-intro">API Key 只保存在本机浏览器，不会上传服务器，也不会写入导出的备份 JSON。</p>
       <div class="word-form ai-form">
-        <label>服务商<select id="aiProvider"><option value="dashscope">阿里云百炼</option><option value="deepseek">DeepSeek</option></select></label>
+        <label>服务商<select id="aiProvider"><option value="dashscope">阿里云百炼</option><option value="deepseek">DeepSeek</option><option value="minimax">MiniMax</option></select></label>
         <label>API Key<input id="aiKeyInput" type="password" autocomplete="off" placeholder="sk-..."></label>
         <p class="field-hint" id="aiKeyMask">未配置</p>
         <div class="form-row">
@@ -174,56 +174,15 @@
         </div>
         <div class="form-row">
           <label>TTS 模型<input id="aiTtsModel" autocomplete="off"></label>
-          <label>音色<input id="aiVoice" autocomplete="off"></label>
+          <label><span id="aiVoiceLabelText">音色</span><input id="aiVoice" autocomplete="off"></label>
         </div>
+        <label id="aiVoiceEnField" hidden>英文音色<input id="aiVoiceEn" autocomplete="off" list="minimaxVoicesEn"></label>
         <label>ASR 模型（语音识别）<input id="aiAsrModel" autocomplete="off"></label>
         <button class="ghost-button full-width" type="button" id="aiPreset">Token Plan 预设（接口地址 + qwen3.8-flash + ASR）</button>
-        <p class="field-hint" id="aiPlanHint" hidden>Token Plan 专属域名不支持浏览器跨域，需在下方填写代理地址后使用（语音可用系统识别兜底）；该套餐的 TTS 暂不可用，AI 朗读可改用下方 MiniMax 语音模型。</p>
+        <p class="field-hint" id="aiPlanHint" hidden>Token Plan 专属域名不支持浏览器跨域，需在下方填写代理地址后使用（语音可用系统识别兜底）；该套餐的 TTS 暂不可用；如需 AI 朗读，可在服务商中改选 MiniMax 或 DeepSeek。</p>
         <label>接口地址<input id="aiBaseUrl" autocomplete="off"></label>
-        <label>代理地址（阿里 Token Plan 用，DeepSeek 直连不走代理）<input id="aiProxyBase" autocomplete="off" placeholder="https://wordmark-ai-proxy.xxx.workers.dev"></label>
-        <label>代理口令（可选）<input id="aiProxyToken" autocomplete="off" placeholder="自建代理的共享口令"></label>
-        <div class="ai-divider"><strong>MiniMax 语音模型（可选）</strong><span>填写 Key 后，AI 朗读与中文报词改用 MiniMax 语音；留空沿用上方服务商</span></div>
-        <label>MiniMax API Key<input id="aiMinimaxKey" type="password" autocomplete="off" placeholder="MiniMax 开放平台的 API Key"></label>
-        <p class="field-hint" id="aiMinimaxKeyMask">未配置</p>
-        <div class="form-row">
-          <label>接口地址<input id="aiMinimaxBase" autocomplete="off"></label>
-          <label>语音模型<input id="aiMinimaxModel" autocomplete="off" list="minimaxModels"></label>
-        </div>
-        <label>中文音色<input id="aiMinimaxVoiceZh" autocomplete="off" list="minimaxVoicesZh"></label>
-        <label>英文音色<input id="aiMinimaxVoiceEn" autocomplete="off" list="minimaxVoicesEn"></label>
-        <p class="field-hint">音色可填下列常用系统音色，或自己的复刻音色 ID（如中文 Chinese (Mandarin)_Warm_Girl、英文 English_Graceful_Lady）。</p>
-        <datalist id="minimaxModels">
-          <option value="speech-2.8-turbo"></option>
-          <option value="speech-2.8-hd"></option>
-          <option value="speech-2.6-turbo"></option>
-          <option value="speech-2.6-hd"></option>
-          <option value="speech-02-turbo"></option>
-          <option value="speech-02-hd"></option>
-          <option value="speech-01-turbo"></option>
-          <option value="speech-01-hd"></option>
-        </datalist>
-        <datalist id="minimaxVoicesZh">
-          <option value="Chinese (Mandarin)_Warm_Girl"></option>
-          <option value="Chinese (Mandarin)_Crisp_Girl"></option>
-          <option value="Chinese (Mandarin)_Sweet_Lady"></option>
-          <option value="Chinese (Mandarin)_News_Anchor"></option>
-          <option value="Chinese (Mandarin)_Gentle_Youth"></option>
-          <option value="female-shaonv"></option>
-          <option value="female-tianmei"></option>
-          <option value="female-chengshu"></option>
-          <option value="male-qn-qingse"></option>
-          <option value="lovely_girl"></option>
-        </datalist>
-        <datalist id="minimaxVoicesEn">
-          <option value="English_Graceful_Lady"></option>
-          <option value="English_Trustworthy_Man"></option>
-          <option value="English_Gentle-voiced_man"></option>
-          <option value="English_Diligent_Man"></option>
-          <option value="Sweet_Girl"></option>
-          <option value="Charming_Lady"></option>
-          <option value="Attractive_Girl"></option>
-          <option value="Serene_Woman"></option>
-        </datalist>
+        <label id="aiProxyBaseField">代理地址（阿里 Token Plan 用，DeepSeek / MiniMax 直连不走代理）<input id="aiProxyBase" autocomplete="off" placeholder="https://wordmark-ai-proxy.xxx.workers.dev"></label>
+        <label id="aiProxyTokenField">代理口令（可选）<input id="aiProxyToken" autocomplete="off" placeholder="自建代理的共享口令"></label>
         <label class="ai-toggle"><input id="aiOcrToggle" type="checkbox" checked><span>AI 识图（扫描单词表）</span></label>
         <label class="ai-toggle"><input id="aiExamplesToggle" type="checkbox"><span>AI 例句（详情页手动生成）</span></label>
         <label class="ai-toggle"><input id="aiTtsToggle" type="checkbox"><span>AI 朗读（单词发音）</span></label>
@@ -234,6 +193,49 @@
         </div>
         <button class="text-button ai-clear" type="button" id="aiClear">清除 API Key</button>
       </div>
+      <datalist id="minimaxChatModels">
+        <option value="MiniMax-M3.1-Flash"></option>
+        <option value="MiniMax-M3"></option>
+        <option value="MiniMax-M4"></option>
+        <option value="MiniMax-M4-Highspeed"></option>
+        <option value="DeepSeek-Flash"></option>
+      </datalist>
+      <datalist id="minimaxSpeechModels">
+        <option value="speech-2.8-turbo"></option>
+        <option value="speech-2.8-hd"></option>
+        <option value="speech-2.6-turbo"></option>
+        <option value="speech-2.6-hd"></option>
+        <option value="speech-02-turbo"></option>
+        <option value="speech-02-hd"></option>
+        <option value="speech-01-turbo"></option>
+        <option value="speech-01-hd"></option>
+      </datalist>
+      <datalist id="minimaxVoicesZh">
+        <option value="Chinese (Mandarin)_Warm_Girl"></option>
+        <option value="Chinese (Mandarin)_Crisp_Girl"></option>
+        <option value="Chinese (Mandarin)_Sweet_Lady"></option>
+        <option value="Chinese (Mandarin)_News_Anchor"></option>
+        <option value="Chinese (Mandarin)_Gentle_Youth"></option>
+        <option value="female-shaonv"></option>
+        <option value="female-tianmei"></option>
+        <option value="female-chengshu"></option>
+        <option value="male-qn-qingse"></option>
+        <option value="lovely_girl"></option>
+      </datalist>
+      <datalist id="minimaxVoicesEn">
+        <option value="English_Graceful_Lady"></option>
+        <option value="English_Trustworthy_Man"></option>
+        <option value="English_Gentle-voiced_man"></option>
+        <option value="English_Diligent_Man"></option>
+        <option value="Sweet_Girl"></option>
+        <option value="Charming_Lady"></option>
+        <option value="Attractive_Girl"></option>
+        <option value="Serene_Woman"></option>
+      </datalist>
+      <datalist id="deepseekVoices">
+        <option value="stella"></option>
+        <option value="tide"></option>
+      </datalist>
     </section>
   </div>
 
@@ -273,6 +275,6 @@
   <script src="vendor/textbooks.js?v=1"></script>
   <script src="vendor/chinese.js?v=1"></script>
   <script src="vendor/poems.js?v=1"></script>
-  <script src="app.js?v=83"></script>
+  <script src="app.js?v=84"></script>
 </body>
 </html>

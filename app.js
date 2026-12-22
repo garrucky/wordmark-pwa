@@ -429,27 +429,13 @@ function switchAccount(id, { save = true } = {}) {
 
 function openAiModal() {
   const settings = state.ai || defaultAiSettings();
-  document.getElementById('aiProvider').value = settings.provider === 'deepseek' ? 'deepseek' : 'dashscope';
-  document.getElementById('aiKeyInput').value = settings.key;
-  document.getElementById('aiKeyMask').textContent = maskApiKey(settings.key);
-  document.getElementById('aiBaseUrl').value = settings.baseUrl;
-  document.getElementById('aiProxyBase').value = settings.proxyBase || '';
-  document.getElementById('aiProxyToken').value = settings.proxyToken || '';
-  document.getElementById('aiOcrModel').value = settings.ocrModel;
-  document.getElementById('aiTextModel').value = settings.textModel;
-  document.getElementById('aiTtsModel').value = settings.ttsModel;
-  document.getElementById('aiVoice').value = settings.voice;
-  document.getElementById('aiMinimaxKey').value = settings.minimaxKey;
-  document.getElementById('aiMinimaxKeyMask').textContent = maskApiKey(settings.minimaxKey);
-  document.getElementById('aiMinimaxBase').value = settings.minimaxBase;
-  document.getElementById('aiMinimaxModel').value = settings.minimaxModel;
-  document.getElementById('aiMinimaxVoiceZh').value = settings.minimaxVoiceZh;
-  document.getElementById('aiMinimaxVoiceEn').value = settings.minimaxVoiceEn;
+  const provider = normalizeAiProvider(settings.provider);
+  document.getElementById('aiProvider').value = provider;
+  fillAiForm(provider);
   document.getElementById('aiOcrToggle').checked = Boolean(settings.enabled.ocr);
   document.getElementById('aiExamplesToggle').checked = Boolean(settings.enabled.examples);
   document.getElementById('aiTtsToggle').checked = Boolean(settings.enabled.tts);
   document.getElementById('aiAsrToggle').checked = Boolean(settings.enabled.asr);
-  document.getElementById('aiAsrModel').value = settings.asrModel;
   document.getElementById('aiModal').hidden = false;
   document.body.style.overflow = 'hidden';
 }
@@ -459,24 +445,86 @@ function closeAiModal() {
   document.body.style.overflow = '';
 }
 
+function syncAiProviderFields(provider) {
+  const target = normalizeAiProvider(provider);
+  const minimax = target === 'minimax';
+  const dashscope = target === 'dashscope';
+  const setList = (id, list) => {
+    const field = document.getElementById(id);
+    if (!field) return;
+    if (list) field.setAttribute('list', list);
+    else field.removeAttribute('list');
+  };
+  document.getElementById('aiVoiceEnField').hidden = !minimax;
+  document.getElementById('aiVoiceLabelText').textContent = minimax ? '中文音色' : '音色';
+  setList('aiOcrModel', minimax ? 'minimaxChatModels' : '');
+  setList('aiTextModel', minimax ? 'minimaxChatModels' : '');
+  setList('aiTtsModel', minimax ? 'minimaxSpeechModels' : '');
+  setList('aiVoice', minimax ? 'minimaxVoicesZh' : (target === 'deepseek' ? 'deepseekVoices' : ''));
+  document.getElementById('aiVoiceEn').setAttribute('list', 'minimaxVoicesEn');
+  document.getElementById('aiProxyBaseField').hidden = !dashscope;
+  document.getElementById('aiProxyTokenField').hidden = !dashscope;
+  document.getElementById('aiPreset').hidden = !dashscope;
+  document.getElementById('aiKeyInput').placeholder = minimax ? 'MiniMax 开放平台的 API Key' : 'sk-...';
+}
+
+function refreshAiHint(provider) {
+  const target = normalizeAiProvider(provider);
+  const hint = document.getElementById('aiPlanHint');
+  if (!hint) return;
+  if (target === 'deepseek') {
+    hint.hidden = false;
+    hint.textContent = AI_DEEPSEEK_HINT;
+  } else if (target === 'minimax') {
+    hint.hidden = false;
+    hint.textContent = AI_MINIMAX_HINT;
+  } else {
+    const base = document.getElementById('aiBaseUrl').value.trim();
+    hint.hidden = !base.includes('token-plan');
+    if (!hint.hidden) hint.textContent = AI_TOKEN_PLAN_HINT;
+  }
+}
+
+function fillAiForm(provider) {
+  const target = normalizeAiProvider(provider);
+  const config = aiFormConfig(target);
+  document.getElementById('aiKeyInput').value = config.key;
+  document.getElementById('aiKeyMask').textContent = maskApiKey(config.key);
+  document.getElementById('aiBaseUrl').value = config.baseUrl;
+  document.getElementById('aiProxyBase').value = config.proxyBase;
+  document.getElementById('aiProxyToken').value = config.proxyToken;
+  document.getElementById('aiOcrModel').value = config.ocrModel;
+  document.getElementById('aiTextModel').value = config.textModel;
+  document.getElementById('aiTtsModel').value = config.ttsModel;
+  document.getElementById('aiVoice').value = config.voice;
+  document.getElementById('aiVoiceEn').value = target === 'minimax' ? config.voiceEn : '';
+  document.getElementById('aiAsrModel').value = config.asrModel;
+  syncAiProviderFields(target);
+  refreshAiHint(target);
+}
+
 function saveAiFromForm() {
-  const settings = {
+  const provider = normalizeAiProvider(document.getElementById('aiProvider').value);
+  const defaults = aiProviderDefaults(provider);
+  const current = state.ai || defaultAiSettings();
+  const providers = { ...(current.providers || {}) };
+  providers[provider] = {
     key: document.getElementById('aiKeyInput').value.trim(),
-    provider: document.getElementById('aiProvider').value === 'deepseek' ? 'deepseek' : 'dashscope',
-    baseUrl: document.getElementById('aiBaseUrl').value.trim() || AI_DEFAULTS.baseUrl,
-    ocrModel: document.getElementById('aiOcrModel').value.trim() || AI_DEFAULTS.ocrModel,
-    textModel: document.getElementById('aiTextModel').value.trim() || AI_DEFAULTS.textModel,
-    ttsModel: document.getElementById('aiTtsModel').value.trim() || AI_DEFAULTS.ttsModel,
-    voice: document.getElementById('aiVoice').value.trim() || AI_DEFAULTS.voice,
-    asrModel: document.getElementById('aiAsrModel').value.trim() || AI_DEFAULTS.asrModel,
+    baseUrl: document.getElementById('aiBaseUrl').value.trim().replace(/\/+$/, '') || defaults.baseUrl,
+    ocrModel: document.getElementById('aiOcrModel').value.trim() || defaults.ocrModel,
+    textModel: document.getElementById('aiTextModel').value.trim() || defaults.textModel,
+    ttsModel: document.getElementById('aiTtsModel').value.trim() || defaults.ttsModel,
+    voice: document.getElementById('aiVoice').value.trim() || defaults.voice,
+    voiceEn: provider === 'minimax' ? (document.getElementById('aiVoiceEn').value.trim() || defaults.voiceEn) : '',
+    asrModel: document.getElementById('aiAsrModel').value.trim() || defaults.asrModel,
     proxyBase: document.getElementById('aiProxyBase').value.trim().replace(/\/+$/, ''),
     proxyToken: document.getElementById('aiProxyToken').value.trim(),
-    minimaxKey: document.getElementById('aiMinimaxKey').value.trim(),
-    minimaxBase: document.getElementById('aiMinimaxBase').value.trim().replace(/\/+$/, '') || AI_DEFAULTS.minimaxBase,
-    minimaxModel: document.getElementById('aiMinimaxModel').value.trim() || AI_DEFAULTS.minimaxModel,
-    minimaxVoiceZh: document.getElementById('aiMinimaxVoiceZh').value.trim() || AI_DEFAULTS.minimaxVoiceZh,
-    minimaxVoiceEn: document.getElementById('aiMinimaxVoiceEn').value.trim() || AI_DEFAULTS.minimaxVoiceEn,
-    voiceSplit: state.ai?.voiceSplit !== false,
+  };
+  const settings = {
+    ...current,
+    provider,
+    providers,
+    voiceSplit: current.voiceSplit !== false,
     enabled: {
       ocr: document.getElementById('aiOcrToggle').checked,
       examples: document.getElementById('aiExamplesToggle').checked,
@@ -484,25 +532,16 @@ function saveAiFromForm() {
       asr: document.getElementById('aiAsrToggle').checked,
     },
   };
+  applyActiveAiProvider(settings);
   persistAiSettings(settings);
+  syncAiProviderFields(provider);
+  refreshAiHint(provider);
   document.getElementById('aiKeyMask').textContent = maskApiKey(settings.key);
-  document.getElementById('aiMinimaxKeyMask').textContent = maskApiKey(settings.minimaxKey);
   showToast('AI 设置已保存');
 }
 
 function applyProviderPreset(provider) {
-  const deepseek = provider === 'deepseek';
-  document.getElementById('aiBaseUrl').value = deepseek ? 'https://api.deepseek.com' : AI_DEFAULTS.baseUrl;
-  document.getElementById('aiTextModel').value = deepseek ? 'deepseek-flash' : AI_DEFAULTS.textModel;
-  document.getElementById('aiOcrModel').value = deepseek ? 'deepseek-flash' : AI_DEFAULTS.ocrModel;
-  document.getElementById('aiTtsModel').value = deepseek ? 'deepseek-tts' : AI_DEFAULTS.ttsModel;
-  document.getElementById('aiVoice').value = deepseek ? 'stella' : AI_DEFAULTS.voice;
-  document.getElementById('aiAsrModel').value = deepseek ? 'deepseek-asr' : AI_DEFAULTS.asrModel;
-  const hint = document.getElementById('aiPlanHint');
-  if (hint) {
-    hint.hidden = !deepseek;
-    if (deepseek) hint.textContent = 'DeepSeek：deepseek-flash 负责例句与识图；朗读走 /v1/tools/tts（stella / tide，wav）；语音识别走 /v1/tools/asr（16k WAV，≤120 秒）。';
-  }
+  fillAiForm(provider);
 }
 
 function applyTokenPlanPreset() {
@@ -511,9 +550,13 @@ function applyTokenPlanPreset() {
   document.getElementById('aiTextModel').value = 'qwen3.8-flash';
   document.getElementById('aiOcrModel').value = 'qwen3.8-flash';
   document.getElementById('aiAsrModel').value = 'qwen-audio-3.0-asr-flash';
-  document.getElementById('aiTtsToggle').checked = Boolean(document.getElementById('aiMinimaxKey').value.trim());
+  document.getElementById('aiTtsToggle').checked = false;
+  syncAiProviderFields('dashscope');
   const hint = document.getElementById('aiPlanHint');
-  if (hint) hint.hidden = false;
+  if (hint) {
+    hint.hidden = false;
+    hint.textContent = AI_TOKEN_PLAN_HINT;
+  }
   showToast('已填入 Token Plan 预设，请保存');
 }
 
@@ -523,16 +566,18 @@ async function testAiConnection() {
     showToast('请先填写 API Key');
     return;
   }
-  const provider = document.getElementById('aiProvider').value === 'deepseek' ? 'deepseek' : 'dashscope';
-  const base = (document.getElementById('aiBaseUrl').value.trim() || AI_DEFAULTS.baseUrl).replace(/\/+$/, '');
-  const model = document.getElementById('aiTextModel').value.trim() || AI_DEFAULTS.textModel;
-  const chatPath = provider === 'deepseek' ? '/v1/chat/completions' : '/compatible-mode/v1/chat/completions';
+  const provider = normalizeAiProvider(document.getElementById('aiProvider').value);
+  const defaults = aiProviderDefaults(provider);
+  const base = (document.getElementById('aiBaseUrl').value.trim() || defaults.baseUrl).replace(/\/+$/, '');
+  const model = document.getElementById('aiTextModel').value.trim() || defaults.textModel;
+  const payload = { model, messages: [{ role: 'user', content: '回复 OK' }], max_tokens: provider === 'minimax' ? 64 : 8 };
+  if (provider === 'minimax') payload.reasoning_effort = 'low';
   showToast('正在测试连接…');
   try {
-    const response = await fetch(base + chatPath, {
+    const response = await fetch(base + aiChatPath(provider), {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + key },
-      body: JSON.stringify({ model, messages: [{ role: 'user', content: '回复 OK' }], max_tokens: 8 }),
+      body: JSON.stringify(payload),
       signal: AbortSignal.timeout(15000),
     });
     if (!response.ok) throw new Error('HTTP ' + response.status);
@@ -543,15 +588,16 @@ async function testAiConnection() {
 }
 
 function clearAiKey() {
-  if (!confirm('清除本机保存的 API Key（含 MiniMax 语音 Key）？AI 功能将停止使用。')) return;
+  if (!confirm('清除本机保存的全部 API Key（阿里百炼 / DeepSeek / MiniMax）？AI 功能将停止使用。')) return;
   const settings = state.ai || defaultAiSettings();
   settings.key = '';
-  settings.minimaxKey = '';
+  const providers = settings.providers && typeof settings.providers === 'object' ? settings.providers : {};
+  Object.keys(providers).forEach(name => {
+    if (providers[name] && typeof providers[name] === 'object') providers[name].key = '';
+  });
   persistAiSettings(settings);
   document.getElementById('aiKeyInput').value = '';
   document.getElementById('aiKeyMask').textContent = '未配置';
-  document.getElementById('aiMinimaxKey').value = '';
-  document.getElementById('aiMinimaxKeyMask').textContent = '未配置';
   showToast('已清除 API Key');
 }
 
@@ -1800,11 +1846,8 @@ function statsView() {
   const bars = days.map((day, index) => `<div class="bar-column"><b>${day.count || ''}</b><div class="bar-track"><div class="bar-fill" style="height:${Math.max(4, day.count / max * 100)}%"></div></div><span>${index === 6 ? '今天' : `${day.date.getMonth() + 1}/${day.date.getDate()}`}</span></div>`).join('');
   const distribution = [['熟练', mastered, 'var(--teal-600)'], ['熟悉', familiar, 'var(--blue-500)'], ['学习中', learning, 'var(--gold-500)']];
   const installVisible = location.protocol !== 'file:' && !window.matchMedia('(display-mode: standalone)').matches;
-  const providerLabel = state.ai?.provider === 'deepseek' ? 'DeepSeek' : '阿里百炼';
-  const aiParts = [];
-  if (state.ai?.key) aiParts.push(providerLabel);
-  if (hasMinimaxKey()) aiParts.push('MiniMax 语音');
-  const aiSummary = aiParts.length ? '已配置 · ' + aiParts.join(' + ') : '未配置 API Key';
+  const providerLabel = AI_PROVIDER_LABELS[aiProvider()] || AI_PROVIDER_LABELS.dashscope;
+  const aiSummary = state.ai?.key ? '已配置 · ' + providerLabel : '未配置 API Key';
   return `<section class="view my-view">
     <div class="section-heading"><div><p class="eyebrow">MY SPACE</p><h2>我的</h2><button class="account-chip" type="button" data-action="switch-account" aria-label="切换学习账号"><svg><use href="#i-user"/></svg><span>${escapeHtml(currentAccount().name)}</span><svg class="account-chip-arrow"><use href="#i-chevron-right"/></svg></button></div></div>
     <section>
@@ -3466,7 +3509,7 @@ function speakWithBrowser(text, lang = 'en-US') {
 function speakChinese(text) {
   const value = String(text || '').trim();
   if (!value) return;
-  if ((state.ai?.key || hasMinimaxKey()) && !aiTtsUnavailable) {
+  if (state.ai?.key && !aiTtsUnavailable) {
     stopPronunciation();
     const sequence = pronunciationSequence;
     const fallback = () => {
@@ -3488,27 +3531,114 @@ function speakChinese(text) {
   speakWithBrowser(value, 'zh-CN');
 }
 
-const AI_DEFAULTS = {
-  provider: 'dashscope',
-  baseUrl: 'https://dashscope.aliyuncs.com',
-  ocrModel: 'qwen-vl-ocr',
-  textModel: 'qwen-flash',
-  ttsModel: 'qwen-audio-3.1-tts-flash',
-  voice: 'longanhuan_v3.1',
-  asrModel: 'qwen-audio-3.0-asr-flash',
-  proxyBase: '',
-  proxyToken: '',
-  minimaxKey: '',
-  minimaxBase: 'https://api.minimax.cn',
-  minimaxModel: 'speech-2.8-turbo',
-  minimaxVoiceZh: 'Chinese (Mandarin)_Warm_Girl',
-  minimaxVoiceEn: 'English_Graceful_Lady',
-  voiceSplit: true,
-  enabled: { ocr: true, examples: false, tts: false, asr: true },
+const AI_PROVIDER_LABELS = { dashscope: '阿里百炼', deepseek: 'DeepSeek', minimax: 'MiniMax' };
+const AI_PROVIDER_KEYS = ['dashscope', 'deepseek', 'minimax'];
+const AI_TOKEN_PLAN_HINT = 'Token Plan 专属域名不支持浏览器跨域，需在下方填写代理地址后使用（语音可用系统识别兜底）；该套餐的 TTS 暂不可用；如需 AI 朗读，可在服务商中改选 MiniMax 或 DeepSeek。';
+const AI_DEEPSEEK_HINT = 'DeepSeek：deepseek-flash 负责例句与识图；朗读走 /v1/tools/tts（stella / tide，wav）；语音识别走 /v1/tools/asr（16k WAV，≤120 秒）。';
+const AI_MINIMAX_HINT = 'MiniMax：MiniMax-M3.1-Flash 负责例句与识图；朗读走 T2A v2（中英双音色）；语音识别走 /v1/speech_to_text（asr-1.0，≤500 秒）；接口均支持浏览器直连。';
+
+const AI_PROVIDER_DEFAULTS = {
+  dashscope: {
+    baseUrl: 'https://dashscope.aliyuncs.com',
+    ocrModel: 'qwen-vl-ocr',
+    textModel: 'qwen-flash',
+    ttsModel: 'qwen-audio-3.1-tts-flash',
+    voice: 'longanhuan_v3.1',
+    voiceEn: '',
+    asrModel: 'qwen-audio-3.0-asr-flash',
+    proxyBase: '',
+    proxyToken: '',
+  },
+  deepseek: {
+    baseUrl: 'https://api.deepseek.com',
+    ocrModel: 'deepseek-flash',
+    textModel: 'deepseek-flash',
+    ttsModel: 'deepseek-tts',
+    voice: 'stella',
+    voiceEn: '',
+    asrModel: 'deepseek-asr',
+    proxyBase: '',
+    proxyToken: '',
+  },
+  minimax: {
+    baseUrl: 'https://api.minimax.cn',
+    ocrModel: 'MiniMax-M3.1-Flash',
+    textModel: 'MiniMax-M3.1-Flash',
+    ttsModel: 'speech-2.8-turbo',
+    voice: 'Chinese (Mandarin)_Warm_Girl',
+    voiceEn: 'English_Graceful_Lady',
+    asrModel: 'asr-1.0',
+    proxyBase: '',
+    proxyToken: '',
+  },
 };
 
+function normalizeAiProvider(value) {
+  return value === 'deepseek' || value === 'minimax' ? value : 'dashscope';
+}
+
+function aiProviderDefaults(provider) {
+  return AI_PROVIDER_DEFAULTS[normalizeAiProvider(provider)];
+}
+
+function defaultAiProviderConfig(provider) {
+  return { key: '', ...JSON.parse(JSON.stringify(aiProviderDefaults(provider))) };
+}
+
 function defaultAiSettings() {
-  return { key: '', ...JSON.parse(JSON.stringify(AI_DEFAULTS)) };
+  const providers = {};
+  AI_PROVIDER_KEYS.forEach(name => { providers[name] = defaultAiProviderConfig(name); });
+  return {
+    provider: 'dashscope',
+    providers,
+    key: '',
+    ...JSON.parse(JSON.stringify(AI_PROVIDER_DEFAULTS.dashscope)),
+    voiceSplit: true,
+    enabled: { ocr: true, examples: false, tts: false, asr: true },
+  };
+}
+
+function readAiProviderConfig(source, provider) {
+  const defaults = defaultAiProviderConfig(provider);
+  const value = source && typeof source === 'object' ? source : {};
+  return {
+    key: String(value.key || '').trim(),
+    baseUrl: String(value.baseUrl || defaults.baseUrl).replace(/\/+$/, ''),
+    ocrModel: String(value.ocrModel || defaults.ocrModel),
+    textModel: String(value.textModel || defaults.textModel),
+    ttsModel: String(value.ttsModel || defaults.ttsModel),
+    voice: String(value.voice || defaults.voice),
+    voiceEn: String(value.voiceEn || defaults.voiceEn),
+    asrModel: String(value.asrModel || defaults.asrModel),
+    proxyBase: String(value.proxyBase || '').replace(/\/+$/, ''),
+    proxyToken: String(value.proxyToken || ''),
+  };
+}
+
+function applyActiveAiProvider(settings) {
+  const provider = normalizeAiProvider(settings.provider);
+  settings.provider = provider;
+  const config = readAiProviderConfig(settings.providers?.[provider], provider);
+  settings.key = config.key;
+  settings.baseUrl = config.baseUrl;
+  settings.ocrModel = config.ocrModel;
+  settings.textModel = config.textModel;
+  settings.ttsModel = config.ttsModel;
+  settings.voice = config.voice;
+  settings.voiceEn = config.voiceEn;
+  settings.asrModel = config.asrModel;
+  settings.proxyBase = config.proxyBase;
+  settings.proxyToken = config.proxyToken;
+  return settings;
+}
+
+function aiFormConfig(provider) {
+  const settings = state.ai || defaultAiSettings();
+  const target = normalizeAiProvider(provider);
+  if (normalizeAiProvider(settings.provider) === target) {
+    return readAiProviderConfig(settings, target);
+  }
+  return readAiProviderConfig(settings.providers?.[target], target);
 }
 
 function loadAiSettings() {
@@ -3517,23 +3647,42 @@ function loadAiSettings() {
     const raw = localStorage.getItem(AI_SETTINGS_KEY);
     const parsed = raw ? JSON.parse(raw) : null;
     if (parsed && typeof parsed === 'object') {
-      settings.key = String(parsed.key || '');
-      settings.provider = parsed.provider === 'deepseek' ? 'deepseek' : 'dashscope';
-      settings.baseUrl = String(parsed.baseUrl || settings.baseUrl);
-      settings.ocrModel = String(parsed.ocrModel || settings.ocrModel);
-      settings.textModel = String(parsed.textModel || settings.textModel);
-      settings.ttsModel = String(parsed.ttsModel || settings.ttsModel);
-      settings.voice = String(parsed.voice || settings.voice);
-      settings.asrModel = String(parsed.asrModel || settings.asrModel);
+      const activeProvider = normalizeAiProvider(parsed.provider);
+      if (parsed.providers && typeof parsed.providers === 'object') {
+        AI_PROVIDER_KEYS.forEach(name => {
+          settings.providers[name] = readAiProviderConfig(parsed.providers[name], name);
+        });
+      } else {
+        settings.providers[activeProvider] = readAiProviderConfig({
+          key: parsed.key,
+          baseUrl: parsed.baseUrl,
+          ocrModel: parsed.ocrModel,
+          textModel: parsed.textModel,
+          ttsModel: parsed.ttsModel,
+          voice: parsed.voice,
+          voiceEn: parsed.voiceEn,
+          asrModel: parsed.asrModel,
+          proxyBase: parsed.proxyBase,
+          proxyToken: parsed.proxyToken,
+        }, activeProvider);
+        if (activeProvider !== 'minimax') {
+          // 旧版独立的 MiniMax 语音配置迁移为 MiniMax 服务商配置
+          settings.providers.minimax = readAiProviderConfig({
+            key: parsed.minimaxKey,
+            baseUrl: parsed.minimaxBase,
+            ocrModel: parsed.minimaxOcrModel,
+            textModel: parsed.minimaxTextModel,
+            ttsModel: parsed.minimaxModel,
+            voice: parsed.minimaxVoiceZh,
+            voiceEn: parsed.minimaxVoiceEn,
+            asrModel: parsed.minimaxAsrModel,
+          }, 'minimax');
+        }
+      }
+      settings.provider = activeProvider;
       settings.voiceSplit = parsed.voiceSplit !== false;
-      settings.proxyBase = String(parsed.proxyBase || '').replace(/\/+$/, '');
-      settings.proxyToken = String(parsed.proxyToken || '');
-      settings.minimaxKey = String(parsed.minimaxKey || '').trim();
-      settings.minimaxBase = String(parsed.minimaxBase || settings.minimaxBase).replace(/\/+$/, '');
-      settings.minimaxModel = String(parsed.minimaxModel || settings.minimaxModel);
-      settings.minimaxVoiceZh = String(parsed.minimaxVoiceZh || settings.minimaxVoiceZh);
-      settings.minimaxVoiceEn = String(parsed.minimaxVoiceEn || settings.minimaxVoiceEn);
       settings.enabled = { ...settings.enabled, ...(parsed.enabled || {}) };
+      applyActiveAiProvider(settings);
     }
   } catch (error) {
     console.warn('读取 AI 设置失败');
@@ -3555,22 +3704,14 @@ function persistAiSettings(settings) {
 function aiReady(kind) {
   const settings = state.ai;
   if (!settings || !settings.enabled || !settings.enabled[kind]) return false;
-  if (kind === 'tts' && hasMinimaxKey()) return true;
   return Boolean(settings.key);
-}
-
-function hasMinimaxKey() {
-  return Boolean(String(state.ai?.minimaxKey || '').trim());
-}
-
-function aiTtsEngine() {
-  return hasMinimaxKey() ? 'minimax' : aiProvider();
 }
 
 function minimaxVoice(lang) {
   const chinese = /^zh/i.test(String(lang || ''));
-  const value = chinese ? state.ai?.minimaxVoiceZh : state.ai?.minimaxVoiceEn;
-  return value || (chinese ? AI_DEFAULTS.minimaxVoiceZh : AI_DEFAULTS.minimaxVoiceEn);
+  const defaults = aiProviderDefaults('minimax');
+  const value = chinese ? state.ai?.voice : state.ai?.voiceEn;
+  return value || (chinese ? defaults.voice : defaults.voiceEn);
 }
 
 function hexToBlob(hex, type = 'audio/mpeg') {
@@ -3584,12 +3725,13 @@ function hexToBlob(hex, type = 'audio/mpeg') {
 async function fetchMinimaxSpeech(text, lang) {
   const settings = state.ai;
   const chinese = /^zh/i.test(String(lang || ''));
-  const base = String(settings.minimaxBase || AI_DEFAULTS.minimaxBase).replace(/\/+$/, '').replace(/\/v1$/i, '');
+  const defaults = aiProviderDefaults('minimax');
+  const base = String(settings.baseUrl || defaults.baseUrl).replace(/\/+$/, '').replace(/\/v1$/i, '');
   const response = await fetch(base + '/v1/t2a_v2', {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + String(settings.minimaxKey || '').trim() },
+    headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + String(settings.key || '').trim() },
     body: JSON.stringify({
-      model: settings.minimaxModel || AI_DEFAULTS.minimaxModel,
+      model: settings.ttsModel || defaults.ttsModel,
       text: String(text || '').slice(0, 300),
       stream: false,
       output_format: 'hex',
@@ -3614,22 +3756,31 @@ function maskApiKey(key) {
 }
 
 function aiEndpoint(path) {
-  const direct = String(state.ai?.baseUrl || AI_DEFAULTS.baseUrl).replace(/\/+$/, '');
+  const defaults = aiProviderDefaults(aiProvider());
+  const direct = String(state.ai?.baseUrl || defaults.baseUrl).replace(/\/+$/, '');
   const proxy = String(state.ai?.proxyBase || '').replace(/\/+$/, '');
-  if (aiProvider() === 'deepseek' || !proxy) return direct + path;
+  if (aiProvider() !== 'dashscope' || !proxy) return direct + path;
   return proxy + path;
 }
 
 function aiProvider() {
-  return state.ai?.provider === 'deepseek' ? 'deepseek' : 'dashscope';
+  return normalizeAiProvider(state.ai?.provider);
 }
 
 function aiChatPath(provider = aiProvider()) {
-  return provider === 'deepseek' ? '/v1/chat/completions' : '/compatible-mode/v1/chat/completions';
+  return provider === 'dashscope' ? '/compatible-mode/v1/chat/completions' : '/v1/chat/completions';
 }
 
 function aiChatRequest(payload, timeout = 20000, provider = aiProvider()) {
-  return aiFetch(aiChatPath(provider), payload, timeout);
+  let body = payload;
+  if (provider === 'minimax') {
+    // MiniMax 的 OpenAI 兼容接口不支持 response_format / 自定义温度，且默认思考深度为 max
+    body = { ...payload, reasoning_effort: 'low' };
+    delete body.temperature;
+    delete body.top_p;
+    delete body.response_format;
+  }
+  return aiFetch(aiChatPath(provider), body, timeout);
 }
 
 function dataUrlToBlob(dataUrl) {
@@ -3673,7 +3824,7 @@ async function deepseekToolsOcr(dataUrl) {
 
 function aiFetch(path, body, timeout = 20000) {
   const headers = { 'Content-Type': 'application/json', Authorization: 'Bearer ' + state.ai.key };
-  const viaProxy = aiProvider() !== 'deepseek' && Boolean(state.ai?.proxyBase);
+  const viaProxy = aiProvider() === 'dashscope' && Boolean(state.ai?.proxyBase);
   if (viaProxy && state.ai.proxyToken) headers['X-Proxy-Token'] = state.ai.proxyToken;
   return fetch(aiEndpoint(path), {
     method: 'POST',
@@ -3732,6 +3883,20 @@ function applyAiExample(word, example) {
   showToast('已生成 AI 例句');
 }
 
+function parseAiJsonContent(content) {
+  const raw = String(content || '').replace(/```[a-z]*|```/gi, '').trim();
+  try {
+    return JSON.parse(raw);
+  } catch (error) {
+    const start = raw.indexOf('{');
+    const end = raw.lastIndexOf('}');
+    if (start >= 0 && end > start) {
+      try { return JSON.parse(raw.slice(start, end + 1)); } catch (inner) { return null; }
+    }
+    return null;
+  }
+}
+
 async function generateAiExample(id, options = {}) {
   const silent = Boolean(options.silent);
   const word = state.words.find(item => item.id === id);
@@ -3756,6 +3921,7 @@ async function generateAiExample(id, options = {}) {
   }
   if (!silent) showToast('正在用 AI 生成例句…');
   try {
+    const minimax = aiProvider() === 'minimax';
     const response = await aiChatRequest({
       model: state.ai.textModel,
       messages: [
@@ -3764,11 +3930,11 @@ async function generateAiExample(id, options = {}) {
       ],
       response_format: { type: 'json_object' },
       temperature: 0.7,
-      max_tokens: 220,
-    }, 20000);
+      max_tokens: minimax ? 600 : 220,
+    }, minimax ? 30000 : 20000);
     if (!response.ok) throw new Error('http-' + response.status);
     const data = await response.json();
-    const parsed = JSON.parse(String(data?.choices?.[0]?.message?.content || '{}'));
+    const parsed = parseAiJsonContent(data?.choices?.[0]?.message?.content) || {};
     const en = String(parsed.en || '').trim();
     const zh = String(parsed.zh || '').trim();
     if (!aiExampleValid(en, zh, word.word)) throw new Error('invalid-example');
@@ -3807,26 +3973,28 @@ const AI_OCR_PROMPT = 'This is a photo of a textbook word list. Extract every En
 async function aiOcrExtract(imageData) {
   const dataUrl = await shrinkForAi(imageData);
   const provider = aiProvider();
-  if (provider === 'deepseek') {
+  if (provider === 'deepseek' || provider === 'minimax') {
+    const minimax = provider === 'minimax';
     try {
       const response = await aiChatRequest({
         model: state.ai.ocrModel,
         messages: [{
           role: 'user',
           content: [
-            { type: 'image_url', image_url: { url: dataUrl } },
+            { type: 'image_url', image_url: minimax ? { url: dataUrl, detail: 'high' } : { url: dataUrl } },
             { type: 'text', text: AI_OCR_PROMPT },
           ],
         }],
         temperature: 0,
-        max_tokens: 1200,
-      }, 25000);
+        max_tokens: minimax ? 2000 : 1200,
+      }, 30000);
       if (!response.ok) throw new Error('ocr-chat-' + response.status);
       const data = await response.json();
       const content = String(data?.choices?.[0]?.message?.content || '');
       if (content.trim()) return content;
       throw new Error('ocr-empty');
     } catch (error) {
+      if (minimax) throw error;
       console.warn('DeepSeek 识图失败，尝试工具 OCR', String(error?.message || error).slice(0, 60));
       return deepseekToolsOcr(dataUrl);
     }
@@ -3868,10 +4036,9 @@ function isRememberedAiTts(blobUrl) {
 async function speakWithAi(text, sequence, lang = 'en') {
   const settings = state.ai;
   const provider = aiProvider();
-  const useMinimax = aiTtsEngine() === 'minimax';
   const chinese = /^zh/i.test(String(lang || ''));
-  const cacheKey = useMinimax
-    ? 'tts:v2:minimax|' + (settings.minimaxModel || AI_DEFAULTS.minimaxModel) + '|' + minimaxVoice(lang) + '|' + (chinese ? 'zh|' : 'en|') + text.toLowerCase()
+  const cacheKey = provider === 'minimax'
+    ? 'tts:v2:minimax|' + settings.ttsModel + '|' + minimaxVoice(lang) + '|' + (chinese ? 'zh|' : 'en|') + text.toLowerCase()
     : 'tts:v2:' + provider + '|' + settings.ttsModel + '|' + settings.voice + '|' + (chinese ? 'zh|' : '') + text.toLowerCase();
   const cacheUrl = 'https://ai-tts.wordmark.invalid/v1/' + encodeURIComponent(cacheKey);
   let cache = null;
@@ -3888,7 +4055,7 @@ async function speakWithAi(text, sequence, lang = 'en') {
     } catch (error) { blobUrl = ''; }
   }
   if (!blobUrl) {
-    if (useMinimax) {
+    if (provider === 'minimax') {
       const blob = await fetchMinimaxSpeech(text, chinese ? 'zh' : 'en');
       if (!blob) return false;
       if (cache) {
@@ -4128,6 +4295,7 @@ const VOICE_SPLIT_PROMPT = 'You split a spoken English transcript into separate 
 async function aiSplitVoiceText(text) {
   if (!state.ai?.key || state.ai.voiceSplit === false) return null;
   try {
+    const minimax = aiProvider() === 'minimax';
     const response = await aiChatRequest({
       model: state.ai.textModel,
       messages: [
@@ -4136,19 +4304,11 @@ async function aiSplitVoiceText(text) {
       ],
       response_format: { type: 'json_object' },
       temperature: 0,
-      max_tokens: 400,
-    }, 10000);
+      max_tokens: minimax ? 800 : 400,
+    }, minimax ? 15000 : 10000);
     if (!response.ok) throw new Error('http-' + response.status);
     const data = await response.json();
-    const raw = String(data?.choices?.[0]?.message?.content || '').replace(/```[a-z]*|```/gi, '').trim();
-    let parsed = null;
-    try {
-      parsed = JSON.parse(raw);
-    } catch (error) {
-      const start = raw.indexOf('{');
-      const end = raw.lastIndexOf('}');
-      if (start >= 0 && end > start) parsed = JSON.parse(raw.slice(start, end + 1));
-    }
+    const parsed = parseAiJsonContent(data?.choices?.[0]?.message?.content);
     const list = Array.isArray(parsed?.entries) ? parsed.entries : null;
     if (!list || !list.length) return null;
     const items = [];
@@ -4312,10 +4472,12 @@ async function processVoiceBlob(blob) {
   try {
     const wav = await blobToWav16k(blob);
     let text = '';
-    if (aiProvider() === 'deepseek') {
+    const provider = aiProvider();
+    if (provider === 'deepseek' || provider === 'minimax') {
       const form = new FormData();
+      if (provider === 'minimax') form.append('model', state.ai.asrModel || aiProviderDefaults('minimax').asrModel);
       form.append('file', wav, 'speech.wav');
-      const response = await fetch(aiEndpoint('/v1/tools/asr'), {
+      const response = await fetch(aiEndpoint(provider === 'deepseek' ? '/v1/tools/asr' : '/v1/speech_to_text'), {
         method: 'POST',
         headers: { Authorization: 'Bearer ' + state.ai.key },
         body: form,
@@ -5459,7 +5621,6 @@ document.getElementById('aiProvider').addEventListener('change', event => applyP
 document.getElementById('aiTest').addEventListener('click', testAiConnection);
 document.getElementById('aiClear').addEventListener('click', clearAiKey);
 document.getElementById('aiKeyInput').addEventListener('input', () => { document.getElementById('aiKeyMask').textContent = maskApiKey(document.getElementById('aiKeyInput').value.trim()); });
-document.getElementById('aiMinimaxKey').addEventListener('input', () => { document.getElementById('aiMinimaxKeyMask').textContent = maskApiKey(document.getElementById('aiMinimaxKey').value.trim()); });
 document.querySelector('[data-close-account]').addEventListener('click', closeAccountModal);
 document.getElementById('accountModal').addEventListener('click', event => { if (event.target.id === 'accountModal') closeAccountModal(); });
 document.getElementById('accountList').addEventListener('click', event => {
@@ -5551,5 +5712,5 @@ document.addEventListener('visibilitychange', () => {
   }
 });
 if ('serviceWorker' in navigator && location.protocol !== 'file:') {
-  window.addEventListener('load', () => navigator.serviceWorker.register('./sw.js?v=92').catch(error => console.warn('Service Worker 注册失败', error)));
+  window.addEventListener('load', () => navigator.serviceWorker.register('./sw.js?v=93').catch(error => console.warn('Service Worker 注册失败', error)));
 }
