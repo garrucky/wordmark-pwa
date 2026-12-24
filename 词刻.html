@@ -673,11 +673,14 @@ body.review-summary-active { height: auto; min-height: 100vh; overflow: visible;
 .voice-stage { display: grid; justify-items: center; gap: 8px; padding: 6px 8px 12px; text-align: center; }
 .voice-lang { display: inline-flex; align-items: center; gap: 8px; margin: 0 0 8px; color: hsl(var(--ink-500)); font-size: 10px; font-weight: 650; }
 .voice-lang select { width: auto; padding: 6px 12px; border: 1px solid hsl(var(--paper-200)); border-radius: 999px; color: hsl(var(--ink-800)); background: hsl(var(--white)); font-size: 12px; }
+.voice-lang-fixed { display: inline-flex; align-items: center; padding: 6px 12px; margin: 0 0 8px; border: 1px solid hsl(var(--paper-200)); border-radius: 999px; color: hsl(var(--ink-500)); background: hsl(var(--white)); font-size: 12px; font-weight: 650; }
 .voice-split { display: inline-flex; align-items: center; gap: 6px; margin: 0 0 8px 10px; color: hsl(var(--ink-500)); font-size: 10px; font-weight: 650; }
 .voice-split input { width: 14px; height: 14px; accent-color: hsl(var(--blue-500)); }
 .voice-mic { position: relative; display: grid; width: 88px; height: 88px; place-items: center; margin: 10px 0 2px; border: 0; border-radius: 50%; color: hsl(var(--white)); background: linear-gradient(160deg, hsl(var(--teal-600)), hsl(var(--teal-700))); box-shadow: 0 20px 36px -20px hsl(var(--teal-700)); }
 .voice-mic svg { width: 34px; height: 34px; }
 .voice-mic:active { transform: scale(.97); }
+.voice-mic:disabled { opacity: .45; box-shadow: none; cursor: not-allowed; }
+.voice-mic:disabled:active { transform: none; }
 .voice-mic .voice-pulse { position: absolute; inset: -6px; border: 2px solid hsl(var(--teal-600) / .45); border-radius: 50%; opacity: 0; pointer-events: none; }
 .voice-mic.is-recording { background: linear-gradient(160deg, hsl(var(--coral-500)), hsl(10 70% 52%)); box-shadow: 0 20px 36px -20px hsl(var(--coral-500)); }
 .voice-mic.is-recording .voice-pulse { border-color: hsl(var(--coral-500) / .5); animation: voice-pulse 1.6s ease-out infinite; }
@@ -686,6 +689,11 @@ body.review-summary-active { height: auto; min-height: 100vh; overflow: visible;
 .voice-timer { margin: 2px 0 0; color: hsl(var(--ink-400)); font-family: var(--font-serif); font-size: 13px; letter-spacing: .08em; font-variant-numeric: tabular-nums; }
 .voice-status { min-height: 18px; margin: 0; color: hsl(var(--ink-700)); font-size: 12px; line-height: 1.5; }
 .voice-note { margin: 8px 0 0; color: hsl(var(--ink-400)); font-size: 10px; line-height: 1.5; }
+.voice-result { display: grid; gap: 10px; padding: 2px 0 8px; }
+.voice-result-summary { margin: 0; color: hsl(var(--ink-800)); font-size: 13px; font-weight: 650; line-height: 1.6; overflow-wrap: anywhere; }
+.voice-result-hint { margin: 0; color: hsl(var(--ink-400)); font-size: 11px; line-height: 1.5; }
+.voice-result-list { gap: 10px; }
+.voice-result-actions { display: grid; grid-template-columns: auto 1fr; gap: 10px; margin-top: 4px; }
 
 .empty-state { display: grid; justify-items: center; padding: 46px 24px; text-align: center; border: 1px dashed hsl(var(--paper-200)); border-radius: var(--radius-lg); background: hsl(var(--white) / .55); }
 .empty-icon { display: grid; width: 64px; height: 64px; margin-bottom: 17px; place-items: center; border-radius: 22px; color: hsl(var(--teal-700)); background: hsl(var(--teal-100)); }
@@ -733,10 +741,6 @@ body.review-summary-active { height: auto; min-height: 100vh; overflow: visible;
 .word-detail-example-zh { margin: 7px 0 0; color: hsl(var(--ink-500)); font-size: 12px; line-height: 1.6; white-space: pre-wrap; }
 .word-detail-example-hint { margin: 7px 0 0; color: hsl(var(--ink-400)); font-size: 10px; line-height: 1.5; }
 .word-detail-empty { color: hsl(var(--ink-400)); font-size: 12px; font-weight: 450; line-height: 1.6; }
-.word-detail-relations { display: grid; gap: 14px; }
-.relation-chips { display: flex; flex-wrap: wrap; gap: 8px; }
-.relation-chip { min-height: 30px; padding: 5px 12px; border: 1px solid hsl(var(--teal-100)); border-radius: 999px; color: hsl(var(--teal-700)); background: hsl(var(--teal-50)); font-family: var(--font-serif); font-size: 13px; font-weight: 600; line-height: 1.3; }
-.relation-chip:active { transform: scale(.97); }
 .word-detail-meta { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px 16px; padding: 13px 19px; color: hsl(var(--ink-400)); background: hsl(var(--paper-50)); font-size: 10px; }
 .word-detail-loading { display: flex; align-items: center; gap: 9px; margin: 0; padding: 12px 19px; color: hsl(var(--ink-500)); font-size: 11px; }
 .word-detail-actions { margin-top: 14px; }
@@ -1112,6 +1116,37 @@ body.review-summary-active { height: auto; min-height: 100vh; overflow: visible;
 .cn-empty h3 { margin: 0; font-size: 15px; }
 .cn-empty p { margin: 6px 0 0; color: hsl(var(--ink-500)); font-size: 12px; line-height: 1.7; }
 
+.cn-relation-tabs { margin: 2px 0 4px; }
+.cn-relation-voice { border-color: hsl(var(--teal-100)); background: linear-gradient(135deg, hsl(var(--teal-50)), hsl(var(--white))); }
+.cn-relation-list { display: grid; gap: 12px; }
+.cn-relation-card { display: grid; gap: 10px; padding: 14px 16px; }
+.cn-relation-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.cn-relation-title { min-width: 0; }
+.cn-relation-title .eyebrow { margin: 0; }
+.cn-relation-word { display: inline-flex; align-items: center; gap: 6px; max-width: 100%; margin-top: 2px; padding: 0; border: 0; background: transparent; color: hsl(var(--ink-900)); font-family: var(--font-serif); font-size: 22px; font-weight: 700; line-height: 1.35; letter-spacing: -.01em; text-align: left; cursor: pointer; }
+.cn-relation-word span { min-width: 0; overflow-wrap: anywhere; }
+.cn-relation-word svg { flex: none; width: 16px; height: 16px; color: hsl(var(--ink-400)); }
+.cn-relation-word:active { color: hsl(var(--teal-700)); }
+.cn-relation-word.is-static { cursor: default; }
+.cn-relation-word.is-static:active { color: hsl(var(--ink-900)); }
+.cn-relation-actions { display: flex; align-items: center; gap: 6px; flex: none; }
+.cn-relation-plan { flex: none; min-height: 34px; padding: 0 10px; border: 1px solid hsl(var(--paper-200)); border-radius: 999px; background: hsl(var(--white)); color: hsl(var(--ink-500)); font-size: 11px; font-weight: 750; white-space: nowrap; cursor: pointer; }
+.cn-relation-plan.is-on { border-color: hsl(var(--teal-600) / .45); background: hsl(var(--teal-50)); color: hsl(var(--teal-700)); }
+.cn-relation-remove { display: grid; place-items: center; width: 34px; height: 34px; padding: 0; border: 1px solid hsl(var(--paper-200)); border-radius: 999px; color: hsl(var(--coral-500)); background: hsl(var(--white)); cursor: pointer; }
+.cn-relation-remove svg { width: 15px; height: 15px; }
+.cn-relation-rows { display: grid; gap: 8px; }
+.cn-relation-row { display: flex; align-items: flex-start; gap: 8px; }
+.cn-relation-tag { flex: none; display: grid; place-items: center; width: 26px; height: 26px; border-radius: 8px; font-size: 11px; font-weight: 800; }
+.cn-relation-tag.is-syn { color: hsl(var(--teal-700)); background: hsl(var(--teal-100)); }
+.cn-relation-tag.is-ant { color: hsl(var(--coral-500)); background: hsl(var(--coral-100)); }
+.cn-relation-words { display: flex; flex-wrap: wrap; gap: 6px; min-width: 0; }
+.cn-relation-chip { display: inline-flex; align-items: center; min-height: 30px; padding: 0 10px; border: 1px solid hsl(var(--paper-200)); border-radius: 999px; background: hsl(var(--paper-50)); color: hsl(var(--ink-800)); font-size: 12px; font-weight: 650; cursor: pointer; }
+.cn-relation-chip:active { border-color: hsl(var(--teal-600) / .4); background: hsl(var(--teal-50)); color: hsl(var(--teal-700)); }
+.cn-relation-chip.is-static { cursor: default; }
+.cn-relation-chip.is-static:active { border-color: hsl(var(--paper-200)); background: hsl(var(--paper-50)); color: hsl(var(--ink-800)); }
+.cn-relation-row.is-empty .cn-relation-tag { opacity: .55; }
+.cn-relation-none { padding-top: 5px; color: hsl(var(--ink-400)); font-size: 11px; }
+
 @media (max-width: 400px) {
   .cn-custom-form { grid-template-columns: minmax(0, 1fr); }
   .cn-custom-form.is-words { grid-template-columns: minmax(0, 1fr) auto; }
@@ -1126,6 +1161,11 @@ body.review-summary-active { height: auto; min-height: 100vh; overflow: visible;
   .cn-text { font-size: 15px; }
   .cn-chip { min-width: 46px; min-height: 50px; padding: 5px 8px 7px; }
   .cn-chip-char { font-size: 18px; }
+  .cn-relation-card { padding: 12px; }
+  .cn-relation-word { font-size: 20px; }
+  .cn-relation-plan { padding: 0 8px; }
+  .cn-relation-actions { gap: 4px; }
+  .cn-relation-remove { width: 32px; height: 32px; }
 }
 
 </style>
@@ -1154,6 +1194,7 @@ body.review-summary-active { height: auto; min-height: 100vh; overflow: visible;
     <symbol id="i-mic" viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3M8 21h8"/></symbol>
     <symbol id="i-spark" viewBox="0 0 24 24"><path d="M12 3v5M12 16v5M3 12h5M16 12h5M5.6 5.6l3.2 3.2M15.2 15.2l3.2 3.2M18.4 5.6l-3.2 3.2M8.8 15.2l-3.2 3.2"/></symbol>
     <symbol id="i-user" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4.4 3.6-7 8-7s8 2.6 8 7"/></symbol>
+    <symbol id="i-swap" viewBox="0 0 24 24"><path d="M4 8h15M15 4l4 4-4 4M20 16H5M9 12l-4 4 4 4"/></symbol>
   </svg>
 
   <div class="phone-shell">
@@ -1186,8 +1227,6 @@ body.review-summary-active { height: auto; min-height: 100vh; overflow: visible;
           <label>英文释义（可选）<textarea id="inputDefinitionEn" rows="2" placeholder="Covered with clouds; overcast."></textarea></label>
           <label>英文例句<input id="inputExampleEn" placeholder="She remained resilient through difficulty."></label>
           <label>中文例句<input id="inputExampleZh" placeholder="她在困境中依然坚韧。"></label>
-          <label>近义词<input id="inputSynonyms" autocomplete="off" placeholder="用逗号分隔，例如：glad, joyful"><small class="field-hint">多个词用逗号分隔；详情页点击词条可朗读。</small></label>
-          <label>反义词<input id="inputAntonyms" autocomplete="off" placeholder="用逗号分隔，例如：sad, unhappy"></label>
           <label>备注<textarea id="inputNotes" rows="2" placeholder="来源、联想记忆、易错点……"></textarea></label>
         </div>
         <button class="ghost-button full-width" type="button" id="fetchMeaningButton" hidden>重试获取中文释义</button>
@@ -1306,7 +1345,7 @@ body.review-summary-active { height: auto; min-height: 100vh; overflow: visible;
         <label id="aiProxyBaseField">代理地址（阿里 Token Plan 用，DeepSeek / MiniMax 直连不走代理）<input id="aiProxyBase" autocomplete="off" placeholder="https://wordmark-ai-proxy.xxx.workers.dev"></label>
         <label id="aiProxyTokenField">代理口令（可选）<input id="aiProxyToken" autocomplete="off" placeholder="自建代理的共享口令"></label>
         <label class="ai-toggle"><input id="aiOcrToggle" type="checkbox" checked><span>AI 识图（扫描单词表）</span></label>
-        <label class="ai-toggle"><input id="aiExamplesToggle" type="checkbox"><span>AI 例句 / 近反义词（详情页手动生成）</span></label>
+        <label class="ai-toggle"><input id="aiExamplesToggle" type="checkbox"><span>AI 例句（详情页手动生成）</span></label>
         <label class="ai-toggle"><input id="aiTtsToggle" type="checkbox"><span>AI 朗读（单词发音）</span></label>
         <label class="ai-toggle"><input id="aiAsrToggle" type="checkbox" checked><span>AI 语音识别（录音转写）</span></label>
         <div class="ai-actions">
@@ -6270,6 +6309,205 @@ window.WORDMARK_POEMS = {
 
 </script>
   <script>
+/**
+ * 词刻 · 语文近反义词数据
+ * 面向小学中高年级常用词，按心情 / 品质 / 动作 / 景物 / 成语分类；
+ * unit 标记表示该词出自人教版语文四年级上册对应单元的词语表。
+ */
+window.WORDMARK_CN_RELATIONS = {
+  version: 1,
+  title: '小学语文近反义词',
+  entries: [
+    { id: 1, word: '奇观', category: 'scene', unit: 1, synonyms: ['奇景', '胜景'], antonyms: [] },
+    { id: 2, word: '人山人海', category: 'idiom', unit: 1, synonyms: ['摩肩接踵', '熙熙攘攘'], antonyms: ['门可罗雀', '冷冷清清'] },
+    { id: 3, word: '顿时', category: 'action', unit: 1, synonyms: ['立刻', '马上'], antonyms: ['渐渐', '逐渐'] },
+    { id: 4, word: '风平浪静', category: 'idiom', unit: 1, synonyms: ['水平如镜', '波澜不惊'], antonyms: ['波涛汹涌', '风起云涌'] },
+    { id: 5, word: '逐渐', category: 'action', unit: 1, synonyms: ['渐渐', '慢慢'], antonyms: ['突然', '忽然'] },
+    { id: 6, word: '山崩地裂', category: 'idiom', unit: 1, synonyms: ['天崩地裂', '地动山摇'], antonyms: ['风平浪静'] },
+    { id: 7, word: '霎时', category: 'action', unit: 1, synonyms: ['顿时', '刹那'], antonyms: ['许久', '良久'] },
+    { id: 8, word: '密密麻麻', category: 'scene', unit: 1, synonyms: ['密密层层', '密密匝匝'], antonyms: ['稀稀疏疏', '稀稀拉拉'] },
+    { id: 9, word: '模糊', category: 'scene', unit: 1, synonyms: ['朦胧', '隐约'], antonyms: ['清晰', '清楚'] },
+    { id: 10, word: '柔和', category: 'scene', unit: 1, synonyms: ['温柔', '轻柔'], antonyms: ['强烈', '生硬'] },
+    { id: 11, word: '舒适', category: 'emotion', unit: 2, synonyms: ['舒服', '安逸'], antonyms: ['难受', '不适'] },
+    { id: 12, word: '暖和', category: 'scene', unit: 2, synonyms: ['温暖', '暖融融'], antonyms: ['寒冷', '冰凉'] },
+    { id: 13, word: '注视', category: 'action', unit: 2, synonyms: ['凝视', '注目'], antonyms: ['忽略', '无视'] },
+    { id: 14, word: '各式各样', category: 'idiom', unit: 2, synonyms: ['各种各样', '形形色色'], antonyms: ['千篇一律'] },
+    { id: 15, word: '嫩绿', category: 'scene', unit: 3, synonyms: ['翠绿', '鲜绿'], antonyms: ['枯黄', '焦黄'] },
+    { id: 16, word: '新鲜', category: 'scene', unit: 3, synonyms: ['鲜嫩', '清新'], antonyms: ['陈腐', '变质'] },
+    { id: 17, word: '均匀', category: 'scene', unit: 3, synonyms: ['匀称', '平均'], antonyms: ['参差', '不匀'] },
+    { id: 18, word: '弯曲', category: 'scene', unit: 3, synonyms: ['曲折', '弯弯'], antonyms: ['笔直', '平直'] },
+    { id: 19, word: '牢固', category: 'scene', unit: 3, synonyms: ['坚固', '结实'], antonyms: ['松散', '脆弱'] },
+    { id: 20, word: '柔弱', category: 'quality', unit: 3, synonyms: ['脆弱', '纤弱'], antonyms: ['强壮', '刚强'] },
+    { id: 21, word: '平坦', category: 'scene', unit: 3, synonyms: ['平整', '平缓'], antonyms: ['崎岖', '陡峭'] },
+    { id: 22, word: '光滑', category: 'scene', unit: 3, synonyms: ['平滑', '光洁'], antonyms: ['粗糙', '毛糙'] },
+    { id: 23, word: '重要', category: 'quality', unit: 3, synonyms: ['要紧', '重大'], antonyms: ['次要', '轻微'] },
+    { id: 24, word: '增长', category: 'action', unit: 3, synonyms: ['增加', '增添'], antonyms: ['减少', '下降'] },
+    { id: 25, word: '茂盛', category: 'scene', unit: 4, synonyms: ['繁茂', '茂密'], antonyms: ['枯萎', '稀疏'] },
+    { id: 26, word: '严厉', category: 'quality', unit: 4, synonyms: ['严肃', '严格'], antonyms: ['温和', '和蔼'] },
+    { id: 27, word: '立即', category: 'action', unit: 4, synonyms: ['马上', '立刻'], antonyms: ['拖延', '延迟'] },
+    { id: 28, word: '敬佩', category: 'emotion', unit: 4, synonyms: ['钦佩', '敬仰'], antonyms: ['鄙视', '轻视'] },
+    { id: 29, word: '坚定', category: 'quality', unit: 4, synonyms: ['坚决', '坚强'], antonyms: ['动摇', '犹豫'] },
+    { id: 30, word: '忍受', category: 'action', unit: 4, synonyms: ['忍耐', '承受'], antonyms: ['反抗', '拒绝'] },
+    { id: 31, word: '精疲力竭', category: 'idiom', unit: 4, synonyms: ['筋疲力尽', '疲惫不堪'], antonyms: ['精神抖擞', '精力充沛'] },
+    { id: 32, word: '气急败坏', category: 'idiom', unit: 4, synonyms: ['恼羞成怒', '暴跳如雷'], antonyms: ['心平气和', '平心静气'] },
+    { id: 33, word: '下降', category: 'action', unit: 4, synonyms: ['降低', '减少'], antonyms: ['上升', '提高'] },
+    { id: 34, word: '猛烈', category: 'scene', unit: 5, synonyms: ['强烈', '剧烈'], antonyms: ['温和', '轻柔'] },
+    { id: 35, word: '紧张', category: 'emotion', unit: 5, synonyms: ['慌张', '不安'], antonyms: ['放松', '镇定'] },
+    { id: 36, word: '掩护', category: 'action', unit: 5, synonyms: ['保护', '遮掩'], antonyms: ['暴露', '揭穿'] },
+    { id: 37, word: '庞大', category: 'scene', unit: 5, synonyms: ['巨大', '宏大'], antonyms: ['微小', '细小'] },
+    { id: 38, word: '强大', category: 'quality', unit: 5, synonyms: ['强盛', '强壮'], antonyms: ['弱小', '薄弱'] },
+    { id: 39, word: '奋力', category: 'action', unit: 5, synonyms: ['努力', '拼力'], antonyms: ['懈怠', '松懈'] },
+    { id: 40, word: '鼓舞', category: 'action', unit: 5, synonyms: ['鼓励', '激励'], antonyms: ['打击', '挫伤'] },
+    { id: 41, word: '无可奈何', category: 'idiom', unit: 5, synonyms: ['无能为力', '迫不得已'], antonyms: [] },
+    { id: 42, word: '平整', category: 'scene', unit: 6, synonyms: ['平坦', '整齐'], antonyms: ['崎岖', '凹凸'] },
+    { id: 43, word: '智慧', category: 'quality', unit: 6, synonyms: ['才智', '聪慧'], antonyms: ['愚昧', '愚蠢'] },
+    { id: 44, word: '耸立', category: 'scene', unit: 6, synonyms: ['矗立', '高耸'], antonyms: [] },
+    { id: 45, word: '崇山峻岭', category: 'idiom', unit: 6, synonyms: ['层峦叠嶂', '重峦叠嶂'], antonyms: ['一马平川'] },
+    { id: 46, word: '神清气爽', category: 'idiom', unit: 6, synonyms: ['心旷神怡', '神采奕奕'], antonyms: ['头昏脑胀', '筋疲力尽'] },
+    { id: 47, word: '金碧辉煌', category: 'idiom', unit: 6, synonyms: ['富丽堂皇', '流光溢彩'], antonyms: ['暗淡无光', '破旧不堪'] },
+    { id: 48, word: '隐隐约约', category: 'idiom', unit: 6, synonyms: ['模模糊糊', '若隐若现'], antonyms: ['清清楚楚', '一目了然'] },
+    { id: 49, word: '故意', category: 'action', unit: 7, synonyms: ['有意', '存心'], antonyms: ['无意', '偶然'] },
+    { id: 50, word: '忙乱', category: 'emotion', unit: 7, synonyms: ['慌乱', '匆忙'], antonyms: ['从容', '悠闲'] },
+    { id: 51, word: '通情达理', category: 'quality', unit: 7, synonyms: ['善解人意', '合情合理'], antonyms: ['蛮不讲理', '不可理喻'] },
+    { id: 52, word: '充分', category: 'quality', unit: 7, synonyms: ['充足', '足够'], antonyms: ['不足', '欠缺'] },
+    { id: 53, word: '无缘无故', category: 'idiom', unit: 7, synonyms: ['平白无故'], antonyms: ['事出有因'] },
+    { id: 54, word: '哄堂大笑', category: 'idiom', unit: 7, synonyms: ['哈哈大笑', '前仰后合'], antonyms: ['鸦雀无声', '悄然无声'] },
+    { id: 55, word: '垂头丧气', category: 'idiom', unit: 7, synonyms: ['灰心丧气', '无精打采'], antonyms: ['精神抖擞', '兴高采烈'] },
+    { id: 56, word: '激动', category: 'emotion', unit: 8, synonyms: ['兴奋', '激昂'], antonyms: ['平静', '镇定'] },
+    { id: 57, word: '奉献', category: 'action', unit: 8, synonyms: ['付出', '贡献'], antonyms: ['索取', '索求'] },
+    { id: 58, word: '勤劳', category: 'quality', unit: 8, synonyms: ['勤快', '辛勤'], antonyms: ['懒惰', '懒散'] },
+    { id: 59, word: '崛起', category: 'action', unit: 8, synonyms: ['兴起', '振兴'], antonyms: ['衰落', '衰败'] },
+    { id: 60, word: '严肃', category: 'quality', unit: 8, synonyms: ['严厉', '庄重'], antonyms: ['活泼', '随和'] },
+    { id: 61, word: '干脆', category: 'quality', unit: 8, synonyms: ['爽快', '利落'], antonyms: ['拖拉', '犹豫'] },
+    { id: 62, word: '若有所思', category: 'idiom', unit: 8, synonyms: ['陷入沉思', '沉思默想'], antonyms: [] },
+    { id: 63, word: '清晰', category: 'scene', unit: 8, synonyms: ['清楚', '明朗'], antonyms: ['模糊', '朦胧'] },
+    { id: 64, word: '忘怀', category: 'action', unit: 8, synonyms: ['忘记', '遗忘'], antonyms: ['铭记', '怀念'] },
+    { id: 65, word: '非凡', category: 'quality', unit: 8, synonyms: ['出众', '超群'], antonyms: ['平凡', '普通'] },
+    { id: 66, word: '惩处', category: 'action', unit: 8, synonyms: ['惩罚', '处罚'], antonyms: ['奖励', '表扬'] },
+    { id: 67, word: '响亮', category: 'scene', unit: 8, synonyms: ['洪亮', '嘹亮'], antonyms: ['低沉', '微弱'] },
+
+    { id: 68, word: '高兴', category: 'emotion', synonyms: ['快乐', '开心', '愉快'], antonyms: ['难过', '伤心', '悲伤'] },
+    { id: 69, word: '难过', category: 'emotion', synonyms: ['伤心', '悲伤', '难受'], antonyms: ['高兴', '快乐'] },
+    { id: 70, word: '兴奋', category: 'emotion', synonyms: ['激动', '振奋'], antonyms: ['平静', '冷静'] },
+    { id: 71, word: '害怕', category: 'emotion', synonyms: ['恐惧', '胆怯'], antonyms: ['勇敢', '无畏'] },
+    { id: 72, word: '生气', category: 'emotion', synonyms: ['愤怒', '恼火'], antonyms: ['高兴', '和气'] },
+    { id: 73, word: '平静', category: 'emotion', synonyms: ['宁静', '安静'], antonyms: ['烦躁', '激动'] },
+    { id: 74, word: '焦急', category: 'emotion', synonyms: ['着急', '心急'], antonyms: ['从容', '镇定'] },
+    { id: 75, word: '失望', category: 'emotion', synonyms: ['绝望', '灰心'], antonyms: ['希望', '满意'] },
+    { id: 76, word: '得意', category: 'emotion', synonyms: ['骄傲', '自满'], antonyms: ['谦虚', '失意'] },
+    { id: 77, word: '害羞', category: 'emotion', synonyms: ['羞涩', '腼腆'], antonyms: ['坦然', '自然'] },
+    { id: 78, word: '慌张', category: 'emotion', synonyms: ['慌乱', '惊慌'], antonyms: ['镇定', '从容'] },
+    { id: 79, word: '满意', category: 'emotion', synonyms: ['称心', '满足'], antonyms: ['不满', '失望'] },
+    { id: 80, word: '乐观', category: 'emotion', synonyms: ['开朗', '积极'], antonyms: ['悲观', '消极'] },
+    { id: 81, word: '沮丧', category: 'emotion', synonyms: ['灰心', '失望'], antonyms: ['振作', '振奋'] },
+    { id: 82, word: '感动', category: 'emotion', synonyms: ['感激', '动容'], antonyms: ['冷漠', '麻木'] },
+    { id: 83, word: '温暖', category: 'emotion', synonyms: ['暖和', '温馨'], antonyms: ['寒冷', '冰冷'] },
+    { id: 84, word: '孤单', category: 'emotion', synonyms: ['孤独', '寂寞'], antonyms: ['热闹', '团聚'] },
+
+    { id: 85, word: '勇敢', category: 'quality', synonyms: ['英勇', '无畏'], antonyms: ['胆小', '懦弱'] },
+    { id: 86, word: '诚实', category: 'quality', synonyms: ['老实', '真诚'], antonyms: ['虚伪', '狡猾'] },
+    { id: 87, word: '善良', category: 'quality', synonyms: ['仁慈', '和善'], antonyms: ['凶恶', '狠毒'] },
+    { id: 88, word: '坚强', category: 'quality', synonyms: ['刚强', '顽强'], antonyms: ['软弱', '脆弱'] },
+    { id: 89, word: '认真', category: 'quality', synonyms: ['仔细', '用心'], antonyms: ['马虎', '粗心'] },
+    { id: 90, word: '谦虚', category: 'quality', synonyms: ['谦逊', '虚心'], antonyms: ['骄傲', '自满'] },
+    { id: 91, word: '聪明', category: 'quality', synonyms: ['机灵', '聪慧'], antonyms: ['愚笨', '迟钝'] },
+    { id: 92, word: '热情', category: 'quality', synonyms: ['热心', '热忱'], antonyms: ['冷淡', '冷漠'] },
+    { id: 93, word: '慷慨', category: 'quality', synonyms: ['大方', '豪爽'], antonyms: ['吝啬', '小气'] },
+    { id: 94, word: '仔细', category: 'quality', synonyms: ['细心', '认真'], antonyms: ['粗心', '马虎'] },
+    { id: 95, word: '机灵', category: 'quality', synonyms: ['聪明', '灵活'], antonyms: ['迟钝', '笨拙'] },
+    { id: 96, word: '温和', category: 'quality', synonyms: ['温柔', '和蔼'], antonyms: ['严厉', '粗暴'] },
+    { id: 97, word: '活泼', category: 'quality', synonyms: ['开朗', '活跃'], antonyms: ['严肃', '文静'] },
+    { id: 98, word: '文静', category: 'quality', synonyms: ['安静', '文雅'], antonyms: ['活泼', '好动'] },
+    { id: 99, word: '粗心', category: 'quality', synonyms: ['马虎', '大意'], antonyms: ['细心', '仔细'] },
+    { id: 100, word: '懒惰', category: 'quality', synonyms: ['懒散', '怠惰'], antonyms: ['勤劳', '勤快'] },
+    { id: 101, word: '虚伪', category: 'quality', synonyms: ['虚假', '做作'], antonyms: ['诚实', '真诚'] },
+    { id: 102, word: '软弱', category: 'quality', synonyms: ['脆弱', '怯弱'], antonyms: ['坚强', '刚强'] },
+    { id: 103, word: '细心', category: 'quality', synonyms: ['仔细', '用心'], antonyms: ['粗心', '大意'] },
+    { id: 104, word: '顽强', category: 'quality', synonyms: ['坚强', '刚毅'], antonyms: ['软弱', '怯懦'] },
+    { id: 105, word: '诚恳', category: 'quality', synonyms: ['真诚', '恳切'], antonyms: ['虚伪', '敷衍'] },
+
+    { id: 106, word: '立刻', category: 'action', synonyms: ['马上', '立即'], antonyms: ['渐渐', '慢慢'] },
+    { id: 107, word: '突然', category: 'action', synonyms: ['忽然', '猛然'], antonyms: ['渐渐', '逐渐'] },
+    { id: 108, word: '渐渐', category: 'action', synonyms: ['逐渐', '慢慢'], antonyms: ['突然', '忽然'] },
+    { id: 109, word: '连忙', category: 'action', synonyms: ['急忙', '赶忙'], antonyms: ['慢慢', '从容'] },
+    { id: 110, word: '观察', category: 'action', synonyms: ['察看', '观测'], antonyms: ['忽视', '忽略'] },
+    { id: 111, word: '保护', category: 'action', synonyms: ['爱护', '保卫'], antonyms: ['破坏', '伤害'] },
+    { id: 112, word: '珍惜', category: 'action', synonyms: ['爱惜', '珍视'], antonyms: ['浪费', '糟蹋'] },
+    { id: 113, word: '帮助', category: 'action', synonyms: ['协助', '帮忙'], antonyms: ['阻挠', '刁难'] },
+    { id: 114, word: '表扬', category: 'action', synonyms: ['称赞', '夸奖'], antonyms: ['批评', '责备'] },
+    { id: 115, word: '批评', category: 'action', synonyms: ['指责', '责备'], antonyms: ['表扬', '称赞'] },
+    { id: 116, word: '同意', category: 'action', synonyms: ['赞成', '答应'], antonyms: ['反对', '拒绝'] },
+    { id: 117, word: '拒绝', category: 'action', synonyms: ['谢绝', '推辞'], antonyms: ['接受', '答应'] },
+    { id: 118, word: '增加', category: 'action', synonyms: ['增添', '增长'], antonyms: ['减少', '缩减'] },
+    { id: 119, word: '减少', category: 'action', synonyms: ['削减', '缩小'], antonyms: ['增加', '增添'] },
+    { id: 120, word: '提高', category: 'action', synonyms: ['提升', '增长'], antonyms: ['降低', '下降'] },
+    { id: 121, word: '开始', category: 'action', synonyms: ['起初', '启动'], antonyms: ['结束', '完成'] },
+    { id: 122, word: '结束', category: 'action', synonyms: ['完成', '完毕'], antonyms: ['开始', '启动'] },
+    { id: 123, word: '继续', category: 'action', synonyms: ['持续', '延续'], antonyms: ['停止', '中断'] },
+    { id: 124, word: '停止', category: 'action', synonyms: ['停下', '中止'], antonyms: ['继续', '开始'] },
+    { id: 125, word: '奔跑', category: 'action', synonyms: ['飞奔', '疾跑'], antonyms: ['慢走', '散步'] },
+    { id: 126, word: '摇晃', category: 'action', synonyms: ['摇动', '晃动'], antonyms: ['稳定', '静止'] },
+    { id: 127, word: '介绍', category: 'action', synonyms: ['引见', '说明'], antonyms: ['隐瞒', '遮掩'] },
+    { id: 128, word: '发现', category: 'action', synonyms: ['察觉', '发觉'], antonyms: ['忽略', '遗漏'] },
+
+    { id: 129, word: '美丽', category: 'scene', synonyms: ['漂亮', '秀丽'], antonyms: ['丑陋', '难看'] },
+    { id: 130, word: '洁白', category: 'scene', synonyms: ['雪白', '纯白'], antonyms: ['乌黑', '漆黑'] },
+    { id: 131, word: '明亮', category: 'scene', synonyms: ['光亮', '明朗'], antonyms: ['昏暗', '黑暗'] },
+    { id: 132, word: '昏暗', category: 'scene', synonyms: ['黑暗', '阴沉'], antonyms: ['明亮', '光明'] },
+    { id: 133, word: '宽阔', category: 'scene', synonyms: ['宽广', '辽阔'], antonyms: ['狭窄', '狭隘'] },
+    { id: 134, word: '狭窄', category: 'scene', synonyms: ['狭小', '窄小'], antonyms: ['宽阔', '宽广'] },
+    { id: 135, word: '枯萎', category: 'scene', synonyms: ['干枯', '凋零'], antonyms: ['茂盛', '繁茂'] },
+    { id: 136, word: '稀疏', category: 'scene', synonyms: ['稀少', '零散'], antonyms: ['密集', '稠密'] },
+    { id: 137, word: '朦胧', category: 'scene', synonyms: ['模糊', '隐约'], antonyms: ['清晰', '明朗'] },
+    { id: 138, word: '盛开', category: 'scene', synonyms: ['怒放', '开放'], antonyms: ['凋谢', '枯萎'] },
+    { id: 139, word: '热闹', category: 'scene', synonyms: ['喧闹', '繁华'], antonyms: ['冷清', '安静'] },
+    { id: 140, word: '蜿蜒', category: 'scene', synonyms: ['曲折', '弯曲'], antonyms: ['笔直', '平直'] },
+    { id: 141, word: '崭新', category: 'scene', synonyms: ['全新', '簇新'], antonyms: ['陈旧', '破旧'] },
+    { id: 142, word: '坚固', category: 'scene', synonyms: ['牢固', '结实'], antonyms: ['脆弱', '松散'] },
+    { id: 143, word: '整齐', category: 'scene', synonyms: ['齐整', '井然'], antonyms: ['凌乱', '杂乱'] },
+    { id: 144, word: '迅速', category: 'scene', synonyms: ['快速', '飞快'], antonyms: ['缓慢', '迟缓'] },
+    { id: 145, word: '轻盈', category: 'scene', synonyms: ['轻巧', '轻快'], antonyms: ['笨重', '沉重'] },
+    { id: 146, word: '湿润', category: 'scene', synonyms: ['潮湿', '润泽'], antonyms: ['干燥', '干枯'] },
+    { id: 147, word: '繁华', category: 'scene', synonyms: ['热闹', '繁荣'], antonyms: ['荒凉', '冷清'] },
+    { id: 148, word: '辽阔', category: 'scene', synonyms: ['广阔', '宽广'], antonyms: ['狭窄', '狭小'] },
+    { id: 149, word: '精致', category: 'scene', synonyms: ['精美', '精巧'], antonyms: ['粗糙', '简陋'] },
+    { id: 150, word: '粗糙', category: 'scene', synonyms: ['粗劣', '毛糙'], antonyms: ['精致', '光滑'] },
+    { id: 151, word: '崎岖', category: 'scene', synonyms: ['坎坷', '不平'], antonyms: ['平坦', '平整'] },
+    { id: 152, word: '陡峭', category: 'scene', synonyms: ['险峻', '陡直'], antonyms: ['平坦', '平缓'] },
+    { id: 153, word: '汹涌', category: 'scene', synonyms: ['澎湃', '翻滚'], antonyms: ['平静', '平稳'] },
+    { id: 154, word: '安静', category: 'scene', synonyms: ['宁静', '寂静'], antonyms: ['喧闹', '嘈杂'] },
+    { id: 155, word: '晶莹', category: 'scene', synonyms: ['透亮', '闪亮'], antonyms: ['浑浊', '暗淡'] },
+    { id: 156, word: '柔软', category: 'scene', synonyms: ['松软', '柔顺'], antonyms: ['坚硬', '僵硬'] },
+
+    { id: 157, word: '迫不及待', category: 'idiom', synonyms: ['急不可待', '刻不容缓'], antonyms: ['慢条斯理', '不慌不忙'] },
+    { id: 158, word: '兴高采烈', category: 'idiom', synonyms: ['欢天喜地', '喜气洋洋'], antonyms: ['垂头丧气', '无精打采'] },
+    { id: 159, word: '全神贯注', category: 'idiom', synonyms: ['聚精会神', '专心致志'], antonyms: ['心不在焉', '三心二意'] },
+    { id: 160, word: '一望无际', category: 'idiom', synonyms: ['无边无际', '广阔无垠'], antonyms: ['弹丸之地', '咫尺之间'] },
+    { id: 161, word: '川流不息', category: 'idiom', synonyms: ['络绎不绝', '车水马龙'], antonyms: ['门可罗雀', '冷冷清清'] },
+    { id: 162, word: '五颜六色', category: 'idiom', synonyms: ['五彩缤纷', '五光十色'], antonyms: [] },
+    { id: 163, word: '千姿百态', category: 'idiom', synonyms: ['形态各异', '千奇百怪'], antonyms: ['千篇一律'] },
+    { id: 164, word: '举世闻名', category: 'idiom', synonyms: ['闻名遐迩', '大名鼎鼎'], antonyms: ['默默无闻'] },
+    { id: 165, word: '名不虚传', category: 'idiom', synonyms: ['名副其实', '名满天下'], antonyms: ['徒有虚名', '名不副实'] },
+    { id: 166, word: '心旷神怡', category: 'idiom', synonyms: ['神清气爽', '赏心悦目'], antonyms: ['心烦意乱', '闷闷不乐'] },
+    { id: 167, word: '慢条斯理', category: 'idiom', synonyms: ['不慌不忙', '从容不迫'], antonyms: ['迫不及待', '急急忙忙'] },
+    { id: 168, word: '目不转睛', category: 'idiom', synonyms: ['聚精会神', '全神贯注'], antonyms: ['东张西望', '左顾右盼'] },
+    { id: 169, word: '恍然大悟', category: 'idiom', synonyms: ['茅塞顿开', '豁然开朗'], antonyms: ['百思不解', '迷惑不解'] },
+    { id: 170, word: '络绎不绝', category: 'idiom', synonyms: ['川流不息', '接连不断'], antonyms: ['门可罗雀', '寥寥无几'] },
+    { id: 171, word: '胆战心惊', category: 'idiom', synonyms: ['提心吊胆', '心惊肉跳'], antonyms: ['镇定自若', '泰然自若'] },
+    { id: 172, word: '争先恐后', category: 'idiom', synonyms: ['你追我赶', '奋勇争先'], antonyms: ['畏缩不前', '踌躇不前'] },
+    { id: 173, word: '异口同声', category: 'idiom', synonyms: ['众口一词', '不约而同'], antonyms: ['众说纷纭', '莫衷一是'] },
+    { id: 174, word: '鸦雀无声', category: 'idiom', synonyms: ['万籁俱寂', '悄然无声'], antonyms: ['人声鼎沸', '沸沸扬扬'] },
+    { id: 175, word: '人声鼎沸', category: 'idiom', synonyms: ['沸沸扬扬', '震耳欲聋'], antonyms: ['鸦雀无声', '万籁俱寂'] },
+    { id: 176, word: '兴致勃勃', category: 'idiom', synonyms: ['兴高采烈', '津津有味'], antonyms: ['兴味索然', '无精打采'] },
+    { id: 177, word: '自由自在', category: 'idiom', synonyms: ['无拘无束', '逍遥自在'], antonyms: ['身不由己', '束手束脚'] },
+    { id: 178, word: '小心翼翼', category: 'idiom', synonyms: ['小心谨慎', '谨小慎微'], antonyms: ['粗心大意', '掉以轻心'] },
+    { id: 179, word: '成千上万', category: 'idiom', synonyms: ['不计其数', '数不胜数'], antonyms: ['寥寥无几', '凤毛麟角'] },
+    { id: 180, word: '得意洋洋', category: 'idiom', synonyms: ['洋洋得意', '沾沾自喜'], antonyms: ['垂头丧气', '灰心丧气'] },
+  ],
+};
+
+</script>
+  <script>
 const STORAGE_KEY = 'wordmark.words.v1';
 const ACCOUNTS_KEY = 'wordmark.accounts.v1';
 const ACTIVE_ACCOUNT_KEY = 'wordmark.activeAccount.v1';
@@ -6283,7 +6521,7 @@ const DICTATION_KEY = 'wordmark.dictation.v1';
 const CHINESE_KEY = 'wordmark.chinese.v1';
 const SUBJECT_KEY = 'wordmark.subject.v1';
 const EN_ROUTES = ['today', 'review', 'scan', 'library', 'stats'];
-const CN_ROUTES = ['cn-home', 'cn-dictation', 'cn-book', 'cn-poems', 'cn-progress'];
+const CN_ROUTES = ['cn-home', 'cn-dictation', 'cn-relations', 'cn-book', 'cn-poems', 'cn-progress'];
 const NAV_ITEMS = {
   en: [
     { route: 'today', icon: 'i-home', label: '今日' },
@@ -6295,6 +6533,7 @@ const NAV_ITEMS = {
   cn: [
     { route: 'cn-home', icon: 'i-home', label: '首页' },
     { route: 'cn-dictation', icon: 'i-volume', label: '听写', badge: 'cnDue' },
+    { route: 'cn-relations', icon: 'i-swap', label: '近反义词' },
     { route: 'cn-book', icon: 'i-book', label: '课本' },
     { route: 'cn-poems', icon: 'i-review', label: '古诗' },
     { route: 'cn-progress', icon: 'i-chart', label: '进度' },
@@ -6341,6 +6580,7 @@ const state = {
   ai: null,
   ocrSource: '',
   voiceLang: 'en',
+  voicePurpose: 'en',
   voiceRecording: false,
   voiceEngine: 'auto',
   voiceStatus: '',
@@ -6352,6 +6592,8 @@ const state = {
   voiceFinals: [],
   voiceSilenceId: null,
   voiceMaxId: null,
+  cnVoiceDraft: null,
+  cnVoiceBusy: false,
   viewEnterTimer: null,
   reviewMode: 'en',
   calendarMonth: new Date(new Date().getFullYear(), new Date().getMonth(), 1),
@@ -6386,6 +6628,8 @@ const state = {
   cnDictationScope: 'unit',
   cnDictationTimer: null,
   cnPoemFilter: 'all',
+  cnRelationFilter: 'all',
+  cnRelationQuery: '',
   cnBookTab: 'chars',
   cnPlanFold: true,
 };
@@ -6432,22 +6676,6 @@ function buildTextbookMeaningIndex() {
 
 const textbookMeaningIndex = buildTextbookMeaningIndex();
 
-function parseRelatedWords(value, excludeWord = '') {
-  const raw = Array.isArray(value) ? value : String(value || '').split(/[,，、;；\n]/);
-  const exclude = String(excludeWord || '').trim().toLowerCase();
-  const seen = new Set();
-  const list = [];
-  raw.forEach(item => {
-    const text = String(item || '').replace(/\s+/g, ' ').trim();
-    if (!text || text.length > 40) return;
-    const key = text.toLowerCase();
-    if (key === exclude || seen.has(key)) return;
-    seen.add(key);
-    list.push(text);
-  });
-  return list.slice(0, 12);
-}
-
 function normalizeWord(word) {
   const meaning = String(word.meaning || '').trim();
   const meaningZh = String(word.meaningZh || '').trim();
@@ -6464,8 +6692,6 @@ function normalizeWord(word) {
     definitionEn: definitionEn || (meaning && !hasChineseText(meaning) ? meaning : ''),
     meaningSource: inferredMeaningSource,
     meaningVersion: Number(word.meaningVersion || 0),
-    synonyms: parseRelatedWords(word.synonyms, word.word),
-    antonyms: parseRelatedWords(word.antonyms, word.word),
   };
 }
 
@@ -7340,6 +7566,7 @@ function render() {
   else if (state.route === 'scan') main.innerHTML = scanView();
   else if (state.route === 'chinese' || state.route === 'cn-home') main.innerHTML = cnHomeView();
   else if (state.route === 'cn-dictation') main.innerHTML = cnDictationRouteView();
+  else if (state.route === 'cn-relations') main.innerHTML = cnRelationsView();
   else if (state.route === 'cn-book') main.innerHTML = cnBookView();
   else if (state.route === 'cn-poems') main.innerHTML = cnPoemsView();
   else if (state.route === 'cn-progress') main.innerHTML = cnProgressView();
@@ -8265,7 +8492,7 @@ function setWordExtrasExpanded(expanded) {
   if (!extras || !toggle) return;
   extras.hidden = !expanded;
   toggle.setAttribute('aria-expanded', String(expanded));
-  toggle.textContent = expanded ? '收起更多选项' : '更多选项（音标、释义、近反义词等）';
+  toggle.textContent = expanded ? '收起更多选项' : '更多选项（音标、释义、例句等）';
 }
 
 function openWordModal(id = null) {
@@ -8280,8 +8507,6 @@ function openWordModal(id = null) {
   document.getElementById('inputDefinitionEn').value = word?.definitionEn || '';
   document.getElementById('inputExampleEn').value = word?.exampleEn || '';
   document.getElementById('inputExampleZh').value = word?.exampleZh || '';
-  document.getElementById('inputSynonyms').value = (word?.synonyms || []).join(', ');
-  document.getElementById('inputAntonyms').value = (word?.antonyms || []).join(', ');
   document.getElementById('inputNotes').value = word?.notes || '';
   document.getElementById('modalTitle').textContent = word ? '编辑单词' : '添加单词';
   document.getElementById('deleteWordButton').hidden = !word;
@@ -8348,18 +8573,11 @@ function wordDetailNav(word) {
   </div>`;
 }
 
-function relationChips(items, label) {
-  const list = Array.isArray(items) ? items : [];
-  if (!list.length) return `<span class="word-detail-empty">暂无${label}。</span>`;
-  return `<div class="relation-chips">${list.map(item => `<button class="relation-chip" type="button" data-action="speak" data-word="${escapeHtml(item)}" aria-label="朗读${label} ${escapeHtml(item)}" title="点击朗读">${escapeHtml(item)}</button>`).join('')}</div>`;
-}
-
 function wordDetailContent(word) {
   const parts = syllableParts(word);
   const syllables = parts.map(escapeHtml).join('<span class="syllable-separator">·</span>');
   const pending = state.detailPending.has(word.id);
   const meaningPending = state.meaningPending.has(word.id);
-  const missingRelations = !(word.synonyms?.length && word.antonyms?.length);
   const meaning = meaningPending
     ? '<span class="word-detail-empty">正在更新中文释义…</span>'
     : word.meaning ? escapeHtml(word.meaning) : '<span class="word-detail-empty">暂未记录中文释义，可点击下方“编辑单词”补充。</span>';
@@ -8389,10 +8607,6 @@ function wordDetailContent(word) {
       <p class="word-detail-label">英文详细释义</p>
       <p class="word-detail-definition">${definition}</p>
     </section>
-    <section class="word-detail-section word-detail-relations">
-      <div><p class="word-detail-label">近义词</p>${relationChips(word.synonyms, '近义词')}</div>
-      <div><p class="word-detail-label">反义词</p>${relationChips(word.antonyms, '反义词')}</div>
-    </section>
     <section class="word-detail-section">
       <p class="word-detail-label">例句</p>
       <div class="word-detail-example">${example}</div>
@@ -8404,7 +8618,6 @@ function wordDetailContent(word) {
   </article>
   <div class="word-detail-actions">
     ${word.exampleEn && word.exampleZh ? '' : `<button class="ghost-button full-width" type="button" data-action="ai-example" data-id="${escapeHtml(word.id)}">AI 补充例句</button>`}
-    ${missingRelations ? `<button class="ghost-button full-width" type="button" data-action="ai-relations" data-id="${escapeHtml(word.id)}">AI 补充近反义词</button>` : ''}
     <button class="ghost-button full-width" type="button" data-action="refresh-meaning" data-id="${escapeHtml(word.id)}" ${meaningPending ? 'disabled' : ''}>${meaningPending ? '正在更新释义…' : '更新中文释义'}</button>
     <button class="primary-button full-width" type="button" data-action="edit-detail" data-id="${escapeHtml(word.id)}">编辑单词</button>
   </div>`;
@@ -8431,8 +8644,7 @@ function openWordDetail(id) {
 }
 
 function maybeEnrichDetail(word) {
-  const missingRelations = !word.synonyms?.length || !word.antonyms?.length;
-  if (navigator.onLine && (!word.definitionEn || !word.exampleEn || !word.phonetic || !word.pos || missingRelations) && (!word.detailCheckedAt || Date.now() - Number(word.detailCheckedAt) > 30 * DAY)) {
+  if (navigator.onLine && (!word.definitionEn || !word.exampleEn || !word.phonetic || !word.pos) && (!word.detailCheckedAt || Date.now() - Number(word.detailCheckedAt) > 30 * DAY)) {
     enrichWordDetails(word.id);
   }
 }
@@ -8484,8 +8696,6 @@ async function enrichWordDetails(id) {
     if (!word.phonetic && fields.phonetic) { word.phonetic = fields.phonetic; }
     if (!word.pos && fields.pos) { word.pos = fields.pos; }
     if (!word.definitionEn && fields.definition) { word.definitionEn = fields.definition; }
-    if (!word.synonyms?.length && fields.synonyms.length) word.synonyms = fields.synonyms;
-    if (!word.antonyms?.length && fields.antonyms.length) word.antonyms = fields.antonyms;
     if (!word.exampleEn && fields.example) {
       word.exampleEn = fields.example;
       word.exampleSource = 'dictionaryapi';
@@ -8606,8 +8816,10 @@ function importTextbookUnit() {
 const CHINESE_KEY_PREFIX = { recite: 'r', chars: 'c', writes: 'x', words: 'w' };
 const CHINESE_KIND_BY_PREFIX = { r: 'recite', c: 'chars', x: 'writes', w: 'words' };
 const CHINESE_KINDS = ['recite', 'chars', 'writes', 'words'];
-const CN_KIND_LABELS = { recite: '必背', chars: '识字', writes: '写字', words: '词语', poem: '古诗' };
+const CN_KIND_LABELS = { recite: '必背', chars: '识字', writes: '写字', words: '词语', poem: '古诗', relation: '近反义' };
 const CN_POEM_FILTERS = [['all', '全部'], ['todo', '未背'], ['recited', '已背'], ['written', '已默写']];
+const CN_RELATION_CATEGORIES = { emotion: '心情', quality: '品质', action: '动作', scene: '景物', idiom: '成语', other: '其他' };
+const CN_RELATION_FILTERS = [['all', '全部'], ['textbook', '课本'], ['emotion', '心情'], ['quality', '品质'], ['action', '动作'], ['scene', '景物'], ['idiom', '成语']];
 
 let chineseProgressAll = (() => {
   try {
@@ -8632,6 +8844,7 @@ function chineseProgress() {
   if (!progress.custom || typeof progress.custom !== 'object') progress.custom = {};
   if (!Array.isArray(progress.custom.chars)) progress.custom.chars = [];
   if (!Array.isArray(progress.custom.words)) progress.custom.words = [];
+  if (!Array.isArray(progress.custom.relations)) progress.custom.relations = [];
   if (!progress.marks || typeof progress.marks !== 'object') progress.marks = {};
   if (progress.poems && typeof progress.poems === 'object') {
     Object.keys(progress.poems).forEach(id => {
@@ -8669,6 +8882,10 @@ function chineseParseKey(key) {
     const kind = custom[1] === 'c' ? 'chars' : 'words';
     return { customKind: kind, customId: Number(custom[2]), kind, index: -1 };
   }
+  const customRelation = /^kn(\d+)$/.exec(String(key || ''));
+  if (customRelation) return { customRelationId: Number(customRelation[1]), kind: 'relation', index: -1 };
+  const relation = /^n(\d+)$/.exec(String(key || ''));
+  if (relation) return { relationId: Number(relation[1]), kind: 'relation', index: Number(relation[1]) - 1 };
   return null;
 }
 
@@ -8710,6 +8927,17 @@ function cnCustomRemove(kind, id) {
   render();
 }
 
+function cnRelationRemove(id) {
+  const progress = chineseProgress();
+  const index = progress.custom.relations.findIndex(item => item.id === Number(id));
+  if (index < 0) return;
+  progress.custom.relations.splice(index, 1);
+  delete progress.srs['kn' + Number(id)];
+  saveChineseProgress();
+  render();
+  showToast('已删除语音导入的近反义词');
+}
+
 function chineseUnitList(unit, kind) {
   if (!unit) return [];
   if (kind === 'recite') return unit.recite;
@@ -8726,6 +8954,31 @@ function poemById(id) {
   return poemsData().find(poem => poem.id === Number(id)) || null;
 }
 
+function cnCustomRelationList() {
+  return chineseProgress().custom.relations;
+}
+
+function cnRelationKey(entry) {
+  return entry.custom ? 'kn' + entry.id : 'n' + entry.id;
+}
+
+function cnCustomRelationEntries() {
+  return cnCustomRelationList().map(item => ({
+    id: item.id,
+    word: item.word,
+    category: item.category || 'other',
+    synonyms: Array.isArray(item.synonyms) ? item.synonyms : [],
+    antonyms: Array.isArray(item.antonyms) ? item.antonyms : [],
+    unit: 0,
+    custom: true,
+    source: item.source || 'voice',
+  }));
+}
+
+function cnRelationEntries() {
+  return [...cnCustomRelationEntries(), ...(window.WORDMARK_CN_RELATIONS?.entries || [])];
+}
+
 function cnResolve(key) {
   const parsed = chineseParseKey(key);
   if (!parsed) return null;
@@ -8738,6 +8991,16 @@ function cnResolve(key) {
     const item = cnCustomList(parsed.customKind).find(entry => entry.id === parsed.customId);
     if (!item) return null;
     return { key, kind: parsed.kind, text: item.text, pinyin: item.pinyin || '', custom: true, customId: item.id };
+  }
+  if (parsed.customRelationId !== undefined) {
+    const item = cnCustomRelationList().find(entry => entry.id === parsed.customRelationId);
+    if (!item) return null;
+    return { key, kind: 'relation', text: item.word, title: item.word, relation: { ...item, custom: true, unit: 0 }, custom: true };
+  }
+  if (parsed.kind === 'relation') {
+    const entry = (window.WORDMARK_CN_RELATIONS?.entries || []).find(item => item.id === parsed.relationId);
+    if (!entry) return null;
+    return { key, kind: 'relation', text: entry.word, title: entry.word, relation: entry };
   }
   const unit = chineseBook()?.units.find(item => item.id === parsed.unitId);
   const list = chineseUnitList(unit, parsed.kind);
@@ -8897,12 +9160,15 @@ function cnSummaryCard() {
   const poems = poemsData();
   const recited = poems.filter(poem => marks[poem.id]?.recitedAt).length;
   const written = poems.filter(poem => marks[poem.id]?.writtenAt).length;
+  const relations = cnRelationEntries();
+  const relationPlanned = relations.filter(entry => cnSrs()[cnRelationKey(entry)]).length;
   return `<div class="cn-summary">
     <div class="cn-summary-top"><strong>${entries.length}</strong><span>项在学习计划 · 今日到期 ${due}</span></div>
     <div class="cn-summary-meta">
       <span>已熟练 ${mastered}</span>
       <span>古诗背过 ${recited}/${poems.length}</span>
       <span>古诗默写 ${written}/${poems.length}</span>
+      <span>近反义 ${relationPlanned}/${relations.length}</span>
     </div>
   </div>`;
 }
@@ -8946,7 +9212,7 @@ function cnPlanBlock(title) {
       <span class="cn-plan-toggle-meta">${summaryText}</span>
       <span class="cn-plan-toggle-arrow">${folded ? '展开' : '收起'}</span>
     </button>
-    ${folded ? '' : (rows ? `<ul class="cn-plan-list">${rows}</ul>` : '<p class="cn-hint">还没有加入学习计划的内容。在课本或古诗页面点「+」加入。</p>')}
+    ${folded ? '' : (rows ? `<ul class="cn-plan-list">${rows}</ul>` : '<p class="cn-hint">还没有加入学习计划的内容。在课本、古诗或近反义词页面点「加入计划」。</p>')}
   </section>`;
 }
 
@@ -9052,7 +9318,7 @@ function cnHomeView() {
   const due = cnDueEntries().length;
   const unit = cnCurrentUnit();
   return `<section class="view cn-view">
-    ${cnHeader('今日概览', book.edition + ' · 学习计划 · 课本 · 古诗')}
+    ${cnHeader('今日概览', book.edition + ' · 学习计划 · 课本 · 古诗 · 近反义词')}
     ${cnSummaryCard()}
     ${cnPlanBlock('学习计划 · 待复习')}
     <div class="grid2 cn-home-tiles">
@@ -9061,6 +9327,7 @@ function cnHomeView() {
       <button class="quick-card" type="button" data-action="route" data-route="cn-poems"><span class="quick-icon"><svg><use href="#i-review"/></svg></span><strong>古诗 75 首</strong><small>背过 · 默写过了</small></button>
       <button class="quick-card" type="button" data-action="route" data-route="cn-progress"><span class="quick-icon"><svg><use href="#i-chart"/></svg></span><strong>进度</strong><small>计划覆盖与记录</small></button>
     </div>
+    <button class="cn-entry" type="button" data-action="route" data-route="cn-relations"><span class="cn-entry-icon"><svg><use href="#i-swap"/></svg></span><span class="cn-entry-copy"><strong>近反义词</strong><small>${cnRelationEntries().length} 组常用词 · 近义 / 反义 · 点击朗读</small></span><svg class="row-arrow"><use href="#i-arrow"/></svg></button>
     ${cnUnitRow(book, unit)}
     ${cnUnitTitle(unit)}
   </section>`;
@@ -9131,6 +9398,70 @@ function cnDictationRouteView() {
   </section>`;
 }
 
+function cnRelationsView() {
+  const all = cnRelationEntries();
+  if (!all.length) {
+    return `<section class="view cn-view">${cnHeader('近反义词', '小学常用词 · 近义 / 反义 / 朗读')}<div class="card cn-empty"><h3>近反义词数据未加载</h3><p>请关闭后重新打开应用。</p></div></section>`;
+  }
+  const filter = CN_RELATION_FILTERS.some(([key]) => key === state.cnRelationFilter) ? state.cnRelationFilter : 'all';
+  const query = String(state.cnRelationQuery || '').trim().toLowerCase();
+  const srs = cnSrs();
+  const list = all.filter(entry => {
+    if (filter === 'textbook' && !entry.unit) return false;
+    if (filter !== 'all' && filter !== 'textbook' && entry.category !== filter) return false;
+    if (!query) return true;
+    return [entry.word, ...entry.synonyms, ...entry.antonyms].some(text => String(text).toLowerCase().includes(query));
+  });
+  const tabs = CN_RELATION_FILTERS.map(([key, label]) => `<button type="button" data-action="cn-relation-filter" data-filter="${key}" class="${filter === key ? 'active' : ''}" aria-pressed="${filter === key}">${label}</button>`).join('');
+  const plannedCount = all.filter(entry => srs[cnRelationKey(entry)]).length;
+  const importedCount = all.filter(entry => entry.custom).length;
+  const dueCount = cnDueEntries().filter(item => item.kind === 'relation').length;
+  return `<section class="view cn-view">
+    ${cnHeader('近反义词', '小学常用词 · 点词语听读音，可加入学习计划')}
+    <div class="cn-summary">
+      <div class="cn-summary-top"><strong>${all.length}</strong><span>组常用词 · 已加入计划 ${plannedCount} 组 · 今日到期 ${dueCount} 组</span></div>
+      <div class="cn-summary-meta"><span>点击主词或近反义词即可朗读</span><span>按分类或关键词查找</span><span>语音导入 ${importedCount} 组</span></div>
+    </div>
+    <button class="cn-entry cn-relation-voice" type="button" data-action="cn-relation-voice"><span class="cn-entry-icon"><svg><use href="#i-mic"/></svg></span><span class="cn-entry-copy"><strong>语音导入</strong><small>说出词语，AI 自动获取近义词和反义词</small></span><svg class="row-arrow"><use href="#i-arrow"/></svg></button>
+    <label class="search-box cn-relation-search"><svg><use href="#i-search"/></svg><input id="cnRelationSearch" type="search" placeholder="搜索词语或近反义词，如：高兴、模糊" value="${escapeHtml(String(state.cnRelationQuery || ''))}" autocomplete="off"></label>
+    <div class="textbook-tabs cn-tabs cn-relation-tabs" role="group" aria-label="筛选近反义词">${tabs}</div>
+    ${list.length ? `<div class="cn-relation-list">${list.map(cnRelationCard).join('')}</div>` : '<div class="card cn-empty"><h3>没有找到匹配的近反义词</h3><p>换一个分类或关键词试试。</p></div>'}
+  </section>`;
+}
+
+function cnRelationCard(entry) {
+  const key = cnRelationKey(entry);
+  const planEntry = cnSrs()[key];
+  const planned = Boolean(planEntry);
+  const categoryLabel = CN_RELATION_CATEGORIES[entry.category] || '';
+  const eyebrow = `${entry.unit ? '第' + entry.unit + '单元 · ' : ''}${entry.custom ? '语音导入 · ' : ''}${categoryLabel || '其他'}`;
+  const chips = (words, type, label, name) => {
+    if (!words.length) {
+      return `<div class="cn-relation-row is-empty"><span class="cn-relation-tag is-${type}">${label}</span><span class="cn-relation-none">暂无常见${name}词</span></div>`;
+    }
+    const buttons = words.map(word => `<button type="button" class="cn-relation-chip" data-action="cn-speak" data-text="${escapeHtml(word)}" aria-label="朗读${name}词 ${escapeHtml(word)}">${escapeHtml(word)}</button>`).join('');
+    return `<div class="cn-relation-row"><span class="cn-relation-tag is-${type}">${label}</span><div class="cn-relation-words">${buttons}</div></div>`;
+  };
+  const planMeta = planned ? `<div class="cn-card-badges"><i class="cn-badge is-plan">计划中 · ${escapeHtml(nextReviewLabel(planEntry.nextReview))}</i></div>` : '';
+  const remove = entry.custom
+    ? `<button class="cn-relation-remove" type="button" data-action="cn-relation-remove" data-id="${entry.id}" aria-label="删除 ${escapeHtml(entry.word)}"><svg><use href="#i-trash"/></svg></button>`
+    : '';
+  return `<article class="cn-card cn-relation-card${planned ? ' is-planned' : ''}${entry.custom ? ' is-custom' : ''}" data-relation-id="${entry.id}">
+    <div class="cn-relation-head">
+      <div class="cn-relation-title">
+        <p class="eyebrow">${escapeHtml(eyebrow)}</p>
+        <button class="cn-relation-word" type="button" data-action="cn-speak" data-text="${escapeHtml(entry.word)}" aria-label="朗读 ${escapeHtml(entry.word)}"><span>${escapeHtml(entry.word)}</span><svg><use href="#i-volume"/></svg></button>
+        ${planMeta}
+      </div>
+      <div class="cn-relation-actions">
+        <button class="cn-relation-plan${planned ? ' is-on' : ''}" type="button" data-action="cn-plan" data-key="${key}" aria-label="${planned ? '移出学习计划' : '加入学习计划'}">${planned ? '✓ 计划中' : '+ 加入计划'}</button>
+        ${remove}
+      </div>
+    </div>
+    <div class="cn-relation-rows">${chips(entry.synonyms, 'syn', '近', '近义')}${chips(entry.antonyms, 'ant', '反', '反义')}</div>
+  </article>`;
+}
+
 function cnPoemsView() {
   const poems = poemsData();
   const marks = cnPoemMarks();
@@ -9199,8 +9530,8 @@ function subjectsView() {
       <button class="subject-card subject-card-cn" type="button" data-action="route" data-route="cn-home" ${book ? '' : 'disabled'}>
         <i>${escapeHtml(book ? book.label : '未加载')}</i>
         <b>语文</b>
-        <span>生字 · 词语 · 必背 · 古诗</span>
-        <span class="subject-stats"><span>今日到期 ${cnDue}</span><span>词语 ${cnWords}</span><span>古诗 ${poems}</span></span>
+        <span>生字 · 词语 · 必背 · 古诗 · 近反义词</span>
+        <span class="subject-stats"><span>今日到期 ${cnDue}</span><span>词语 ${cnWords}</span><span>古诗 ${poems}</span><span>近反义 ${cnRelationEntries().length}</span></span>
       </button>
     </div>
   </section>`;
@@ -9457,8 +9788,6 @@ function submitWord(event) {
     definitionEn: document.getElementById('inputDefinitionEn').value.trim(),
     exampleEn: document.getElementById('inputExampleEn').value.trim(),
     exampleZh: document.getElementById('inputExampleZh').value.trim(),
-    synonyms: parseRelatedWords(document.getElementById('inputSynonyms').value, wordValue),
-    antonyms: parseRelatedWords(document.getElementById('inputAntonyms').value, wordValue),
     notes: document.getElementById('inputNotes').value.trim(),
   };
   if (values.meaning && !hasChineseText(values.meaning)) {
@@ -10219,7 +10548,7 @@ async function generateAiExample(id, options = {}) {
     return;
   }
   if (!state.ai.enabled?.examples) {
-    if (!silent) showToast('已关闭 AI 例句 / 近反义词，可在「AI 设置」中开启');
+    if (!silent) showToast('已关闭 AI 例句，可在「AI 设置」中开启');
     return;
   }
   const cacheKey = 'ex:v1:' + String(word.word).toLowerCase();
@@ -10256,76 +10585,6 @@ async function generateAiExample(id, options = {}) {
     if (silent) return;
     showToast('AI 例句生成失败，已改用其他来源补充');
     enqueueMeaning(word.id, { ensureExample: true });
-  }
-}
-
-function applyAiRelations(word, relations) {
-  let changed = false;
-  if (!word.synonyms?.length && relations.synonyms?.length) {
-    word.synonyms = parseRelatedWords(relations.synonyms, word.word).slice(0, 6);
-    changed = Boolean(word.synonyms.length);
-  }
-  if (!word.antonyms?.length && relations.antonyms?.length) {
-    word.antonyms = parseRelatedWords(relations.antonyms, word.word).slice(0, 6);
-    changed = Boolean(word.antonyms.length) || changed;
-  }
-  if (!changed) return false;
-  saveWords();
-  if (state.activeDetailId === word.id) renderWordDetail();
-  else render();
-  showToast('已生成 AI 近反义词');
-  return true;
-}
-
-async function generateAiRelations(id) {
-  const word = state.words.find(item => item.id === id);
-  if (!word) return;
-  const missingSynonyms = !word.synonyms?.length;
-  const missingAntonyms = !word.antonyms?.length;
-  if (!missingSynonyms && !missingAntonyms) {
-    showToast('已有近义词和反义词');
-    return;
-  }
-  if (!state.ai?.key) {
-    showToast('请先在「AI 设置」中配置 API Key');
-    return;
-  }
-  if (!state.ai.enabled?.examples) {
-    showToast('已关闭 AI 例句 / 近反义词，可在「AI 设置」中开启');
-    return;
-  }
-  const cacheKey = 'rel:v1:' + String(word.word).toLowerCase() + '|' + String(word.pos || '');
-  const cached = readAiCache(cacheKey);
-  if (cached && (Array.isArray(cached.synonyms) || Array.isArray(cached.antonyms))) {
-    if (!applyAiRelations(word, cached)) showToast('已有近义词和反义词');
-    return;
-  }
-  showToast('正在用 AI 生成近反义词…');
-  try {
-    const minimax = aiProvider() === 'minimax';
-    const response = await aiChatRequest({
-      model: state.ai.textModel,
-      messages: [
-        { role: 'system', content: 'You help a 9-year-old Chinese learner study English words. Give 3 to 5 common synonyms and 2 to 4 common antonyms (single words or short phrases) that are easy for a child. If there is no natural antonym, use an empty list. Reply with JSON only, no markdown: {"synonyms":["..."],"antonyms":["..."]}' },
-        { role: 'user', content: 'Word or phrase: ' + word.word + '\nPOS: ' + (word.pos || '') + '\nMeaning: ' + (word.meaning || '') },
-      ],
-      response_format: { type: 'json_object' },
-      temperature: 0.3,
-      max_tokens: minimax ? 600 : 220,
-    }, minimax ? 30000 : 20000);
-    if (!response.ok) throw new Error('http-' + response.status);
-    const data = await response.json();
-    const parsed = parseAiJsonContent(data?.choices?.[0]?.message?.content) || {};
-    const relations = {
-      synonyms: parseRelatedWords(parsed.synonyms, word.word).slice(0, 6),
-      antonyms: parseRelatedWords(parsed.antonyms, word.word).slice(0, 6),
-    };
-    if (!relations.synonyms.length && !relations.antonyms.length) throw new Error('empty-relations');
-    writeAiCache(cacheKey, relations);
-    if (!applyAiRelations(word, relations)) showToast('已有近义词和反义词');
-  } catch (error) {
-    console.warn('AI 近反义词失败', String(error?.message || error).slice(0, 80));
-    showToast('AI 近反义词生成失败，请稍后重试');
   }
 }
 
@@ -10726,8 +10985,190 @@ async function aiSplitVoiceText(text) {
 }
 
 let voiceFinishSeq = 0;
+let cnVoiceSeq = 0;
+
+const CN_RELATION_AI_PROMPT = '你是小学语文老师，帮四年级学生整理词语的近义词和反义词。用户会通过语音说出一串中文词语，也可能夹带“查一下、近义词、反义词”等指令词；请提取其中真正需要查询的词语，忽略指令词和语气词。为每个词语给出 1-4 个四年级学生能理解的常用近义词，以及 0-4 个常用反义词；没有常见反义词就返回空数组。近义词和反义词都不能包含主词本身，不能重复。category 必须是 emotion、quality、action、scene、idiom、other 之一。只输出 JSON，不要 markdown：{"entries":[{"word":"高兴","category":"emotion","synonyms":["快乐","开心"],"antonyms":["难过","伤心"]}]}';
+
+function cleanCnRelationWords(value, exclude = '') {
+  const list = Array.isArray(value) ? value : [];
+  const seen = new Set([exclude]);
+  const out = [];
+  for (const raw of list) {
+    const word = String(raw || '').replace(/[\s\u3000]+/g, '').replace(/^["'“”‘’]+|["'“”‘’]+$/g, '').trim();
+    if (!/^[\u4e00-\u9fff]{1,8}$/.test(word) || seen.has(word)) continue;
+    seen.add(word);
+    out.push(word);
+    if (out.length >= 6) break;
+  }
+  return out;
+}
+
+function normalizeCnRelationAiEntry(item) {
+  if (!item || typeof item !== 'object') return null;
+  const word = String(item.word || '').replace(/[\s\u3000]+/g, '').replace(/^["'“”‘’]+|["'“”‘’]+$/g, '').trim();
+  if (!/^[\u4e00-\u9fff]{1,8}$/.test(word)) return null;
+  const synonyms = cleanCnRelationWords(item.synonyms, word);
+  const antonyms = cleanCnRelationWords(item.antonyms, word).filter(term => !synonyms.includes(term));
+  if (!synonyms.length && !antonyms.length) return null;
+  const category = Object.prototype.hasOwnProperty.call(CN_RELATION_CATEGORIES, item.category) ? item.category : 'other';
+  return { word, category, synonyms, antonyms };
+}
+
+async function aiCnRelationEntries(text) {
+  const minimax = aiProvider() === 'minimax';
+  const response = await aiChatRequest({
+    model: state.ai.textModel,
+    messages: [
+      { role: 'system', content: CN_RELATION_AI_PROMPT },
+      { role: 'user', content: '语音转写：' + String(text || '').slice(0, 300) },
+    ],
+    response_format: { type: 'json_object' },
+    temperature: 0,
+    max_tokens: minimax ? 2000 : 1200,
+  }, minimax ? 30000 : 20000);
+  if (!response.ok) throw new Error('http-' + response.status);
+  const data = await response.json();
+  const parsed = parseAiJsonContent(data?.choices?.[0]?.message?.content);
+  const list = Array.isArray(parsed?.entries) ? parsed.entries : [];
+  const seen = new Set();
+  const entries = [];
+  for (const item of list) {
+    const entry = normalizeCnRelationAiEntry(item);
+    if (!entry || seen.has(entry.word)) continue;
+    seen.add(entry.word);
+    entries.push(entry);
+    if (entries.length >= 8) break;
+  }
+  return entries;
+}
+
+async function finishCnRelationVoiceText(input) {
+  const sources = Array.isArray(input) ? input : [input];
+  const transcript = sources.map(item => String(item || '').trim()).filter(Boolean).join(' ').replace(/\s+/g, ' ');
+  const seq = ++cnVoiceSeq;
+  stopVoiceTimer();
+  stopVoiceSilenceTimer();
+  state.voiceRecording = false;
+  state.voiceFinals = [];
+  if (!transcript || !/[\u4e00-\u9fff]/.test(transcript)) {
+    state.cnVoiceBusy = false;
+    state.voiceStatus = '没有识别到中文词语，请再说一次（如：高兴、骄傲）';
+    renderVoiceModal();
+    return;
+  }
+  if (!state.ai?.key) {
+    state.cnVoiceBusy = false;
+    state.voiceStatus = '请先在「AI 设置」中配置 API Key';
+    renderVoiceModal();
+    return;
+  }
+  state.cnVoiceDraft = null;
+  state.cnVoiceBusy = true;
+  state.voiceStatus = '正在用 AI 获取近义词和反义词…';
+  renderVoiceModal();
+  try {
+    const entries = await aiCnRelationEntries(transcript);
+    if (seq !== cnVoiceSeq) return;
+    if (!entries.length) {
+      state.cnVoiceBusy = false;
+      state.voiceStatus = 'AI 没有识别出可查询的词语，请再说一次（如：高兴、骄傲）';
+      renderVoiceModal();
+      return;
+    }
+    state.cnVoiceDraft = { transcript, entries };
+    state.cnVoiceBusy = false;
+    state.voiceStatus = '';
+    renderVoiceModal();
+  } catch (error) {
+    if (seq !== cnVoiceSeq) return;
+    console.warn('AI 获取近反义词失败', String(error?.message || error).slice(0, 80));
+    state.cnVoiceBusy = false;
+    state.voiceStatus = 'AI 获取近反义词失败，请检查网络或 Key 后重试';
+    renderVoiceModal();
+    showToast('AI 获取近反义词失败');
+  }
+}
+
+function cnVoiceDrop(index) {
+  if (!state.cnVoiceDraft) return;
+  state.cnVoiceDraft.entries.splice(index, 1);
+  if (!state.cnVoiceDraft.entries.length) {
+    state.cnVoiceDraft = null;
+    state.voiceStatus = '已移除全部词语，请重新说一次';
+  }
+  renderVoiceModal();
+}
+
+function cnVoiceRetry() {
+  cnVoiceSeq += 1;
+  state.cnVoiceDraft = null;
+  state.cnVoiceBusy = false;
+  state.voiceStatus = '';
+  renderVoiceModal();
+  toggleVoiceInput();
+}
+
+function importCnVoiceRelations() {
+  const draft = state.cnVoiceDraft;
+  if (!draft || !draft.entries.length) return;
+  const progress = chineseProgress();
+  const custom = progress.custom.relations;
+  const builtinWords = new Set((window.WORDMARK_CN_RELATIONS?.entries || []).map(entry => entry.word));
+  let added = 0;
+  let updated = 0;
+  let skipped = 0;
+  let nextId = Date.now();
+  const allocateId = () => {
+    while (custom.some(item => item.id === nextId)) nextId += 1;
+    return nextId++;
+  };
+  const now = Date.now();
+  draft.entries.forEach(entry => {
+    const word = String(entry.word || '').trim();
+    if (!word) return;
+    if (builtinWords.has(word)) { skipped += 1; return; }
+    const synonyms = cleanCnRelationWords(entry.synonyms, word);
+    const antonyms = cleanCnRelationWords(entry.antonyms, word).filter(term => !synonyms.includes(term));
+    if (!synonyms.length && !antonyms.length) return;
+    const record = {
+      word,
+      category: Object.prototype.hasOwnProperty.call(CN_RELATION_CATEGORIES, entry.category) ? entry.category : 'other',
+      synonyms,
+      antonyms,
+      source: 'voice',
+      importedAt: now,
+    };
+    const existing = custom.find(item => item.word === word);
+    if (existing) {
+      Object.assign(existing, record);
+      updated += 1;
+    } else {
+      custom.push({ id: allocateId(), ...record });
+      added += 1;
+    }
+  });
+  if (!added && !updated) {
+    closeVoiceModal();
+    showToast(skipped ? '这些词语已在近反义词库中' : '没有可导入的近反义词');
+    render();
+    return;
+  }
+  saveChineseProgress();
+  state.cnVoiceDraft = null;
+  state.cnVoiceBusy = false;
+  closeVoiceModal();
+  state.cnRelationFilter = 'all';
+  state.cnRelationQuery = '';
+  render();
+  const parts = [];
+  if (added) parts.push(`导入 ${added} 组`);
+  if (updated) parts.push(`更新 ${updated} 组`);
+  if (skipped) parts.push(`跳过 ${skipped} 组已存在`);
+  showToast(`近反义词已保存：${parts.join('，')}`);
+}
 
 async function finishVoiceText(input) {
+  if (state.voicePurpose === 'cn-relations') return finishCnRelationVoiceText(input);
   const sources = Array.isArray(input) ? input : [input];
   const texts = sources.map(item => String(item || '').trim()).filter(Boolean);
   const shouldSplit = state.ai?.voiceSplit !== false;
@@ -11025,9 +11466,68 @@ function stopVoiceTimer() {
   state.voiceStartedAt = 0;
 }
 
+function renderCnRelationVoiceModal(body) {
+  if (state.cnVoiceDraft?.entries.length) {
+    const draft = state.cnVoiceDraft;
+    const row = (words, type, label) => {
+      const name = type === 'syn' ? '近义' : '反义';
+      if (!words.length) {
+        return `<div class="cn-relation-row is-empty"><span class="cn-relation-tag is-${type}">${label}</span><span class="cn-relation-none">暂无常见${name}词</span></div>`;
+      }
+      const chips = words.map(word => `<span class="cn-relation-chip is-static">${escapeHtml(word)}</span>`).join('');
+      return `<div class="cn-relation-row"><span class="cn-relation-tag is-${type}">${label}</span><div class="cn-relation-words">${chips}</div></div>`;
+    };
+    const cards = draft.entries.map((entry, index) => {
+      const category = CN_RELATION_CATEGORIES[entry.category] || '其他';
+      return `<article class="cn-relation-card cn-voice-preview-card" data-voice-index="${index}">
+        <div class="cn-relation-head">
+          <div class="cn-relation-title">
+            <p class="eyebrow">AI 获取 · ${escapeHtml(category)}</p>
+            <span class="cn-relation-word is-static"><span>${escapeHtml(entry.word)}</span></span>
+          </div>
+          <button class="cn-relation-remove" type="button" data-action="cn-relation-voice-drop" data-index="${index}" aria-label="移除 ${escapeHtml(entry.word)}"><svg><use href="#i-trash"/></svg></button>
+        </div>
+        <div class="cn-relation-rows">${row(entry.synonyms, 'syn', '近')}${row(entry.antonyms, 'ant', '反')}</div>
+      </article>`;
+    }).join('');
+    body.innerHTML = `<div class="voice-result">
+      <p class="voice-result-summary">识别到“${escapeHtml(draft.transcript)}”，AI 获取到 ${draft.entries.length} 组近反义词</p>
+      <p class="voice-result-hint">导入时会自动跳过近反义词库里已有的词语</p>
+      <div class="cn-relation-list voice-result-list">${cards}</div>
+      <div class="voice-result-actions">
+        <button class="ghost-button" type="button" data-action="cn-relation-voice-retry">重新说</button>
+        <button class="primary-button" type="button" data-action="cn-relation-voice-import">导入 ${draft.entries.length} 组</button>
+      </div>
+    </div>`;
+    return;
+  }
+  const noKey = !state.ai?.key;
+  const recording = state.voiceRecording;
+  const busy = state.cnVoiceBusy;
+  const status = state.voiceStatus || (noKey ? '需要先在「AI 设置」中配置 API Key' : busy ? '正在用 AI 获取近义词和反义词…' : recording ? '正在聆听，停顿 4 秒自动结束，再点一次也可结束…' : '点击麦克风说出要查询的词语');
+  const note = noKey
+    ? '配置 Key 后，说出的词语会由 AI 自动获取近义词和反义词'
+    : busy ? '请稍等，AI 正在生成近反义词' : '例如说“高兴、骄傲、崎岖”，AI 会自动获取近义词和反义词，导入前可预览确认';
+  body.innerHTML = `<div class="voice-stage">
+    <span class="voice-lang-fixed">中文（普通话）</span>
+    <button class="voice-mic${recording ? ' is-recording' : ''}" type="button" data-action="voice-toggle" aria-label="${recording ? '结束录音并识别' : '开始语音识别'}" aria-pressed="${recording}" ${noKey || busy ? 'disabled' : ''}>
+      <span class="voice-pulse"></span><span class="voice-pulse is-late"></span>
+      <svg><use href="#i-mic"/></svg>
+    </button>
+    <p class="voice-timer" id="voiceTimer">${voiceTimerText()}</p>
+    <p class="voice-status" id="voiceStatus">${escapeHtml(status)}</p>
+    <p class="voice-note">${note}</p>
+    ${noKey ? '<button class="primary-button" type="button" data-action="cn-relation-voice-settings">去 AI 设置</button>' : ''}
+  </div>`;
+}
+
 function renderVoiceModal() {
   const body = document.getElementById('voiceBody');
   if (!body) return;
+  if (state.voicePurpose === 'cn-relations') {
+    renderCnRelationVoiceModal(body);
+    return;
+  }
   const recording = state.voiceRecording;
   const status = state.voiceStatus || (recording ? '正在聆听，再点一次结束…' : '点击麦克风开始说话，再点一次结束');
   body.innerHTML = `<div class="voice-stage">
@@ -11043,16 +11543,53 @@ function renderVoiceModal() {
   </div>`;
 }
 
+function setVoiceModalHeader(eyebrow, title) {
+  const modal = document.getElementById('voiceModal');
+  const eyebrowNode = modal?.querySelector('.modal-head .eyebrow');
+  const titleNode = document.getElementById('voiceTitle');
+  if (eyebrowNode) eyebrowNode.textContent = eyebrow;
+  if (titleNode) titleNode.textContent = title;
+}
+
 function openVoiceModal() {
+  cnVoiceSeq += 1;
+  state.voicePurpose = 'en';
+  state.voiceLang = 'en';
   state.voiceStatus = '';
   state.voiceEngine = 'auto';
   state.voiceFinals = [];
+  state.cnVoiceDraft = null;
+  state.cnVoiceBusy = false;
+  setVoiceModalHeader('VOICE IMPORT', '语音导入');
+  renderVoiceModal();
+  document.getElementById('voiceModal').hidden = false;
+  document.body.style.overflow = 'hidden';
+}
+
+function openRelationVoiceModal() {
+  cnVoiceSeq += 1;
+  state.voicePurpose = 'cn-relations';
+  state.voiceLang = 'zh';
+  state.voiceEngine = 'auto';
+  state.voiceFinals = [];
+  state.cnVoiceDraft = null;
+  state.cnVoiceBusy = false;
+  state.voiceStatus = state.ai?.key ? '' : '需要先在「AI 设置」中配置 API Key';
+  setVoiceModalHeader('VOICE IMPORT · 语文', '语音导入近反义词');
   renderVoiceModal();
   document.getElementById('voiceModal').hidden = false;
   document.body.style.overflow = 'hidden';
 }
 
 function closeVoiceModal() {
+  cnVoiceSeq += 1;
+  state.voiceFinals = [];
+  state.cnVoiceDraft = null;
+  state.cnVoiceBusy = false;
+  state.voiceStatus = '';
+  state.voicePurpose = 'en';
+  state.voiceLang = 'en';
+  setVoiceModalHeader('VOICE IMPORT', '语音导入');
   if (state.voiceRecording) stopVoiceInput();
   stopVoiceTimer();
   document.getElementById('voiceModal').hidden = true;
@@ -11060,6 +11597,21 @@ function closeVoiceModal() {
 }
 
 function toggleVoiceInput() {
+  if (state.voicePurpose === 'cn-relations') {
+    if (state.voiceRecording) {
+      stopVoiceInput();
+      return;
+    }
+    if (state.cnVoiceBusy) return;
+    if (!state.ai?.key) {
+      state.voiceStatus = '需要先在「AI 设置」中配置 API Key';
+      showToast('请先在「AI 设置」中配置 API Key');
+      renderVoiceModal();
+      return;
+    }
+    state.cnVoiceDraft = null;
+    state.voiceStatus = '';
+  }
   if (state.voiceRecording) {
     stopVoiceInput();
     return;
@@ -11379,25 +11931,6 @@ async function translateToChinese(text, cacheVersion = MEANING_PIPELINE_VERSION)
   throw lastError;
 }
 
-function collectDictionaryRelations(entry, selectedMeaning, key) {
-  const preferred = [];
-  const others = [];
-  const add = (bucket, list) => {
-    if (!Array.isArray(list)) return;
-    list.forEach(item => { if (typeof item === 'string' && item.trim()) bucket.push(item.trim()); });
-  };
-  add(preferred, entry?.[key]);
-  const meanings = Array.isArray(entry?.meanings) ? entry.meanings : [];
-  meanings.forEach(meaning => {
-    const bucket = meaning === selectedMeaning ? preferred : others;
-    add(bucket, meaning?.[key]);
-    (Array.isArray(meaning?.definitions) ? meaning.definitions : []).forEach(def => add(bucket, def?.[key]));
-  });
-  const matched = parseRelatedWords(preferred, entry?.word || '');
-  const fallback = matched.length ? matched : parseRelatedWords(others, entry?.word || '');
-  return fallback.slice(0, 8);
-}
-
 function parseDictionaryApiEntry(entry, preferredPos = '') {
   const meanings = Array.isArray(entry?.meanings) ? entry.meanings : [];
   const normalizedPreferred = normalizePartOfSpeech(preferredPos);
@@ -11411,8 +11944,6 @@ function parseDictionaryApiEntry(entry, preferredPos = '') {
     definition: definitions.find(item => item.definition)?.definition
       || allDefinitions.find(item => item.definition)?.definition || '',
     example: pickDefinitionExample(definitions) || pickDefinitionExample(allDefinitions),
-    synonyms: collectDictionaryRelations(entry, selectedMeaning, 'synonyms'),
-    antonyms: collectDictionaryRelations(entry, selectedMeaning, 'antonyms'),
   };
 }
 
@@ -11580,8 +12111,6 @@ async function enrichWord(id, wordText, { force = false, overrideLock = false } 
         if (!target.phonetic && fields.phonetic) { target.phonetic = fields.phonetic; changed = true; }
         if (!target.pos && fields.pos) { target.pos = fields.pos; changed = true; }
         if (!target.definitionEn && fields.definition) { target.definitionEn = fields.definition; changed = true; }
-        if (!target.synonyms?.length && fields.synonyms.length) { target.synonyms = fields.synonyms; changed = true; }
-        if (!target.antonyms?.length && fields.antonyms.length) { target.antonyms = fields.antonyms; changed = true; }
         if (!target.exampleEn && fields.example) {
           target.exampleEn = fields.example;
           target.exampleSource = 'dictionaryapi';
@@ -11809,6 +12338,9 @@ main.addEventListener('click', event => {
   else if (action === 'cn-plan-fold') { state.cnPlanFold = state.cnPlanFold === false; render(); }
   else if (action === 'cn-book-tab') { state.cnBookTab = ['chars', 'words', 'recite'].includes(button.dataset.tab) ? button.dataset.tab : 'chars'; render(); }
   else if (action === 'cn-poem-filter') { state.cnPoemFilter = CN_POEM_FILTERS.some(([key]) => key === button.dataset.filter) ? button.dataset.filter : 'all'; render(); }
+  else if (action === 'cn-relation-filter') { state.cnRelationFilter = CN_RELATION_FILTERS.some(([key]) => key === button.dataset.filter) ? button.dataset.filter : 'all'; render(); }
+  else if (action === 'cn-relation-voice') openRelationVoiceModal();
+  else if (action === 'cn-relation-remove') cnRelationRemove(button.dataset.id);
   else if (action === 'cn-dictation-scope') { state.cnDictationScope = ['due', 'unit', 'all'].includes(button.dataset.scope) ? button.dataset.scope : 'unit'; render(); }
   else if (action === 'cn-dictation-start') cnStartDictation();
   else if (action === 'cn-dictation-toggle') cnTogglePlay();
@@ -11911,6 +12443,16 @@ main.addEventListener('input', event => {
     input.focus();
     input.setSelectionRange(position, position);
   }
+  if (event.target.id === 'cnRelationSearch') {
+    state.cnRelationQuery = event.target.value;
+    const position = event.target.selectionStart;
+    render();
+    const input = document.getElementById('cnRelationSearch');
+    if (input) {
+      input.focus();
+      input.setSelectionRange(position, position);
+    }
+  }
 });
 
 document.getElementById('appNav').addEventListener('click', event => {
@@ -11935,7 +12477,6 @@ document.getElementById('wordDetailBody').addEventListener('click', event => {
   if (button.dataset.action === 'edit-detail') editWordDetail(button.dataset.id);
   else if (button.dataset.action === 'refresh-meaning') refreshWordMeaning(button.dataset.id);
   else if (button.dataset.action === 'ai-example') generateAiExample(button.dataset.id);
-  else if (button.dataset.action === 'ai-relations') generateAiRelations(button.dataset.id);
   else if (button.dataset.action === 'speak') speak(button.dataset.word);
   else if (button.dataset.action === 'detail-prev') moveWordDetail(-1);
   else if (button.dataset.action === 'detail-next') moveWordDetail(1);
@@ -11983,8 +12524,14 @@ document.getElementById('pdfReadyModal').addEventListener('click', event => { if
 document.querySelector('[data-close-voice]').addEventListener('click', closeVoiceModal);
 document.getElementById('voiceModal').addEventListener('click', event => { if (event.target.id === 'voiceModal') closeVoiceModal(); });
 document.getElementById('voiceBody').addEventListener('click', event => {
-  const button = event.target.closest('[data-action="voice-toggle"]');
-  if (button) toggleVoiceInput();
+  const button = event.target.closest('[data-action]');
+  if (!button) return;
+  const action = button.dataset.action;
+  if (action === 'voice-toggle') toggleVoiceInput();
+  else if (action === 'cn-relation-voice-settings') { closeVoiceModal(); openAiModal(); }
+  else if (action === 'cn-relation-voice-drop') cnVoiceDrop(Number(button.dataset.index));
+  else if (action === 'cn-relation-voice-retry') cnVoiceRetry();
+  else if (action === 'cn-relation-voice-import') importCnVoiceRelations();
 });
 document.getElementById('voiceBody').addEventListener('change', event => {
   if (event.target.id === 'voiceSplitToggle') {
@@ -12115,7 +12662,7 @@ document.addEventListener('visibilitychange', () => {
   }
 });
 if ('serviceWorker' in navigator && location.protocol !== 'file:') {
-  window.addEventListener('load', () => navigator.serviceWorker.register('./sw.js?v=93').catch(error => console.warn('Service Worker 注册失败', error)));
+  window.addEventListener('load', () => navigator.serviceWorker.register('./sw.js?v=96').catch(error => console.warn('Service Worker 注册失败', error)));
 }
 
 </script>

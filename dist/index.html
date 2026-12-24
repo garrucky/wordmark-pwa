@@ -8,7 +8,7 @@
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" href="icons/icon-192.png">
   <link rel="apple-touch-icon" href="icons/icon-192.png">
-  <link rel="stylesheet" href="styles.css?v=71">
+  <link rel="stylesheet" href="styles.css?v=73">
   <title>词刻 WordMark</title>
 </head>
 <body>
@@ -34,6 +34,7 @@
     <symbol id="i-mic" viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3M8 21h8"/></symbol>
     <symbol id="i-spark" viewBox="0 0 24 24"><path d="M12 3v5M12 16v5M3 12h5M16 12h5M5.6 5.6l3.2 3.2M15.2 15.2l3.2 3.2M18.4 5.6l-3.2 3.2M8.8 15.2l-3.2 3.2"/></symbol>
     <symbol id="i-user" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4.4 3.6-7 8-7s8 2.6 8 7"/></symbol>
+    <symbol id="i-swap" viewBox="0 0 24 24"><path d="M4 8h15M15 4l4 4-4 4M20 16H5M9 12l-4 4 4 4"/></symbol>
   </svg>
 
   <div class="phone-shell">
@@ -66,8 +67,6 @@
           <label>英文释义（可选）<textarea id="inputDefinitionEn" rows="2" placeholder="Covered with clouds; overcast."></textarea></label>
           <label>英文例句<input id="inputExampleEn" placeholder="She remained resilient through difficulty."></label>
           <label>中文例句<input id="inputExampleZh" placeholder="她在困境中依然坚韧。"></label>
-          <label>近义词<input id="inputSynonyms" autocomplete="off" placeholder="用逗号分隔，例如：glad, joyful"><small class="field-hint">多个词用逗号分隔；详情页点击词条可朗读。</small></label>
-          <label>反义词<input id="inputAntonyms" autocomplete="off" placeholder="用逗号分隔，例如：sad, unhappy"></label>
           <label>备注<textarea id="inputNotes" rows="2" placeholder="来源、联想记忆、易错点……"></textarea></label>
         </div>
         <button class="ghost-button full-width" type="button" id="fetchMeaningButton" hidden>重试获取中文释义</button>
@@ -186,7 +185,7 @@
         <label id="aiProxyBaseField">代理地址（阿里 Token Plan 用，DeepSeek / MiniMax 直连不走代理）<input id="aiProxyBase" autocomplete="off" placeholder="https://wordmark-ai-proxy.xxx.workers.dev"></label>
         <label id="aiProxyTokenField">代理口令（可选）<input id="aiProxyToken" autocomplete="off" placeholder="自建代理的共享口令"></label>
         <label class="ai-toggle"><input id="aiOcrToggle" type="checkbox" checked><span>AI 识图（扫描单词表）</span></label>
-        <label class="ai-toggle"><input id="aiExamplesToggle" type="checkbox"><span>AI 例句 / 近反义词（详情页手动生成）</span></label>
+        <label class="ai-toggle"><input id="aiExamplesToggle" type="checkbox"><span>AI 例句（详情页手动生成）</span></label>
         <label class="ai-toggle"><input id="aiTtsToggle" type="checkbox"><span>AI 朗读（单词发音）</span></label>
         <label class="ai-toggle"><input id="aiAsrToggle" type="checkbox" checked><span>AI 语音识别（录音转写）</span></label>
         <div class="ai-actions">
@@ -277,6 +276,7 @@
   <script src="vendor/textbooks.js?v=1"></script>
   <script src="vendor/chinese.js?v=1"></script>
   <script src="vendor/poems.js?v=1"></script>
-  <script src="app.js?v=85"></script>
+  <script src="vendor/cn-relations.js?v=1"></script>
+  <script src="app.js?v=87"></script>
 </body>
 </html>
