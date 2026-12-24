@@ -160,6 +160,22 @@ function buildTextbookMeaningIndex() {
 
 const textbookMeaningIndex = buildTextbookMeaningIndex();
 
+function parseRelatedWords(value, excludeWord = '') {
+  const raw = Array.isArray(value) ? value : String(value || '').split(/[,，、;；\n]/);
+  const exclude = String(excludeWord || '').trim().toLowerCase();
+  const seen = new Set();
+  const list = [];
+  raw.forEach(item => {
+    const text = String(item || '').replace(/\s+/g, ' ').trim();
+    if (!text || text.length > 40) return;
+    const key = text.toLowerCase();
+    if (key === exclude || seen.has(key)) return;
+    seen.add(key);
+    list.push(text);
+  });
+  return list.slice(0, 12);
+}
+
 function normalizeWord(word) {
   const meaning = String(word.meaning || '').trim();
   const meaningZh = String(word.meaningZh || '').trim();
@@ -176,6 +192,8 @@ function normalizeWord(word) {
     definitionEn: definitionEn || (meaning && !hasChineseText(meaning) ? meaning : ''),
     meaningSource: inferredMeaningSource,
     meaningVersion: Number(word.meaningVersion || 0),
+    synonyms: parseRelatedWords(word.synonyms, word.word),
+    antonyms: parseRelatedWords(word.antonyms, word.word),
   };
 }
 
@@ -1975,7 +1993,7 @@ function setWordExtrasExpanded(expanded) {
   if (!extras || !toggle) return;
   extras.hidden = !expanded;
   toggle.setAttribute('aria-expanded', String(expanded));
-  toggle.textContent = expanded ? '收起更多选项' : '更多选项（音标、释义、例句等）';
+  toggle.textContent = expanded ? '收起更多选项' : '更多选项（音标、释义、近反义词等）';
 }
 
 function openWordModal(id = null) {
@@ -1990,6 +2008,8 @@ function openWordModal(id = null) {
   document.getElementById('inputDefinitionEn').value = word?.definitionEn || '';
   document.getElementById('inputExampleEn').value = word?.exampleEn || '';
   document.getElementById('inputExampleZh').value = word?.exampleZh || '';
+  document.getElementById('inputSynonyms').value = (word?.synonyms || []).join(', ');
+  document.getElementById('inputAntonyms').value = (word?.antonyms || []).join(', ');
   document.getElementById('inputNotes').value = word?.notes || '';
   document.getElementById('modalTitle').textContent = word ? '编辑单词' : '添加单词';
   document.getElementById('deleteWordButton').hidden = !word;
@@ -2056,11 +2076,18 @@ function wordDetailNav(word) {
   </div>`;
 }
 
+function relationChips(items, label) {
+  const list = Array.isArray(items) ? items : [];
+  if (!list.length) return `<span class="word-detail-empty">暂无${label}。</span>`;
+  return `<div class="relation-chips">${list.map(item => `<button class="relation-chip" type="button" data-action="speak" data-word="${escapeHtml(item)}" aria-label="朗读${label} ${escapeHtml(item)}" title="点击朗读">${escapeHtml(item)}</button>`).join('')}</div>`;
+}
+
 function wordDetailContent(word) {
   const parts = syllableParts(word);
   const syllables = parts.map(escapeHtml).join('<span class="syllable-separator">·</span>');
   const pending = state.detailPending.has(word.id);
   const meaningPending = state.meaningPending.has(word.id);
+  const missingRelations = !(word.synonyms?.length && word.antonyms?.length);
   const meaning = meaningPending
     ? '<span class="word-detail-empty">正在更新中文释义…</span>'
     : word.meaning ? escapeHtml(word.meaning) : '<span class="word-detail-empty">暂未记录中文释义，可点击下方“编辑单词”补充。</span>';
@@ -2090,6 +2117,10 @@ function wordDetailContent(word) {
       <p class="word-detail-label">英文详细释义</p>
       <p class="word-detail-definition">${definition}</p>
     </section>
+    <section class="word-detail-section word-detail-relations">
+      <div><p class="word-detail-label">近义词</p>${relationChips(word.synonyms, '近义词')}</div>
+      <div><p class="word-detail-label">反义词</p>${relationChips(word.antonyms, '反义词')}</div>
+    </section>
     <section class="word-detail-section">
       <p class="word-detail-label">例句</p>
       <div class="word-detail-example">${example}</div>
@@ -2101,6 +2132,7 @@ function wordDetailContent(word) {
   </article>
   <div class="word-detail-actions">
     ${word.exampleEn && word.exampleZh ? '' : `<button class="ghost-button full-width" type="button" data-action="ai-example" data-id="${escapeHtml(word.id)}">AI 补充例句</button>`}
+    ${missingRelations ? `<button class="ghost-button full-width" type="button" data-action="ai-relations" data-id="${escapeHtml(word.id)}">AI 补充近反义词</button>` : ''}
     <button class="ghost-button full-width" type="button" data-action="refresh-meaning" data-id="${escapeHtml(word.id)}" ${meaningPending ? 'disabled' : ''}>${meaningPending ? '正在更新释义…' : '更新中文释义'}</button>
     <button class="primary-button full-width" type="button" data-action="edit-detail" data-id="${escapeHtml(word.id)}">编辑单词</button>
   </div>`;
@@ -2127,7 +2159,8 @@ function openWordDetail(id) {
 }
 
 function maybeEnrichDetail(word) {
-  if (navigator.onLine && (!word.definitionEn || !word.exampleEn || !word.phonetic || !word.pos) && (!word.detailCheckedAt || Date.now() - Number(word.detailCheckedAt) > 30 * DAY)) {
+  const missingRelations = !word.synonyms?.length || !word.antonyms?.length;
+  if (navigator.onLine && (!word.definitionEn || !word.exampleEn || !word.phonetic || !word.pos || missingRelations) && (!word.detailCheckedAt || Date.now() - Number(word.detailCheckedAt) > 30 * DAY)) {
     enrichWordDetails(word.id);
   }
 }
@@ -2179,6 +2212,8 @@ async function enrichWordDetails(id) {
     if (!word.phonetic && fields.phonetic) { word.phonetic = fields.phonetic; }
     if (!word.pos && fields.pos) { word.pos = fields.pos; }
     if (!word.definitionEn && fields.definition) { word.definitionEn = fields.definition; }
+    if (!word.synonyms?.length && fields.synonyms.length) word.synonyms = fields.synonyms;
+    if (!word.antonyms?.length && fields.antonyms.length) word.antonyms = fields.antonyms;
     if (!word.exampleEn && fields.example) {
       word.exampleEn = fields.example;
       word.exampleSource = 'dictionaryapi';
@@ -3150,6 +3185,8 @@ function submitWord(event) {
     definitionEn: document.getElementById('inputDefinitionEn').value.trim(),
     exampleEn: document.getElementById('inputExampleEn').value.trim(),
     exampleZh: document.getElementById('inputExampleZh').value.trim(),
+    synonyms: parseRelatedWords(document.getElementById('inputSynonyms').value, wordValue),
+    antonyms: parseRelatedWords(document.getElementById('inputAntonyms').value, wordValue),
     notes: document.getElementById('inputNotes').value.trim(),
   };
   if (values.meaning && !hasChineseText(values.meaning)) {
@@ -3910,7 +3947,7 @@ async function generateAiExample(id, options = {}) {
     return;
   }
   if (!state.ai.enabled?.examples) {
-    if (!silent) showToast('已关闭 AI 例句，可在「AI 设置」中开启');
+    if (!silent) showToast('已关闭 AI 例句 / 近反义词，可在「AI 设置」中开启');
     return;
   }
   const cacheKey = 'ex:v1:' + String(word.word).toLowerCase();
@@ -3947,6 +3984,76 @@ async function generateAiExample(id, options = {}) {
     if (silent) return;
     showToast('AI 例句生成失败，已改用其他来源补充');
     enqueueMeaning(word.id, { ensureExample: true });
+  }
+}
+
+function applyAiRelations(word, relations) {
+  let changed = false;
+  if (!word.synonyms?.length && relations.synonyms?.length) {
+    word.synonyms = parseRelatedWords(relations.synonyms, word.word).slice(0, 6);
+    changed = Boolean(word.synonyms.length);
+  }
+  if (!word.antonyms?.length && relations.antonyms?.length) {
+    word.antonyms = parseRelatedWords(relations.antonyms, word.word).slice(0, 6);
+    changed = Boolean(word.antonyms.length) || changed;
+  }
+  if (!changed) return false;
+  saveWords();
+  if (state.activeDetailId === word.id) renderWordDetail();
+  else render();
+  showToast('已生成 AI 近反义词');
+  return true;
+}
+
+async function generateAiRelations(id) {
+  const word = state.words.find(item => item.id === id);
+  if (!word) return;
+  const missingSynonyms = !word.synonyms?.length;
+  const missingAntonyms = !word.antonyms?.length;
+  if (!missingSynonyms && !missingAntonyms) {
+    showToast('已有近义词和反义词');
+    return;
+  }
+  if (!state.ai?.key) {
+    showToast('请先在「AI 设置」中配置 API Key');
+    return;
+  }
+  if (!state.ai.enabled?.examples) {
+    showToast('已关闭 AI 例句 / 近反义词，可在「AI 设置」中开启');
+    return;
+  }
+  const cacheKey = 'rel:v1:' + String(word.word).toLowerCase() + '|' + String(word.pos || '');
+  const cached = readAiCache(cacheKey);
+  if (cached && (Array.isArray(cached.synonyms) || Array.isArray(cached.antonyms))) {
+    if (!applyAiRelations(word, cached)) showToast('已有近义词和反义词');
+    return;
+  }
+  showToast('正在用 AI 生成近反义词…');
+  try {
+    const minimax = aiProvider() === 'minimax';
+    const response = await aiChatRequest({
+      model: state.ai.textModel,
+      messages: [
+        { role: 'system', content: 'You help a 9-year-old Chinese learner study English words. Give 3 to 5 common synonyms and 2 to 4 common antonyms (single words or short phrases) that are easy for a child. If there is no natural antonym, use an empty list. Reply with JSON only, no markdown: {"synonyms":["..."],"antonyms":["..."]}' },
+        { role: 'user', content: 'Word or phrase: ' + word.word + '\nPOS: ' + (word.pos || '') + '\nMeaning: ' + (word.meaning || '') },
+      ],
+      response_format: { type: 'json_object' },
+      temperature: 0.3,
+      max_tokens: minimax ? 600 : 220,
+    }, minimax ? 30000 : 20000);
+    if (!response.ok) throw new Error('http-' + response.status);
+    const data = await response.json();
+    const parsed = parseAiJsonContent(data?.choices?.[0]?.message?.content) || {};
+    const relations = {
+      synonyms: parseRelatedWords(parsed.synonyms, word.word).slice(0, 6),
+      antonyms: parseRelatedWords(parsed.antonyms, word.word).slice(0, 6),
+    };
+    if (!relations.synonyms.length && !relations.antonyms.length) throw new Error('empty-relations');
+    writeAiCache(cacheKey, relations);
+    if (!applyAiRelations(word, relations)) showToast('已有近义词和反义词');
+  } catch (error) {
+    console.warn('AI 近反义词失败', String(error?.message || error).slice(0, 80));
+    showToast('AI 近反义词生成失败，请稍后重试');
   }
 }
 
@@ -5000,6 +5107,25 @@ async function translateToChinese(text, cacheVersion = MEANING_PIPELINE_VERSION)
   throw lastError;
 }
 
+function collectDictionaryRelations(entry, selectedMeaning, key) {
+  const preferred = [];
+  const others = [];
+  const add = (bucket, list) => {
+    if (!Array.isArray(list)) return;
+    list.forEach(item => { if (typeof item === 'string' && item.trim()) bucket.push(item.trim()); });
+  };
+  add(preferred, entry?.[key]);
+  const meanings = Array.isArray(entry?.meanings) ? entry.meanings : [];
+  meanings.forEach(meaning => {
+    const bucket = meaning === selectedMeaning ? preferred : others;
+    add(bucket, meaning?.[key]);
+    (Array.isArray(meaning?.definitions) ? meaning.definitions : []).forEach(def => add(bucket, def?.[key]));
+  });
+  const matched = parseRelatedWords(preferred, entry?.word || '');
+  const fallback = matched.length ? matched : parseRelatedWords(others, entry?.word || '');
+  return fallback.slice(0, 8);
+}
+
 function parseDictionaryApiEntry(entry, preferredPos = '') {
   const meanings = Array.isArray(entry?.meanings) ? entry.meanings : [];
   const normalizedPreferred = normalizePartOfSpeech(preferredPos);
@@ -5013,6 +5139,8 @@ function parseDictionaryApiEntry(entry, preferredPos = '') {
     definition: definitions.find(item => item.definition)?.definition
       || allDefinitions.find(item => item.definition)?.definition || '',
     example: pickDefinitionExample(definitions) || pickDefinitionExample(allDefinitions),
+    synonyms: collectDictionaryRelations(entry, selectedMeaning, 'synonyms'),
+    antonyms: collectDictionaryRelations(entry, selectedMeaning, 'antonyms'),
   };
 }
 
@@ -5180,6 +5308,8 @@ async function enrichWord(id, wordText, { force = false, overrideLock = false } 
         if (!target.phonetic && fields.phonetic) { target.phonetic = fields.phonetic; changed = true; }
         if (!target.pos && fields.pos) { target.pos = fields.pos; changed = true; }
         if (!target.definitionEn && fields.definition) { target.definitionEn = fields.definition; changed = true; }
+        if (!target.synonyms?.length && fields.synonyms.length) { target.synonyms = fields.synonyms; changed = true; }
+        if (!target.antonyms?.length && fields.antonyms.length) { target.antonyms = fields.antonyms; changed = true; }
         if (!target.exampleEn && fields.example) {
           target.exampleEn = fields.example;
           target.exampleSource = 'dictionaryapi';
@@ -5533,6 +5663,7 @@ document.getElementById('wordDetailBody').addEventListener('click', event => {
   if (button.dataset.action === 'edit-detail') editWordDetail(button.dataset.id);
   else if (button.dataset.action === 'refresh-meaning') refreshWordMeaning(button.dataset.id);
   else if (button.dataset.action === 'ai-example') generateAiExample(button.dataset.id);
+  else if (button.dataset.action === 'ai-relations') generateAiRelations(button.dataset.id);
   else if (button.dataset.action === 'speak') speak(button.dataset.word);
   else if (button.dataset.action === 'detail-prev') moveWordDetail(-1);
   else if (button.dataset.action === 'detail-next') moveWordDetail(1);
